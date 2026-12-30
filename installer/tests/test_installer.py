@@ -179,8 +179,11 @@ class Quiet(headunit.Report):
         self.steps.append(fraction)
 
 
-MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="%s"><p/></button>\n' % (number, row) for number, row in enumerate(
-    (b'OpenFlap', b'OpenDrive', b'OpenTune', b'OpenFilter', b'OpenTest'))) + b'</page>\n'
+NAMES = (b'Flap', b'Drive', b'Tune', b'Filter')
+MENU = b'<pages>\n' + b''.join(b'  <entryButton id="%d" text="Entry%s"><p/></entryButton>\n  <button id="1%d" text="OpenTest%s"><p/></button>\n' % (
+    number, name, number, name) for number, name in enumerate(NAMES)) + b'</pages>\n'
+OLD_MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="Open%s"><p/></button>\n' % (number, name) for number, name in enumerate(
+    (*NAMES, b'Test'))) + b'</page>\n'          # 0.1: one entry with rows
 
 
 def build_output(folder, version, both=None):
@@ -212,16 +215,16 @@ class Base(unittest.TestCase):
 
     def new_package(self, version, name='package'):
         built = build_output(self.folder / (name + '-built'), version)
-        make_package.make(built, built, self.folder / name)
+        make_package.make(built, built, built, self.folder / name)
         return headunit.load_package(self.folder / name)
 
     def check_commands(self):
-        """after every test: nothing was written outside our two folders, and nobody used shutdown"""
+        """after every test: nothing was written outside our three folders, and nobody used shutdown"""
         for command in self.car.commands:
             self.assertNotIn('shutdown', command)
             for path in re.findall(r"(?:cat > |rm -r?f |mkdir |mv -f |chmod \d+ |> )'?([^\s';]+)", command):
                 path = path.replace('/net/hu-omap', '')
-                self.assertTrue(path == PLUGINS or path.startswith((PLUGINS + '/NbtCarInfo4', PLUGINS + '/NbtCarControl4', PLUGINS + '/.installed')), command)
+                self.assertTrue(path == PLUGINS or path.startswith((PLUGINS + '/NbtCarInfo4', PLUGINS + '/NbtCarControl4', PLUGINS + '/NbtSnowRain4', PLUGINS + '/.installed')), command)
 
     def unit(self, password=PASSWORD):
         unit = headunit.HeadUnit('127.0.0.1', password, self.car.port)
@@ -253,32 +256,37 @@ class Base(unittest.TestCase):
 
 class Choice(Base):
     def test_every_choice(self):
-        """all 31 choices: the menu of Car Control has the chosen rows and always the test; an entry without a chosen app is left out"""
-        for number in range(1, 32):
+        """all 63 choices: only the chosen ones have an entry, and a folder without a chosen app is left out"""
+        self.assertEqual(len(KEYS), 6)
+        for number in range(1, 64):
             choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
             want = headunit.wanted(self.package[1], choice)
             self.assertEqual('NbtCarInfo4/NbtCarInfo4.xml' in want, 'info' in choice)
+            self.assertEqual('NbtSnowRain4/nbt-snow-rain' in want, 'snow' in choice)
             menu = want.get(headunit.PAGES)
-            self.assertEqual(menu is not None, bool(set(choice) - {'info'}))
+            self.assertEqual(menu is not None, bool(set(choice) - {'info', 'snow'}))
             if menu:
-                texts = re.findall(rb'text="Open(\w+)"', menu)
-                self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:] if key in choice] + ['test'])
+                texts = re.findall(rb'text="Entry(\w+)"', menu)
+                self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:5] if key in choice])
+                self.assertEqual(menu.count(b'OpenTest'), 4)
         self.assertEqual(headunit.wanted(self.package[1], KEYS), self.package[1])
 
     def test_real_pages(self):
-        """the same with the real menu, if it was built: only whole rows go, and the file stays good XML"""
+        """the same with the real menu, if it was built: only the entry's own button goes, and the file stays good XML"""
         real = Path(app.PACKAGE)
         if not (real / 'package.json').exists():
             self.skipTest('run make_package.py first')
         files = headunit.load_package(real)[1]
         whole = xml.etree.ElementTree.fromstring(files[headunit.PAGES])
-        buttons = lambda tree: [button.get('text') for button in tree.iter('button')]
+        buttons = lambda tree: [button.get('text') for button in tree.iter('entryButton')]
+        self.assertEqual(buttons(whole), ['EntryFlap', 'EntryDrive', 'EntryTune', 'EntryFilter'])
         for number in range(2, 32, 2):
             choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
-            gone = {item.row for item in headunit.APPS if item.row and item.key not in choice}
+            gone = {'Entry' + item.entry for item in headunit.APPS if item.entry and item.key not in choice}
             tree = xml.etree.ElementTree.fromstring(headunit.wanted(files, choice)[headunit.PAGES])
             self.assertEqual(buttons(tree), [text for text in buttons(whole) if text not in gone])
-            self.assertEqual(len(list(tree.iter())), len(list(whole.iter())) - len(gone) * 3)
+            self.assertEqual(len(list(tree.iter())), len(list(whole.iter())) - len(gone) * 2)
+            self.assertEqual([len(app) for app in tree], [len(app) - (app.find('entryButton').get('text') in gone) for app in whole])
 
     def test_choose_change_and_take_back(self):
         self.install('flap', 'info')
@@ -313,6 +321,21 @@ class Choice(Base):
         self.install('info', 'tune', package=newer)
         self.assert_installed('info', 'tune', package=newer, extra=('NbtCarInfo4/bars',))       # another program: the test has to pass again
 
+    def test_update_from_01(self):
+        """0.1 had one entry, Car Control, with a row for each app: those that were chosen stay chosen, and so do the owner's settings"""
+        self.install('info', 'flap', 'tune')
+        old = OLD_MENU
+        for row in (b'OpenDrive', b'OpenFilter'):
+            old = re.sub(rb'[^\n]*text="%s"[^\n]*\n' % row, b'', old)
+        self.car.plugin('NbtCarControl4/NbtCarControl4.xml').write_bytes(old)
+        for name in ('test.passed', 'flap.electric', 'tune.2', 'proven'):
+            self.car.plugin('NbtCarControl4/' + name).write_text('1\n')
+        state = self.look()
+        self.assertEqual((state.on, state.same), (['info', 'flap', 'tune'], ['info']))
+        self.install(*state.on)
+        # here the program is the same as before, so its test still counts
+        self.assert_installed('info', 'flap', 'tune', extra=['NbtCarControl4/' + name for name in ('test.passed', 'flap.electric', 'tune.2')])
+
     def test_switched_off_by_hand(self):
         self.install('info', 'tune')
         self.car.plugin('NbtCarInfo4/off').write_text('1\n')
@@ -322,6 +345,20 @@ class Choice(Base):
         self.assertIn('Switched on again: Car Info, Tuned engine', app.question(state, ['info', 'tune']))
         self.install('info', 'tune')
         self.assert_installed('info', 'tune')
+
+    def test_snow_and_rain(self):
+        """the owner's own switch and choices stay with an update, the count of failed starts does not; 'off' put there by hand goes"""
+        self.install('snow')
+        self.assert_installed('snow')
+        for name in ('falling', 'amount.heavy', 'trying', 'off'):
+            self.car.plugin('NbtSnowRain4/' + name).write_text('2\n')
+        self.assertEqual(self.look().hidden, ['snow'])
+        self.install('snow', 'info')
+        self.assert_installed('snow', 'info', extra=('NbtSnowRain4/falling', 'NbtSnowRain4/amount.heavy'))
+        self.assertEqual(self.look().on, ['info', 'snow'])
+        self.assertNotIn('can change', app.question(self.look(), ['info', 'snow']))
+        self.install('info')
+        self.assert_installed('info')
 
     def test_nothing_chosen(self):
         for choice in ((), ('info', 'other')):
@@ -359,7 +396,7 @@ class Safety(Base):
     def test_full_disk(self):
         self.car.free(1300)
         self.refused('is full')
-        self.car.free(1700)
+        self.car.free(2000)
         self.install(*KEYS)
 
     def test_folder_of_somebody_else(self):
@@ -391,8 +428,8 @@ class Safety(Base):
     def test_manifest_comes_last(self):
         self.install(*KEYS)
         moves = [command.split("/")[-1].strip("'") for command in self.car.commands if ' mv -f ' in command]
-        self.assertEqual(len(moves), 11)
-        self.assertEqual((moves[4], moves[-1]), ('NbtCarInfo4.manifest', 'NbtCarControl4.manifest'))
+        self.assertEqual(len(moves), 17)
+        self.assertEqual((moves[4], moves[10], moves[-1]), ('NbtCarInfo4.manifest', 'NbtCarControl4.manifest', 'NbtSnowRain4.manifest'))
 
     def test_wrong_password(self):
         with self.assertRaisesRegex(Problem, 'did not accept the password'):
@@ -426,11 +463,11 @@ class Safety(Base):
     def test_make_refuses(self):
         built = build_output(self.folder / 'mixed', '1.0', {'NbtCarInfo4': '0.9'})
         with self.assertRaisesRegex(SystemExit, 'different versions'):
-            make_package.make(built, built, self.folder / 'none')
+            make_package.make(built, built, built, self.folder / 'none')
         built = build_output(self.folder / 'pc', '1.0')
         (built / FILES[0]).write_bytes(b'MZ a program for Windows')
         with self.assertRaisesRegex(SystemExit, 'ARM'):
-            make_package.make(built, built, self.folder / 'none')
+            make_package.make(built, built, built, self.folder / 'none')
 
 
 class RestartAndLogs(Base):
@@ -475,7 +512,7 @@ class RestartAndLogs(Base):
         self.assertIn('CMD 12', text)
         for private in ('WBA0000', '00:11:22', 'secret', PASSWORD):
             self.assertNotIn(private, text + overview)
-        self.assertIn('Rows: OpenFlap', overview)
+        self.assertIn('Entries: flap\n', overview.replace('\r', ''))
         self.assertIn('NBTevo_D15252I', overview)
 
 

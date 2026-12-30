@@ -13,7 +13,7 @@ The build runs in **Git Bash on Windows**, the tests in **WSL** and on Windows.
 ## 2. Libraries from your head unit
 
 They belong to BMW, QNX and others, so they are not in this repository. Do not publish them or add them to a commit. Copy these files into the folder `unit-libs` (Git ignores it):
-`libc.so.3`, `libsocket.so.3`, `libstdc++.so.6`, `libm.so.2`, and from `/opt/hmi/ID4/lib` `libAppFramework.A.so` and `libCoreFramework.A.so`.
+`libc.so.3`, `libsocket.so.3`, `libstdc++.so.6`, `libm.so.2`, `libscreen.so.1`, and from `/opt/hmi/ID4/lib` `libAppFramework.A.so` and `libCoreFramework.A.so`.
 
 ## 3. Build
 
@@ -23,7 +23,8 @@ From the folder of this file:
 export CARLIBS="$(cygpath -m "$PWD/unit-libs")"
 sh app/car-info/build.sh app/car-info/out
 sh app/car-control/build.sh app/car-control/out
-python app/package/make_zip.py                          # app/package/out/myEVO4Apps-0.1-beta-test.zip
+sh app/snow-rain/build.sh app/snow-rain/out
+python app/package/make_zip.py                          # app/package/out/myEVO4Apps-0.2-beta-test.zip
 ```
 
 `out` is ignored by Git.
@@ -33,8 +34,9 @@ python app/package/make_zip.py                          # app/package/out/myEVO4
 They need no car:
 
 ```sh
-sh app/car-info/tests/run.sh app/car-info/out           # entry against a stand-in for iDrive, pages as pictures in out/preview
-sh app/car-control/tests/run.sh app/car-control/out     # logic on pretend cars, entry, program, pages; about a minute
+sh app/car-info/tests/run.sh app/car-info/out           # app against a stand-in for iDrive, pages as pictures in out/preview
+sh app/car-control/tests/run.sh app/car-control/out     # logic on pretend cars, app, program, pages; about a minute
+sh app/snow-rain/tests/run.sh app/snow-rain/out         # drawing, rules, app, and the real program on a pretend screen and car
 bash app/package/tests/run.sh                           # car-apps.sh on a pretend head unit
 ```
 

@@ -36,8 +36,8 @@ CONTACT = (('WhatsApp', 'https://wa.me/359895653175', '#25d366'), ('Viber', 'vib
 PARKED = ('Restart the head unit%s?\n\nThe screen goes dark for about a minute, and there are no parking sensors and no reversing camera until it '
           'is back.\n\nOnly say Yes if the car is parked, with the gear in P.')
 UNPROVEN = 'Nobody has run these apps in a car yet: they were only tested on a PC. You can remove them again.'
-CAREFUL = ('%s can change something in the car. Car Control only reads until its connection test has passed in your car. Do not use it if you '
-           'cannot do without the car, or if you cannot read and clear its fault memory. Never use it while you drive yourself.')
+CAREFUL = ('%s can change something in the car. Until the connection test has passed in your car, these apps only read. Do not use them if you '
+           'cannot do without the car, or if you cannot read and clear its fault memory. Never use them while you drive yourself.')
 WELCOME = '''Before you start:
   -  Park the car, gear in P, ignition on, with a battery charger if you have one.
   -  Connect the laptop to the car with an ENET cable.
@@ -219,8 +219,8 @@ class Window(headunit.Report):
         self.filled = HOST                  # the address that we put in, not the person
         self.connected = False              # we have seen what is on the head unit
         width = min(self.px(880), root.winfo_screenwidth() - 40)
-        height = min(self.px(880), root.winfo_screenheight() - 90)
-        self.low = height < self.px(840)    # a small screen: no logo, and each app in one line
+        height = min(self.px(930), root.winfo_screenheight() - 90)
+        self.low = height < self.px(893)    # a small screen: no logo, and each app in one line
         self.build()
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.geometry('%dx%d+%d+%d' % (width, height, (root.winfo_screenwidth() - width) // 2,
@@ -292,10 +292,6 @@ class Window(headunit.Report):
         size = min((100, 150, 200), key=lambda size: abs(size - 100 * self.scale))
         row = 0
         for app in APPS:
-            if app.row and row == 1:
-                tk.Label(box, text='In the entry Car Control, which always has a connection test:', bg=self.CARD, fg=self.SOFT, font=self.font(12)).grid(
-                    row=1, column=0, columnspan=3, sticky='w', pady=(px(6), 0))
-                row = 2
             self.icons[app.key] = tk.PhotoImage(master=root, file=str(HERE / 'assets' / ('%s-%d.png' % (app.key, size))))
             if not self.low:
                 tk.Label(box, image=self.icons[app.key], bg=self.CARD, bd=0).grid(row=row, column=0, padx=(0, px(10)), pady=px(4))
@@ -477,8 +473,8 @@ class Window(headunit.Report):
         if job == 'restart' and not self.boxes.askyesno('Is the car parked?', PARKED % '', icon='warning', default='no', parent=self.root):
             return
         if job == 'uninstall' and not self.boxes.askyesno(
-                NAME, 'Remove Car Info and Car Control from the head unit?\n\nFirst set the exhaust flap to automatic and the drive to all-wheel in Car '
-                'Control, if you changed them.', icon='warning', default='no', parent=self.root):
+                NAME, 'Remove all apps of this project from the head unit?\n\nFirst set the exhaust flap to automatic and the drive to all-wheel, '
+                'if you changed them.', icon='warning', default='no', parent=self.root):
             return
         if job == 'logs':
             target = self.files.asksaveasfilename(parent=self.root, initialfile=log_name(), defaultextension='.zip', filetypes=[('Zip file', '*.zip')])
@@ -510,7 +506,7 @@ class Window(headunit.Report):
                                 'It is installed' if job == 'install' else 'The apps are removed', problem)) from problem
                         if job == 'install':
                             self.log('Then: Vehicle information in the menu of iDrive.' + (
-                                ' In Car Control start with the connection test.' if set(choice) - {'info'} else ''))
+                                ' Start with the connection test: the first line of each page, or the button at the side of the filter page.' if set(choice) - {'info'} else ''))
                     else:
                         self.log('The menu changes after the next restart of the head unit. Restart it the way you normally do, never with /sbin/shutdown.')
             self.inbox.put(lambda: self.finish(True, 'Done'))

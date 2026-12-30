@@ -74,7 +74,7 @@ struct ClientStats {
 
 class Client {
 public:
-    enum { kMaxKeys = 16, kMaxLinkListeners = 4, kMaxRegistryListeners = 4, kMaxSendKeys = 4, kMaxExact = 20 };
+    enum { kMaxKeys = 16, kMaxLinkListeners = 6, kMaxRegistryListeners = 4, kMaxSendKeys = 4, kMaxExact = 20 };
 
     Client();
 

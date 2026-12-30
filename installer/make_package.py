@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Kordoff @ Cars Done
-"""Collects the two built entries into out/package, the package that app.py installs. Build them first (../app/car-info/build.sh,
-../app/car-control/build.sh):  python make_package.py"""
+"""Collects the built entries into out/package, the package that app.py installs. Build them first (../app/car-info/build.sh,
+../app/car-control/build.sh, ../app/snow-rain/build.sh):  python make_package.py"""
 import hashlib
 import io
 import json
@@ -11,17 +11,17 @@ import sys
 import zipfile
 from pathlib import Path
 
-from headunit import CONTROL, FILES, INFO, PROGRAMS, load_package
+from headunit import CONTROL, FILES, INFO, PROGRAMS, SNOW, load_package
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = HERE / 'out' / 'package'
 PRIVATE = re.compile(rb'(?i)[a-z]:[/\\](?:projects|users)|Kordoff[/\\]')
 
 
-def make(info=HERE.parent / 'app' / 'car-info' / 'out', control=HERE.parent / 'app' / 'car-control' / 'out', package=PACKAGE):
+def make(info=HERE.parent / 'app' / 'car-info' / 'out', control=HERE.parent / 'app' / 'car-control' / 'out', snow=HERE.parent / 'app' / 'snow-rain' / 'out', package=PACKAGE):
     files, versions = {}, set()
     for name in FILES:
-        source = (info if name.startswith(INFO) else control) / name
+        source = {INFO: info, CONTROL: control, SNOW: snow}[name.split('/')[0]] / name
         if not source.is_file():
             raise SystemExit('Missing: %s. Build it first.' % source)
         data = files[name] = source.read_bytes()

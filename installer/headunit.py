@@ -3,7 +3,7 @@
 """What the installer does on an NBT Evo with iDrive 4, over SSH. No window here: see app.py.
 
 SSH ends on the processor hu-jacinto. iDrive and our entries are on hu-omap: its files are under OMAP, and "on -f OMAP CMD" runs a
-command there. Everything goes into two folders in iDrive's writable data. Nothing of BMW's is changed."""
+command there. Everything goes into three folders in iDrive's writable data. Nothing of BMW's is changed."""
 import hashlib
 import json
 import re
@@ -17,11 +17,11 @@ import paramiko
 OMAP = '/net/hu-omap'
 DATA = '/fs/sda1/opt/hmi/data/ID4'          # on hu-omap this is also /var/opt/hmi/data/rw
 PLUGINS = DATA + '/Plugins'
-INFO, CONTROL = 'NbtCarInfo4', 'NbtCarControl4'
-FOLDERS = (INFO, CONTROL)
+INFO, CONTROL, SNOW = 'NbtCarInfo4', 'NbtCarControl4', 'NbtSnowRain4'
+FOLDERS = (INFO, CONTROL, SNOW)
 MARKER = '.installed-by-nbt-aad'            # the same as car-apps.sh's: only folders with it are ours
 RAM = '/dev/shmem'
-LOGS = ('nbt-car-info.log', 'nbt-car-control-menu.log', 'nbt-car-control.log')
+LOGS = ('nbt-car-info.log', 'nbt-car-control-menu.log', 'nbt-car-control.log', 'nbt-snow-rain-menu.log', 'nbt-snow-rain.log')
 SOFTWARE = '/fs/sda0/opt/sys/etc/nbt_version.txt'
 DISK = '/fs/sda1'                           # where DATA is
 SPARE = 1024                                # KB that stay free after copying: settings, and what iDrive writes itself
@@ -30,17 +30,18 @@ RESTART = ('/opt/car/bin/OnOffDSICommander', '/opt/core/bin/OnOffDSICommander') 
 
 
 class App:
-    """What can be chosen. row: its row in the menu of Car Control; None: an entry of its own"""
+    """What can be chosen: each is an entry in the menu. entry: its name in the page file that it shares with the others of its folder"""
 
-    def __init__(self, key, title, text, folder, row=None):
-        self.key, self.title, self.text, self.folder, self.row = key, title, text, folder, row
+    def __init__(self, key, title, text, folder, entry=None):
+        self.key, self.title, self.text, self.folder, self.entry = key, title, text, folder, entry
 
 
 APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, coolant and oil temperature, as dials or bars. Only reads', INFO),
-        App('flap', 'Exhaust flap', 'Open, close, automatic. B38, B48, B58, N20, N54, N55, S55, N63, S63, N74', CONTROL, 'OpenFlap'),
-        App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'OpenDrive'),
-        App('tune', 'Tuned engine', 'Change the map of an MHD, BM3 or MGFlasher tune that is already in the car', CONTROL, 'OpenTune'),
-        App('filter', 'Diesel particulate filter', 'Soot, exhaust temperature, burn-offs. N47, N57, B37, B47, B57. Only reads', CONTROL, 'OpenFilter'))
+        App('flap', 'Exhaust flap', 'Open, close, automatic. B38, B48, B58, N20, N54, N55, S55, N63, S63, N74', CONTROL, 'Flap'),
+        App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'Drive'),
+        App('tune', 'Tuned engine', 'Change the map of an MHD, BM3 or MGFlasher tune that is already in the car', CONTROL, 'Tune'),
+        App('filter', 'Diesel particulate filter', 'Soot, exhaust temperature, burn-offs. N47, N57, B37, B47, B57. Only reads', CONTROL, 'Filter'),
+        App('snow', 'Snow and rain', "Falls over iDrive's pages. Off until you switch it on in its own page", SNOW))
 KEYS = tuple(app.key for app in APPS)
 CHANGES = ('flap', 'drive', 'tune')         # can change something in the car
 
@@ -48,17 +49,28 @@ ENTRY = ('lib%s.so', '%s.xml', '%s_ALL_Texts.zip', '%s_ALL_Images.zip', '%s.mani
 # in the order in which they are switched over: iDrive looks for .manifest, so that one comes last
 FILES = ['%s/%s' % (INFO, name % INFO) for name in ENTRY]
 FILES += [CONTROL + '/nbt-car-control'] + ['%s/%s' % (CONTROL, name % CONTROL) for name in ENTRY]
+FILES += [SNOW + '/nbt-snow-rain'] + ['%s/%s' % (SNOW, name % SNOW) for name in ENTRY]
 PAGES = '%s/%s.xml' % (CONTROL, CONTROL)
-PROGRAMS = tuple(name for name in FILES if name.endswith(('.so', '/nbt-car-control')))
+PROGRAMS = tuple(name for name in FILES if name.endswith(('.so', '/nbt-car-control', '/nbt-snow-rain')))
 
 
 class Problem(Exception):
     """Something the person at the laptop has to know. The text is shown as it is."""
 
 
-def rows(pages):
-    """the rows that the menu of Car Control has in this file"""
-    return [app.row for app in APPS if app.row and pages.count(b' text="%s">' % app.row.encode()) == 1]
+def entries(pages, old=True):
+    """the keys of the apps that this page file shows. old: also those of 0.1, which were rows of one entry, Car Control"""
+    form = b'<entryButton [^\n]* text="Entry%s">' + (b'|<button [^\n]* text="Open%s">' if old else b'')
+    return [app.key for app in APPS if app.entry and len(re.findall(form.replace(b'%s', app.entry.encode()), pages)) == 1]
+
+
+def installed(unit, folder):
+    """the keys of the apps in one of our folders on the head unit"""
+    if not unit.has('%s/%s/%s.manifest' % (PLUGINS, folder, folder)):
+        return []
+    if folder != CONTROL:
+        return [app.key for app in APPS if app.folder == folder]
+    return entries(unit.read(PLUGINS + '/' + PAGES) or b'')
 
 
 def load_package(folder):
@@ -72,23 +84,23 @@ def load_package(folder):
             files[name] = (Path(folder) / name).read_bytes()
             if hashlib.sha256(files[name]).hexdigest() != listing['files'][name]:
                 raise Problem('The package is damaged: ' + name)
-        if rows(files[PAGES]) != [app.row for app in APPS if app.row]:
-            raise Problem('The menu of Car Control does not have the rows it should have.')
+        if entries(files[PAGES], old=False) != [app.key for app in APPS if app.entry]:
+            raise Problem('The package does not have the entries it should have.')
         return re.sub(r'[^\w. -]', '', listing['version']), files
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise Problem('The package cannot be read: %s' % error) from error
 
 
 def wanted(files, choice):
-    """{name: bytes} of what has to be on the head unit for this choice of keys. The menu of Car Control gets only the chosen rows, and
-    always the connection test"""
+    """{name: bytes} of what has to be on the head unit for this choice of keys. Four entries are in one plug-in: without the line of its
+    button in the page file an entry is not in the menu"""
     folders = {app.folder for app in APPS if app.key in choice}
     out = {name: data for name, data in files.items() if name.split('/')[0] in folders}
     if PAGES in out:
         for app in APPS:
-            if app.row and app.key not in choice:
-                out[PAGES] = re.sub(rb'[^\n]* text="%s">[^\n]*\n' % app.row.encode(), b'', out[PAGES])
-        assert rows(out[PAGES]) == [app.row for app in APPS if app.row and app.key in choice] and b' text="OpenTest">' in out[PAGES]
+            if app.entry and app.key not in choice:
+                out[PAGES] = re.sub(rb' *<entryButton [^\n]* text="Entry%s">[^\n]*\n' % app.entry.encode(), b'', out[PAGES])
+        assert entries(out[PAGES], old=False) == [app.key for app in APPS if app.entry and app.key in choice]
     return out
 
 
@@ -237,7 +249,7 @@ def free_space(unit, disk=DISK):
 
 
 class State:
-    """What is on the head unit now. on: the keys of the apps whose rows or entries iDrive shows after its next start; same: those that are
+    """What is on the head unit now. on: the keys of the apps that iDrive shows after its next start; same: those that are
     as in the package; notes: sentences"""
 
     def __init__(self):
@@ -249,21 +261,20 @@ def look(unit, files):
     state = State()
     for folder in FOLDERS:
         there = lambda name: unit.has('%s/%s/%s' % (PLUGINS, folder, name))
-        title = 'Car Info' if folder == INFO else 'Car Control'
         if not there(folder + '.manifest'):
             continue
-        pages = unit.read('%s/%s/%s.xml' % (PLUGINS, folder, folder)) or b''
-        keys = [app.key for app in APPS if app.folder == folder and (app.row is None or app.row in rows(pages))]
-        if there('off') if folder == INFO else not there('on'):
+        keys = installed(unit, folder)
+        title = titles(keys) or folder
+        if there('off') if folder != CONTROL else not there('on'):
             state.hidden += keys
-            state.notes.append(title + ' is on the head unit, but switched off.')
+            state.notes.append('On the head unit, but switched off: %s.' % title)
         else:
             state.on += keys
         if there('crashed'):
-            state.notes.append(title + ' has switched itself off, because iDrive went down with it. Please save the logs and send them to us. '
+            state.notes.append(title + ': switched itself off, because iDrive went down with it. Please save the logs and send them to us. '
                                'Install / Update gives it a new try.')
         if there('test.passed'):
-            state.notes.append('The connection test of Car Control has passed in this car.')
+            state.notes.append('The connection test has passed in this car.')
         if all(unit.read(PLUGINS + '/' + name) == data for name, data in wanted(files, keys).items()):
             state.same += keys
     return state
@@ -275,15 +286,16 @@ def titles(keys):
 
 def remove(unit, report, folder):
     """one of our folders. First .manifest: without it iDrive ignores the folder, whatever happens to the rest"""
-    title, path = 'Car Info' if folder == INFO else 'Car Control', PLUGINS + '/' + folder
+    path = PLUGINS + '/' + folder
     if not unit.has(path):
         return
     if not unit.has(path + '/' + MARKER):
         raise Problem('The folder %s is not from this project, so it was left alone.' % folder)
+    title = titles(installed(unit, folder)) or folder
     unit.remove('%s/%s.manifest' % (path, folder))
     unit.on_omap('rm -rf ' + shlex.quote(path), check=False)
     if unit.has(path):
-        raise Problem('%s is switched off, but its folder could not be removed. Restart the head unit and try again.' % title)
+        raise Problem('Switched off, but the folder could not be removed: %s. Restart the head unit and try again.' % title)
     report.log('Removed: ' + title)
 
 
@@ -338,7 +350,7 @@ def install(unit, report, package, choice, agree=lambda state: True):
     # iDrive keeps the old library open, so it cannot be written over ("Resource busy"). Renaming works
     report.progress(0.78, 'Switching over')
     for folder in folders:
-        gone = ['crashed', 'loading', 'showing']            # an entry that has switched itself off gets a new try
+        gone = ['crashed', 'loading', 'showing', 'trying']            # an entry that has switched itself off gets a new try
         changed = [name for name in new if name.startswith(folder + '/')]
         if changed:
             gone.append('proven')
@@ -358,8 +370,9 @@ def install(unit, report, package, choice, agree=lambda state: True):
             wrong.append(name)
     if wrong:
         raise Problem('Not the same as the original: %s.\nDo not restart the head unit. Press Install / Update again.' % ', '.join(wrong))
-    if INFO in folders:
-        unit.remove('%s/%s/off' % (PLUGINS, INFO))
+    for folder in folders:
+        if folder != CONTROL:
+            unit.remove('%s/%s/off' % (PLUGINS, folder))
     if CONTROL in folders:
         unit.write('%s/%s/on' % (PLUGINS, CONTROL), b'1\n')
     for folder in FOLDERS:
@@ -432,7 +445,7 @@ def save_logs(unit, report, target):
             pages = unit.read('%s/%s/%s.xml' % (PLUGINS, folder, folder))
             lines += ['', '--- ' + folder, words(unit.run('ls -l ' + OMAP + PLUGINS + '/' + folder, check=False)[1]).rstrip() or 'not there']
             if folder == CONTROL and pages is not None:
-                lines += ['Rows: ' + ', '.join(rows(pages)), 'test.passed: ' + (words(unit.read(PLUGINS + '/' + CONTROL + '/test.passed')).strip() or 'no')]
+                lines += ['Entries: ' + ', '.join(entries(pages)), 'test.passed: ' + (words(unit.read(PLUGINS + '/' + CONTROL + '/test.passed')).strip() or 'no')]
         for title, command in (('System', 'uname -a'), ('Space', 'on -f %s df -k' % OMAP), ('Programs', 'on -f %s pidin ar' % OMAP)):
             lines += ['', '--- ' + title, words(unit.run(command, check=False)[1]).rstrip()]
         archive.writestr('overview.txt', without_private('\n'.join(lines).encode('utf-8')))

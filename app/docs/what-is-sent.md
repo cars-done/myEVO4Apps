@@ -1,4 +1,6 @@
-# What Car Control sends to the car
+# What the apps send to the car
+
+Car Info and Snow and rain send nothing. This is about Exhaust flap, xDrive, Tuned engine and Diesel particulate filter.
 
 `mayAsk` in [units.hpp](../car-control/src/units.hpp) is the list of all that can be sent. Everything else is stopped there. Before the connection test has passed, only reading requests get through.
 

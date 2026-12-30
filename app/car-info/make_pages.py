@@ -19,7 +19,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.1 beta"
+NAME, VERSION = "NbtCarInfo4", "0.2 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)

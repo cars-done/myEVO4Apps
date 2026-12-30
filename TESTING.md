@@ -9,7 +9,7 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 | | Do this | Should happen |
 |---|---|---|
-| A1 | After the restart: open Vehicle information | It has the entry Car Info. Android Auto and Apple CarPlay still work, if you have them |
+| A1 | After the restart: open Vehicle information | It has an entry for each app that you chose, with its sign. Android Auto and Apple CarPlay still work, if you have them |
 | A2 | Engine running, Performance. Take a photo of the whole screen | It looks like [this picture](app/package/pictures/car-info-dials.png). Nothing is cut off or in the wrong place |
 | A3 | Press the throttle lightly | Every value shows a number and follows quickly, nothing flickers. Tell us which ones show a dash |
 | A4 | Press the controller, then switch iDrive's split screen on and off | [Bars](app/package/pictures/car-info-bars.png) instead of dials, and in both layouts nothing is cut off |
@@ -19,10 +19,11 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 | | Do this | Should happen |
 |---|---|---|
-| B1 | Engine running, open Car Control and wait 10 seconds | The first line says that the car is connected, and the engine is the right one |
-| B2 | Open each page and take a photo | The picture on the right is in its place and covers no text |
-| B3 | Connection test > Start. Take a photo of the result | "Result: passed" after about 10 seconds. The last three lines only matter for xDrive |
-| B4 | Save the logs before the next restart | The zip has `nbt-car-control.log` |
+| B1 | Engine running, open Exhaust flap, xDrive or Tuned engine and wait 10 seconds | The first line says that the car is connected |
+| B2 | Open each app and take a photo | The picture on the right is in its place and covers no text |
+| B3 | Press the first line, in the filter app the button at the side: the connection test. Then Start. Take a photo of the result | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
+| B4 | Go back and open another of these apps | Its first line says that the test has passed |
+| B5 | Save the logs before the next restart | The zip has `nbt-car-control.log` |
 
 **If the result is not "passed", stop here** and send photo and logs. That answers our biggest question. Also if it has passed, best send this first and wait for an answer before the next tables.
 
@@ -47,7 +48,7 @@ After each step: a warning in the instrument cluster? Then stop.
 
 **E. xDrive. It changes something in the car**
 
-Only if the last three lines of the connection test say OK. **Rear-wheel drive means less grip, and stability control may do less.**
+Only if steps 5 to 7 of the connection test say OK. **Rear-wheel drive means less grip, and stability control may do less.**
 
 | | Do this | Should happen |
 |---|---|---|
@@ -67,13 +68,33 @@ Only with that tune in the car.
 | F2 | Standing: Map 1, then another one | The tuner's own app shows the same map. Then go back to your usual one |
 | F3 | MHD, MGFlasher: Max. cooling on and off | You hear the fan |
 
-**G. The installer**
+**G. Snow and rain. Only for the eyes**
+
+Car standing. If anything looks wrong, switch it off on its page.
 
 | | Do this | Should happen |
 |---|---|---|
-| G1 | Start it, plug in the ENET cable, ignition on | It finds the head unit's IP address by itself |
-| G2 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
-| G3 | Remove all, restart | Both entries are gone, and iDrive is as before |
+| G1 | Open Snow and rain | The switch is off, and nothing falls |
+| G2 | Switch it on | Snow after 2 to 3 seconds. Tell us the number in "Pictures per second" |
+| G3 | **Foot on the brake, reverse gear.** Then back to P | **The camera picture is free of snow at once.** Snow again after 2 to 3 seconds. If the camera is disturbed in any way: switch it off and stop |
+| G4 | The same with the parking view and, if there, the side cameras | Hidden, and it comes back |
+| G5 | MENU, turn and press the knob, open some pages | It goes on, and iDrive is as quick as before |
+| G6 | Look closely at the flakes and take a photo | Soft white dots. No dark edges, no grey veil over the screen |
+| G7 | Rain, light and heavy, over the menu text: full | It looks like [this picture](app/package/pictures/snow-and-rain.png) |
+| G8 | Drive off (the passenger watches), then stand for 5 seconds | Gone from 5 km/h, and back |
+| G9 | Open Android Auto or CarPlay, if you have it, then iDrive again | None over the phone's picture. Back on iDrive's pages |
+| G10 | A phone call, or a message from the car such as an open door | You can see and use it as usual |
+| G11 | Weather: automatic, with and without wipers | Rain, or snow up to 1 °C, and nothing about 3 minutes after the last wipe |
+| G12 | Leave it on, let the car go to sleep, start again | It is back after about a minute |
+| G13 | Switch it off | Nothing falls, also after the next start |
+
+**H. The installer**
+
+| | Do this | Should happen |
+|---|---|---|
+| H1 | Start it, plug in the ENET cable, ignition on | It finds the head unit's IP address by itself |
+| H2 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
+| H3 | Remove all, restart | All entries are gone, and iDrive is as before |
 
 Afterwards read the car's fault memory. In a report, name:
 

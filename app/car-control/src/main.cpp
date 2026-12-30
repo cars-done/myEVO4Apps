@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// nbt-car-control: asks the car's control units for the pages of "Car Control" (nbt_car_control_app.cpp), which starts it.
+// nbt-car-control: asks the car's control units for the pages of the entries (nbt_car_control_app.cpp), which starts it.
 //   nbt-car-control FOLDER      FOLDER: the entry's own one. test.passed there: the connection test passed, with this engine unit.
 //                               gateway there (one line, an address such as 160.48.199.16): ask by Ethernet if it does not go by MOST.
 // It ends 10 s after the last page was left, unless it holds the exhaust flap. When it ends or is killed the car has the flap back: at once,

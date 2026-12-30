@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-// Draws the pictures of Car Control's pages: solid shapes described by distance functions, lit like in a photo studio, on nothing.
+// Draws the pictures of the pages: solid shapes described by distance functions, lit like in a photo studio, on nothing.
 //   render SCENE VARIANT WIDTH HEIGHT > picture.rgba     (8 bits each of red, green, blue, alpha; see make_art.py)
 // Everything here is made for this project; no pictures or models of others are used.
 #include <math.h>

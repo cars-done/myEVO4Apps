@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Makes the test package for car owners from the built entries: out/myEVO4Apps-0.1-beta-test.zip
-Build both first (../car-info/build.sh, ../car-control/build.sh)."""
+"""Makes the test package for car owners from the built entries: out/myEVO4Apps-0.2-beta-test.zip
+Build them first (../car-info/build.sh, ../car-control/build.sh, ../snow-rain/build.sh)."""
 import hashlib
 import re
 import sys
@@ -10,16 +10,17 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'myEVO4Apps-0.1-beta-test'
+NAME = 'myEVO4Apps-0.2-beta-test'
 MARKER = '.installed-by-nbt-aad'
 ENTRY = ('lib%s.so', '%s.xml', '%s.manifest', '%s_ALL_Texts.zip', '%s_ALL_Images.zip')
-PICTURES = ('car-control.png', 'car-info-dials.png', 'car-info-bars.png')      # example values
+PICTURES = ('car-control.png', 'snow-and-rain.png', 'car-info-dials.png', 'car-info-bars.png')      # example values
 PRIVATE = re.compile(rb'(?i)[a-z]:[/\\](?:projects|users)|Kordoff[/\\]')
 
 
 def content():
     files = {}
-    for folder, built, more in (('NbtCarInfo4', 'car-info/out', ()), ('NbtCarControl4', 'car-control/out', ('nbt-car-control',))):
+    for folder, built, more in (('NbtCarInfo4', 'car-info/out', ()), ('NbtCarControl4', 'car-control/out', ('nbt-car-control',)),
+                                ('NbtSnowRain4', 'snow-rain/out', ('nbt-snow-rain',))):
         names = [name % folder for name in ENTRY] + list(more)
         there = sorted(path.name for path in (ROOT / built / folder).iterdir())
         if there != sorted(names):
@@ -50,7 +51,7 @@ def make():
         for name in sorted(files):
             entry = zipfile.ZipInfo('%s/%s' % (NAME, name), (2026, 1, 1, 0, 0, 0))      # always the same: the same files, the same zip
             entry.compress_type, entry.create_system = zipfile.ZIP_DEFLATED, 3
-            entry.external_attr = (0o100755 if name.endswith(('.so', '.sh', '/nbt-car-control')) else 0o100644) << 16
+            entry.external_attr = (0o100755 if name.endswith(('.so', '.sh', '/nbt-car-control', '/nbt-snow-rain')) else 0o100644) << 16
             archive.writestr(entry, files[name])
     print(target)
     print('%d files, %d bytes, SHA-256 %s' % (len(files), target.stat().st_size, hashlib.sha256(target.read_bytes()).hexdigest()))

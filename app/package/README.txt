@@ -1,17 +1,17 @@
-MYEVO4APPS 0.1 BETA: TEST PACKAGE WITH CAR INFO AND CAR CONTROL
-For the BMW NBT Evo with iDrive 4. Two new entries in the menu "Vehicle information".
+MYEVO4APPS 0.2 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+For the BMW NBT Evo with iDrive 4. Six new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
   Nobody has run these programs in a car yet. You are among the first. So far they were only tested on a PC.
-  Car Info only reads values. Car Control can change something in the car: exhaust flap, all-wheel drive, engine map.
-  Do not test Car Control if you cannot do without the car, or if you cannot read and clear its fault memory.
+  Car Info and Diesel particulate filter only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Tuned engine can change something in the car.
+  Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
 
   Built in for safety:
-  - Car Control is hidden until you switch it on.
-  - It only reads until its connection test has passed in your car.
+  - All but Car Info and Snow and rain are hidden until you switch them on. Snow and rain has a switch on its page: off at first.
+  - They only read until the connection test has passed in your car.
   - Each press is carried out once. The flap goes back to the car when the engine stops or the program ends.
-  - An entry that takes iDrive down at its start switches itself off.
+  - An app that takes iDrive down at its start switches itself off (the four that talk with the car together).
   - Nothing is coded or flashed, no fault is deleted, no VIN is asked for.
 
 WHICH CARS
@@ -20,6 +20,7 @@ WHICH CARS
   xDrive           engine lengthwise and automatic gearbox. Not: X1, 2 Series Active Tourer, MINI, manual gearboxes
   Tuned engine     only with a tune of MHD, BM3 or MGFlasher in the car. BM3 only B38, B48, B58. Not: diesels, engines with two control units
   Diesel filter    N47, N57, B37, B47, B57. Only reads
+  Snow and rain    every NBT Evo with iDrive 4
 
 INSTALL BY HAND (Windows: in Git Bash)
   Easier: the Windows installer from the same page. There you choose the apps, and you do not need this package.
@@ -51,18 +52,27 @@ TEST 1: CAR INFO (only reads)
 
   If something is wrong here: save the logs and stop.
 
-TEST 2: CAR CONTROL, ONLY LOOKING (nothing is changed)
+SNOW AND RAIN (only for the eyes, at any time, car standing)
+  1. Open "Snow and rain" and switch it on. Snow after 2 to 3 seconds? What does "Pictures per second" say?
+  2. FOOT ON THE BRAKE, REVERSE GEAR: THE CAMERA PICTURE MUST BE FREE OF SNOW AT ONCE. If the camera is disturbed in any way, switch
+     it off and stop. Back in P it comes again after 2 to 3 seconds.
+  3. Turn and press the knob, open some pages: does it go on, and is iDrive as quick as before?
+  4. Soft white flakes, or dark edges, or a grey veil over the screen? Take a photo. Then try rain.
+  It is hidden while driving, with the parking view and cameras, and over Android Auto and CarPlay. All steps: TESTING.md on the page below.
+
+TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   1. ./car-apps.sh control-on, then restart the head unit.
-  2. "Vehicle information" has "Car Control". Open it, engine running. What does the first line say after 10 seconds? Which engine?
-     Take a photo of every page: is a picture on the right in its place, and does it cover any text?
-  3. Connection test > Start. Take a photo of the result.
+  2. "Vehicle information" has Exhaust flap, xDrive, Tuned engine and Diesel particulate filter. Open the first, engine running.
+     What does its first line say after 10 seconds? Take a photo of every app: is a picture on the right in its place, and does it
+     cover any text?
+  3. Press that first line: the connection test. Then Start. (In the filter app it is the button at the side.) Which engine? Take a photo of the result.
   4. Diesel: open "Diesel particulate filter". Do the values make sense?
   5. Save the logs (see below) before the next restart.
 
   IF THE RESULT IS NOT "PASSED", STOP HERE and send photo and logs. That helps just as much: whether iDrive 4 reaches the
   control units at all is the biggest open question. Also if it has passed: best send this first and wait for an answer before test 3.
 
-TEST 3: CAR CONTROL, CHANGING SOMETHING
+TEST 3: CHANGING SOMETHING
   Only after "passed", and only what your car has. Outdoors, standing, gear in P, parking brake on, engine running.
   After each step: any warning in the instrument cluster? If yes, stop.
 
@@ -72,7 +82,7 @@ TEST 3: CAR CONTROL, CHANGING SOMETHING
   2. Later N55, N20, N63TU, S63TU: if nothing happens, switch "Flap type" while on Automatic and repeat.
   3. Close, then engine off and on: the car must have its flap back.
 
-  xDrive (only if lines 5 to 7 of the connection test say OK)
+  xDrive (only if steps 5 to 7 of the connection test say OK)
   4. "Rear-wheel drive", twice. What do "Now" and "Last action" say?
   5. "All-wheel drive". What do they say now?
      REAR-WHEEL DRIVE MEANS LESS GRIP, and stability control may do less. Always go back to all-wheel drive before you drive on
@@ -97,8 +107,9 @@ WHAT TO SEND (on https://github.com/cars-done/myEVO4Apps)
 
 IF SOMETHING GOES WRONG
   No entry after the restart     ./car-apps.sh logs, then ./car-apps.sh retry and restart. Still none: send the logs
-  Switch one entry off           ./car-apps.sh control-off  or  ./car-apps.sh info-off, then restart
-  Take everything away           ./car-apps.sh remove, then restart. Before it, set flap, drive and map back to normal in Car Control
+  Switch off                     ./car-apps.sh control-off (the four)  or  ./car-apps.sh info-off (Car Info), then restart
+                                 Snow and rain: the switch on its page. Its entry: ./car-apps.sh snow-off, then restart
+  Take everything away           ./car-apps.sh remove, then restart. Before it, set flap, drive and map back to normal
 
 SOURCE AND LICENCES
   The source is on https://github.com/cars-done/myEVO4Apps. Free for noncommercial use: see NOTICE.txt and LICENSE.md.

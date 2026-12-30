@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **0.1 beta: nobody has run this in a car yet.** It is built and tested on a PC only. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **0.2 beta: nobody has run this in a car yet.** It is built and tested on a PC only. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -42,15 +42,21 @@ The installer lets you choose which ones go into your car, and takes them out ag
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now.<br><sub>Only reads</sub></td>
-<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>Always there, whichever of the other apps in Car Control you choose</sub></td>
+<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each of the four apps that talk with the car: flap, xDrive, tuned engine and filter. Passed once, it counts for all of them</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/snow.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Snow and rain</b><br>Snow or rain falls over iDrive's pages, with an on/off switch. Three strengths, or automatic by the wipers and the outside temperature.<br><sub>Only for the eyes. Off until you switch it on. Hidden in reverse gear, with the parking view and cameras, and while driving</sub></td>
+<td valign="top"></td>
 </tr>
 </table>
 
-**In the menu:** Car Info is an entry of its own. The others are rows of the entry **Car Control**. In the next version every app gets an entry of its own.
+**In the menu:** every app has its own entry under **Vehicle information**, and only the ones you choose are there.
 
 ![Car Info with dials](app/package/pictures/car-info-dials.png)
 
-![The pages of Car Control](app/package/pictures/car-control.png)
+![Exhaust flap, connection test, xDrive, tuned engine and diesel particulate filter](app/package/pictures/car-control.png)
+
+![Snow and rain: its page with snow, and with rain](app/package/pictures/snow-and-rain.png)
 
 *Drawn on a PC from the apps' own files, with example values. Not photos from a car.*
 
@@ -70,6 +76,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | **xDrive** | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
 | **Tuned engine** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
 | **Diesel particulate filter** | N47, N57, B37, B47, B57 | petrol engines |
+| **Snow and rain** | every NBT Evo with iDrive 4 | |
 
 **You also need SSH access to the head unit as root.** This project does not open it for you. Some programs open it only until the head unit restarts. Then open it again each time you need the installer, also for **Save logs**.
 
@@ -85,7 +92,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 3. Wait until the installer has found the head unit's IP address (`169.254.199.99` is the usual one), type the root password and press **Connect**.
 4. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
 5. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
-6. Open **Vehicle information**. In **Car Control** start with the **Connection test**.
+6. Open **Vehicle information** and choose an app. In all but Car Info and Snow and rain, start with the **connection test**.
 
 To change your choice, switch apps on or off and press **Install / Update** again. **Remove all** takes everything out: first set the flap to automatic and the drive to all-wheel.
 
@@ -102,38 +109,43 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 |---|---|
 | see dials or bars | **Car Info** > **Performance**. Press the controller there to change between the two |
 | have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
-| know whether the car answers | **Car Control** > **Connection test** > **Start**. About 10 seconds, only reads |
+| know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Tuned engine**, or the button at the side of **Diesel particulate filter**. Then **Start**. About 10 seconds, only reads |
 | hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
 | give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine stops |
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
 | change the map | **Tuned engine**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
+| have snow or rain on the screen | **Snow and rain**: the switch at the top. It stays on until you switch it off, also after a restart |
+| choose what falls | **Snow and rain** > **Weather**: snow, rain or automatic. **Strength** and **Over the menu text** are below it |
+| see it while driving too | **Snow and rain** > **While driving**: shown. For the passenger. It is hidden from 5 km/h if you change nothing |
 
-**Do not use Car Control while you drive yourself.** Go back to all-wheel drive before you drive on public roads.
+**Do not use the flap, xDrive or tuned engine pages while you drive yourself.** Go back to all-wheel drive before you drive on public roads.
 
 <a name="safety"></a>
 ## <img src="docs/images/icons/safe.svg" width="28" align="top" alt=""> How it is kept safe
 
-- **First the test.** Car Control only reads until its connection test has passed in that car
+- **First the test.** The apps only read until the connection test has passed in that car
 - **Nothing without a press.** Each press is carried out once, within 3 seconds, or not at all. Only an exhaust flap that you opened or closed is asked for again every 12 seconds, until you choose Automatic
 - **The flap goes back to the car** when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
 - **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
 - **One list** in the source holds everything that can be sent: [what is sent to the car](app/docs/what-is-sent.md)
 - Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
-- An app that takes iDrive down at its start switches itself off
-- **Nothing of BMW's is changed on the head unit.** There are two new folders in iDrive's data, and the installer takes them out again
+- An app that takes iDrive down at its start switches itself off. Flap, xDrive, tuned engine and filter are one file for iDrive, so they go off together
+- **Snow and rain is gone at once** in reverse gear, with the parking view, the side cameras or night vision, and it never lies over Android Auto or CarPlay. If the head unit goes down three times in a row within its first minute, it switches itself off
+- **Nothing of BMW's is changed on the head unit.** There are three new folders in iDrive's data, and the installer takes them out again
 
-It can still go wrong. Do not use Car Control if you cannot do without the car, or if you cannot read and clear its fault memory.
+It can still go wrong. Do not use the apps that change something if you cannot do without the car, or if you cannot read and clear its fault memory.
 
 <a name="not-known"></a>
 ### What is not known yet
 
-1. **Whether iDrive 4 lets a program reach the car's control units at all.** If not, Car Control does not work. The most useful thing you can send is a photo of the connection test, also if it fails
+1. **Whether iDrive 4 lets a program reach the car's control units at all.** If not, only Car Info and Snow and rain work. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries really appear under Vehicle information
 3. Which values arrive in Car Info, and how quickly
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
 6. Whether the diesel filter's values are right
+7. Whether Snow and rain works over iDrive's own pages at all, how smooth it is, and whether the reversing camera stays free of it. **Try reverse gear first.** Automatic is the least certain
 
 <a name="troubleshooting"></a>
 ## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting
@@ -144,17 +156,19 @@ It can still go wrong. Do not use Car Control if you cannot do without the car, 
 | **No menu entry after the restart** | **Save logs**, then **Connect**: the installer says if an app has switched itself off. **Install / Update** gives it a new try |
 | **"Save logs" finds nothing** | The logs are empty after a restart, and until one of the pages was opened |
 | **A dash instead of a value** | The car did not send it. Please tell us which one, with your engine |
-| **Car Control changes nothing** | Has the connection test passed? After an update it has to pass again |
+| **A press changes nothing** | Has the connection test passed? After an update it has to pass again |
 | **The connection test does not pass** | Stop there, and send us a photo of it and the logs. That helps a lot |
 | **The flap does nothing, or the wrong thing** | On later N55, N20, N63TU and S63TU: choose **Automatic**, change **Flap type** and try again |
 | **"Now" does not say all-wheel drive again** | Press it once more. Still not: engine off, lock the car, wait 10 minutes and look again. Until then drive only on dry roads and with great care, and tell us |
 | **A warning in the instrument cluster** | Stop, choose Automatic and all-wheel drive, read the fault memory and tell us |
+| **Snow or rain is not there** | Its page says why, in the line **Now** |
+| **Snow has dark edges, or a veil lies over the screen** | Switch it off, and send us a photo and the logs |
 | **The head unit's disk is full** | Mostly the navigation's recorded trips. Please ask before you delete anything |
 
 <a name="report"></a>
 ## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Report how it works
 
-"It works" helps as much as "it does not". What to try is in the [TESTING.md](TESTING.md): first Car Info, then Car Control only looking, and only after that changing something. You can stop after any step.
+"It works" helps as much as "it does not". What to try is in the [TESTING.md](TESTING.md): first Car Info, then the other apps only looking, and only after that changing something. Snow and rain can be tried at any time. You can stop after any step.
 
 1. Press **Save logs** in the installer **before you restart the head unit**: they are empty after it. SSH has to be open for that.
 2. Look through the logs and photos and take private things out. **No VIN and no number plate**, please.
@@ -218,7 +232,7 @@ Required Notice: Copyright (c) 2026 CarsDone
 <a name="risk"></a>
 ## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Use at your own risk
 
-This changes files on your head unit, and Car Control can change how the car drives and sounds. It may stop working, or stop the head unit from working, and nobody here can repair it for
+This changes files on your head unit, and three of the apps can change how the car drives and sounds. It may stop working, or stop the head unit from working, and nobody here can repair it for
 you. Set it up while parked. Open exhaust flaps may not be allowed on the road where you live.
 
 BMW, MINI and iDrive are trademarks of BMW AG. Android Auto is a trademark of Google LLC, Apple CarPlay of Apple Inc. MHD, BM3 (bootmod3) and MGFlasher belong to their owners. This project is not

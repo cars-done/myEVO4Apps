@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
-// libNbtCarControl4.so - the "Car Control" row under Vehicle information (iDrive 4, NBT Evo): exhaust flap, xDrive, tuned engines, diesel
-// particulate filter and the connection test.
+// libNbtCarControl4.so - four entries under Vehicle information (iDrive 4, NBT Evo): Exhaust flap, xDrive, Tuned engine and Diesel
+// particulate filter. Each has the connection test behind it.
 //
-// It is a plug-in app like Car Info (../car-info/nbt_car_info_app.cpp says how). It only shows pages and takes presses. All talk with the
-// car's control units is done by the program nbt-car-control beside it, which this app starts when a page is opened (src/main.cpp). The two
-// tell each other what they have to through two files in RAM (src/shared.hpp).
+// It is one plug-in app like Car Info (../car-info/nbt_car_info_app.cpp says how), with four <pluginApp> blocks in its page file, as BMW's
+// own SecurityMenu has them. It only shows pages and takes presses. All talk with the car's control units is done by the program
+// nbt-car-control beside it, which this app starts when a page is opened (src/main.cpp). The two tell each other what they have to through
+// two files in RAM (src/shared.hpp).
 //
-// Pages (NbtCarControl4.xml, made by make_control_pages.py): 10 menu, 11 flap, 12 xDrive, 13 tuned engine, 14 filter (pictures), 15 test.
-// The buttons are raActions; a page is opened with a focusEvent from the tick. iDrive takes each about 11 times until its next start, so
-// there are 40 for each page.
+// Pages (NbtCarControl4.xml, made by make_control_pages.py): 11 flap, 12 xDrive, 13 tuned engine, 14 filter (pictures): the entries' own ones,
+// opened by iDrive. 21 to 24: the connection test, once for each entry. It is opened with a focusEvent from the tick; iDrive takes each about
+// 11 times until its next start, so there are 40 for each. An entry that the owner did not choose has no entryButton in the page file.
 //
 // Files in the app's own folder:
 //   on       put there by hand: without it there is no app
@@ -107,7 +108,7 @@ typedef bool (*OnInitFn)(void*);
 typedef void (*OnErrorFn)(void*, unsigned, const void*);
 typedef void (*OnFinalizeFn)(void*);
 typedef void (*DtorFn)(void*);
-enum { kFirstState = 9 };             // hmiState = this + the page's number in shared.hpp
+enum { kEntries = 4, kFirstState = 11, kFirstTest = 21 };       // hmiStates: the entries' own pages, and the connection test of each
 const unsigned kHandlerFocus = 1, kTickMs = 200, kEvUses = 10;
 const int kPerTick = 24;              // changed pictures sent to iDrive in one tick
 const uint32_t kProofMs = 5000, kConfirmMs = 6000, kStartMs = 5000;
@@ -115,9 +116,10 @@ const uint32_t kProofMs = 5000, kConfirmMs = 6000, kStartMs = 5000;
 void* g_base[kVtblSlots + 2];
 void* g_vtbl[kVtblSlots + 2];
 bmw::PluginApp* g_app = NULL;
-int g_page = kPageNone;               // the one of ours that iDrive shows
-int g_open = kPageNone;               // to be opened by the next tick
-unsigned g_used[kPageTest + 1];       // focusEvents used up
+int g_state = 0;                      // the hmiState of ours that iDrive shows; 0: none
+int g_page = kPageNone;               // what it is, as in shared.hpp
+int g_open = -1;                      // the entry whose connection test is to be opened by the next tick
+unsigned g_used[kEntries];            // focusEvents used up
 bool g_ticking = false;
 uint32_t g_shownMs = 0;               // when a page first came up; 0: proven or not yet
 
@@ -277,10 +279,16 @@ void showNumber(const Number& c, int value) {                // right-aligned; a
 
 void lay(const unsigned short* p, bool on) { show(p[0], on ? p[1] : kBlank); }     // over the page's large picture
 
+int link() {
+    const int* v = g_status.v;
+    return kTLink + (!alive() ? g_firstMs && since(g_firstMs, 8000) ? 7 : 0 : v[sWay] == kConnecting ? 1 : v[sWay] == kNoWay ? 2 :
+                     !v[sIndex] ? 3 : v[sEngine] == kUnknownEngine ? 4 : v[sPassed] ? 6 : 5);
+}
 void drawFilter(const int* v) {
     const bool other = v[sIndex] && !isDiesel(v[sEngine]);
     const bool some = alive() && !other;
-    show(kFilterWord[0], kFilterWord[1 + (other ? 6 : some ? within(v[sFilter], 6) : 0)]);
+    const int way = link() - kTLink;
+    show(kFilterWord[0], kFilterWord[1 + (way == 2 || way == 3 || way == 7 ? 7 : other ? 6 : some ? within(v[sFilter], 6) : 0)]);
     const int soot = some ? v[sSoot10] : kUnknown;
     lay(kFilterGlow, some && v[sFilter] == kFilterBurning);
     showNumber(kSootWhole, soot == kUnknown ? kUnknown : soot / 10);
@@ -301,13 +309,9 @@ void draw() {
     if (g_confirmMs && since(g_confirmMs, kConfirmMs)) g_confirmMs = 0;
     g_left = kPerTick;
     switch (g_page) {
-        case kPageMain:
-            line(kLinkRow, kTLink + (!here ? g_firstMs && since(g_firstMs, 8000) ? 7 : 0 : v[sWay] == kConnecting ? 1 : v[sWay] == kNoWay ? 2 :
-                                     !v[sIndex] ? 3 : v[sEngine] == kUnknownEngine ? 4 : v[sPassed] ? 6 : 5));
-            line(kEngineRow, kTEngine + within(v[sEngine], kFamilies));
-            break;
         case kPageFlap: {
             const bool mhd = g_wish.tune == kMhd;
+            line(kOpenTestFlapRow, link());
             line(kFlapRow, kTFlap + (v[sFlap] == kCarDecides && v[sIndex] && v[sFlapKind] == kNoFlap && !mhd ? 3 : within(v[sFlap], 3)));
             line(kFlapWhyRow, kTWhy + within(waiting >= 0 ? waiting : v[sFlapWhy], kWhys));
             lay(kFlapOpened, here && v[sFlap] == kHeldOpen);
@@ -317,11 +321,13 @@ void draw() {
             break;
         }
         case kPageDrive:
+            line(kOpenTestDriveRow, link());
             line(kDriveRow, kTDrive + (here ? within(v[sDrive], 5) : 0));
             line(kDriveWhyRow, kTWhy + within(waiting >= 0 ? waiting : v[sDriveWhy], kWhys));
             line(kDriveRearRow, kTDriveRear + (g_confirmMs ? 1 : 0));
             break;
         case kPageTune:
+            line(kOpenTestTuneRow, link());
             line(kTuneRow, kTTune + within(g_wish.tune, kTunes));
             line(kMapRow, kTMap + within(v[sMap], 6));
             show(kMapNumber[0], kMapNumber[1 + (here ? within(v[sMap], 6) : 0)]);
@@ -332,11 +338,12 @@ void draw() {
             break;
         case kPageFilter: drawFilter(v); break;
         case kPageTest: {
-            static const int kRows[] = {kStepEngineRow, kStepRepeatRow, kStepRefusalRow, kStepSpeedRow, kStepBrakesRow, kStepCaseRow, kStepGearboxRow};
-            static const int kTexts[] = {kTStepEngine, kTStepRepeat, kTStepRefusal, kTStepSpeed, kTStepBrakes, kTStepCase, kTStepGearbox};
-            line(kTestStartRow, kTTestStart + (waiting >= 0 || v[sTest] == kTesting ? 1 : 0));
-            line(kTestResultRow, kTTestResult + within(v[sTest], 4));
-            for (int i = 0; i < 7; ++i) line(kRows[i], kTexts[i] + within(v[sStepEngine + i], 4));
+            static const int kSteps[] = {kTStepEngine, kTStepRepeat, kTStepRefusal, kTStepSpeed, kTStepBrakes, kTStepCase, kTStepGearbox};
+            const unsigned short* row = kTestRows[g_state - kFirstTest];
+            line(row[0], kTTestStart + (waiting >= 0 || v[sTest] == kTesting ? 1 : 0));
+            line(row[1], kTTestResult + within(v[sTest], 4));
+            for (int i = 0; i < 7; ++i) line(row[2 + i], kSteps[i] + within(v[sStepEngine + i], 4));
+            line(row[9], kTEngine + within(v[sEngine], kFamilies));
             break;
         }
     }
@@ -349,11 +356,11 @@ void* g_tickVtbl[5];                  // bmw::Runnable's: [offset to top, typein
 void runNoop(void*) {}
 
 void tick() {
-    if (g_open != kPageNone) {
+    if (g_open >= 0) {
         unsigned& used = g_used[g_open];
-        if (used < kEventN * kEvUses) g_app->triggerEvent(kEvent1 + (g_open - kPageMain) * kEventN + used++ / kEvUses);
-        else alog("page %d: its events are used up until iDrive's next start", g_open);
-        g_open = kPageNone;
+        if (used < kEventN * kEvUses) g_app->triggerEvent(kEvent1 + g_open * kEventN + used++ / kEvUses);
+        else alog("page %d: its events are used up until iDrive's next start", kFirstTest + g_open);
+        g_open = -1;
     }
     if (g_shownMs && since(g_shownMs, kProofMs)) {        // iDrive has lived with a page
         g_shownMs = 0;
@@ -368,7 +375,7 @@ void tickRun(void*) {
     g_ticking = false;
     if (!g_app) return;               // destroyed
     tick();
-    if (g_page == kPageNone && g_open == kPageNone && !g_shownMs) return;    // started again by the next focus
+    if (g_page == kPageNone && g_open < 0 && !g_shownMs) return;    // started again by the next focus
     g_ticking = true;
     g_app->post(reinterpret_cast<bmw::Runnable*>(&g_tick), kTickMs);
 }
@@ -386,19 +393,23 @@ void startTick() {
 }
 
 // ---- iDrive's calls ----
-void onFocus(int page, const bmw::Parcel& p) {
+void onFocus(int state, const bmw::Parcel& p) {
     bool on = false;
     p.readBool(on);
-    if (!on) { if (g_page == page) g_page = kPageNone; return; }   // the next page may have come before this one went
-    g_page = page;
+    if (!on) {                                                     // the next page may have come before this one went
+        if (g_state == state) { g_state = 0; g_page = kPageNone; }
+        return;
+    }
+    g_state = state;
+    g_page = state >= kFirstTest ? (int)kPageTest : kPageFlap + state - kFirstState;
     g_confirmMs = 0;
     memset(g_now, 0, sizeof g_now);                                // everything is sent again
     if (!g_shownMs && !exists("proven") && put("showing")) g_shownMs = nowMs() | 1u;
-    alog("page %d", page);
+    alog("page %d", state);
     startTick();
 }
-template <int page> bool focus(void*, const bmw::Parcel& p) { onFocus(page, p); return true; }
-template <int page> bool open(void*, const bmw::Parcel&) { g_open = page; startTick(); return true; }
+template <int state> bool focus(void*, const bmw::Parcel& p) { onFocus(state, p); return true; }
+template <int entry> bool openTest(void*, const bmw::Parcel&) { g_open = entry; startTick(); return true; }
 template <int what, int value> bool press(void*, const bmw::Parcel&) { command(what, value); draw(); return true; }
 void keep(const char* file, bool yes) { if (yes) put(file); else drop(file); }
 bool onFlapType(void*, const bmw::Parcel&) {
@@ -442,16 +453,18 @@ bool onCooling(void*, const bmw::Parcel&) {
 
 bool appOnInit(void* self) {
     static const struct { unsigned id, kind; bool (*fn)(void*, const bmw::Parcel&); } kHandlers[] = {
-        {kOpenFlapAction, 0, &open<kPageFlap>}, {kOpenDriveAction, 0, &open<kPageDrive>}, {kOpenTuneAction, 0, &open<kPageTune>},
-        {kOpenFilterAction, 0, &open<kPageFilter>}, {kOpenTestAction, 0, &open<kPageTest>}, {kBackAction, 0, &open<kPageMain>},
+        {kOpenTestFlapAction, 0, &openTest<0>}, {kOpenTestDriveAction, 0, &openTest<1>}, {kOpenTestTuneAction, 0, &openTest<2>},
+        {kOpenTestFilterAction, 0, &openTest<3>},
         {kFlapOpenAction, 0, &press<kFlapOpen, 0>}, {kFlapCloseAction, 0, &press<kFlapClose, 0>}, {kFlapAutoAction, 0, &press<kFlapAuto, 0>},
         {kFlapTypeAction, 0, &onFlapType}, {kSoundAction, 0, &onSound}, {kDriveAllAction, 0, &press<kAllWheels, 0>}, {kDriveRearAction, 0, &onRear},
         {kTuneAction, 0, &onTune}, {kSetMap1Action, 0, &press<kMap, 1>}, {kSetMap2Action, 0, &press<kMap, 2>}, {kSetMap3Action, 0, &press<kMap, 3>},
         {kSetMap4Action, 0, &press<kMap, 4>}, {kSetMap5Action, 0, &press<kMap, 5>}, {kBurblesAction, 0, &onBurbles}, {kCoolingAction, 0, &onCooling},
-        {kTestStartAction, 0, &press<kTest, 0>},
-        {kFirstState + kPageMain, kHandlerFocus, &focus<kPageMain>}, {kFirstState + kPageFlap, kHandlerFocus, &focus<kPageFlap>},
-        {kFirstState + kPageDrive, kHandlerFocus, &focus<kPageDrive>}, {kFirstState + kPageTune, kHandlerFocus, &focus<kPageTune>},
-        {kFirstState + kPageFilter, kHandlerFocus, &focus<kPageFilter>}, {kFirstState + kPageTest, kHandlerFocus, &focus<kPageTest>}};
+        {kTestStartFlapAction, 0, &press<kTest, 0>}, {kTestStartDriveAction, 0, &press<kTest, 0>}, {kTestStartTuneAction, 0, &press<kTest, 0>},
+        {kTestStartFilterAction, 0, &press<kTest, 0>},
+        {kFirstState, kHandlerFocus, &focus<kFirstState>}, {kFirstState + 1, kHandlerFocus, &focus<kFirstState + 1>},
+        {kFirstState + 2, kHandlerFocus, &focus<kFirstState + 2>}, {kFirstState + 3, kHandlerFocus, &focus<kFirstState + 3>},
+        {kFirstTest, kHandlerFocus, &focus<kFirstTest>}, {kFirstTest + 1, kHandlerFocus, &focus<kFirstTest + 1>},
+        {kFirstTest + 2, kHandlerFocus, &focus<kFirstTest + 2>}, {kFirstTest + 3, kHandlerFocus, &focus<kFirstTest + 3>}};
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(self);
     for (size_t i = 0; i < sizeof kHandlers / sizeof *kHandlers; ++i) {
         bmw::ActionDelegate d;
@@ -480,6 +493,7 @@ void appOnError(void* self, unsigned code, const void* text) {
 void appOnFinalize(void* self) {
     alog("onFinalize");
     if (g_shownMs) { g_shownMs = 0; drop("showing"); }           // an ordered end is no crash
+    g_state = 0;
     g_page = kPageNone;
     reinterpret_cast<OnFinalizeFn>(g_base[2 + kSlotOnFinalize])(self);
 }

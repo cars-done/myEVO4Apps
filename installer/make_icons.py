@@ -8,9 +8,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / 'app' / 'car-control'), str(HERE.parent / 'app' / 'car-info')]
+sys.path[:0] = [str(HERE.parent / 'app' / 'car-control'), str(HERE.parent / 'app' / 'car-info'), str(HERE.parent / 'app' / 'snow-rain')]
 import make_control_pages  # noqa: E402
 import make_pages  # noqa: E402
+import make_snow_rain_page  # noqa: E402
 
 K = make_pages.K
 
@@ -30,8 +31,8 @@ class Large(make_pages.Pic):
         return self
 
 
-make_pages.Pic = make_control_pages.Pic = Large
-for name, picture in (('info', make_pages.icon(True)), *((key, make_control_pages.row_icon(key.title())) for key in ('flap', 'drive', 'tune', 'filter'))):
+make_pages.Pic = make_control_pages.Pic = make_snow_rain_page.Pic = Large
+for name, picture in (('info', make_pages.icon(True)), ('snow', make_snow_rain_page.icon()), *((key, make_control_pages.row_icon(key.title())) for key in ('flap', 'drive', 'tune', 'filter'))):
     tile = Large(65, 49).box(0, 0, 65, 49, 9, (20, 23, 28)).im
     tile.alpha_composite(picture.im, (2 * K, 2 * K))
     for size in (100, 150, 200):

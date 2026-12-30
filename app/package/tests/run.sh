@@ -8,7 +8,7 @@ if [ $# = 0 ]; then
     for p in 1 2 3; do bash "$0" $p > "$t/$p" 2>&1 & J="$J $!"; done
     bad=0; for j in $J; do wait $j || bad=1; done; cat "$t"/[123]; exit $bad
 fi
-(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.1-beta-test.zip") || exit 1
+(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.2-beta-test.zip") || exit 1
 cd "$t"/myEVO4Apps-* || exit 1; chmod +x car-apps.sh       # the zip says so too, but Python does not set it
 [ -z "$SCRIPT" ] || cp "$SCRIPT" car-apps.sh
 mkdir "$t/pc"
@@ -31,7 +31,7 @@ cat() { if [ -e "$CAR/bad-copy" ] && [ $# = 0 ]; then command cat; echo x; else 
 X
 chmod +x "$t/pc/ssh"
 export CAR=$t/car HOST_WANTED=root@169.254.199.99 PATH=$t/pc:$PATH
-P=$CAR/omap/fs/sda1/opt/hmi/data/ID4/Plugins I=$P/NbtCarInfo4 C=$P/NbtCarControl4 n=0 bad=0
+P=$CAR/omap/fs/sda1/opt/hmi/data/ID4/Plugins I=$P/NbtCarInfo4 C=$P/NbtCarControl4 S=$P/NbtSnowRain4 n=0 bad=0
 df() { printf '/dev/sda0t177   204768  82128  122640  41%%  /fs/sda31/\n/dev/sda0t178   503776  1  %6d  80%%  /fs/sda1/\n/mnt/data/nav/MISC_  386  386  0  100%%  /fs/sda1/opt/nav\n' "$1" > "$CAR/df"; }
 fresh() {
     rm -rf "$CAR"; mkdir -p "$CAR/omap/fs/sda1/opt/hmi/data/ID4" "$CAR/omap/fs/sda0/opt/hmi/ID4" "$CAR/omap/fs/sda0/opt/sys/etc" "$CAR/omap/dev/shmem"
@@ -40,7 +40,7 @@ fresh() {
 run() { out=$(./car-apps.sh "$@" 2>&1); status=$?; }
 ok() { n=$((n + 1)); if ! eval "$2"; then bad=$((bad + 1)); echo "FAIL: $1"; echo "$out" | sed 's/^/    /'; fi; }
 says() { [[ $out == *"$1"* ]]; }
-same() { for d in NbtCarInfo4 NbtCarControl4; do for f in $d/*; do cmp -s "$f" "$P/$f" || return 1; done; done; }
+same() { for d in NbtCarInfo4 NbtCarControl4 NbtSnowRain4; do for f in $d/*; do cmp -s "$f" "$P/$f" || return 1; done; done; }
 tree() { (cd "$CAR/omap" && find . -type f -exec sha256sum {} + | sort -k2); }
 
 if [ $1 = 1 ]; then
@@ -58,16 +58,17 @@ fresh; : > "$CAR/df"; echo NBTevo_X99999Z > "$CAR/omap/fs/sda0/opt/sys/etc/nbt_v
 
 fi; if [ $1 = 2 ]; then
 fresh; run install
-ok "install" '[ $status = 0 ] && same && says "Car Info: on" && says "Car Control: installed, hidden"'
+ok "install" '[ $status = 0 ] && same && says "Car Info: on" && says "Diesel particulate filter: installed, hidden" && says "Snow and rain: on"'
 ok "no file on, no leftovers" '[ ! -e "$C/on" ] && ! ls "$P"/*/*.new > /dev/null 2>&1 && [ -e "$P/.installed-by-nbt-aad" ] && [ -e "$I/.installed-by-nbt-aad" ]'
-ok "programs can run" 'grep -q "chmod 755 .*/nbt-car-control.new" "$CAR/commands" && [ $(grep -c "chmod 755 .*\.so\.new" "$CAR/commands") = 2 ]'
+ok "programs can run" 'grep -q "chmod 755 .*/nbt-car-control.new" "$CAR/commands" && grep -q "chmod 755 .*/nbt-snow-rain.new" "$CAR/commands" && [ $(grep -c "chmod 755 .*\.so\.new" "$CAR/commands") = 3 ]'
 ok "manifest last" '[[ $(grep "mv -f.*NbtCarControl4/" "$CAR/commands" | tail -1) == *.manifest ]]'
-run control-on; ok "control-on" '[ $status = 0 ] && [ -e "$C/on" ] && says "Car Control: on"'
+run control-on; ok "control-on" '[ $status = 0 ] && [ -e "$C/on" ] && says "Diesel particulate filter: on"'
 run info-off; ok "info-off" '[ $status = 0 ] && [ -e "$I/off" ] && says "Car Info: off"'
-echo "1 000001 1" > "$C/test.passed"; : > "$C/proven"; : > "$C/crashed"; : > "$C/tune.1"
-run check; ok "state: crashed" 'says "Car Control: switched itself off" && says "connection test passed"'
-run retry; ok "retry" '[ $status = 0 ] && [ ! -e "$C/crashed" ] && [ -e "$C/test.passed" ] && [ -e "$C/on" ] && says "Car Control: on, its pages have run, connection test passed"'
-: > "$C/crashed"; run install; ok "again: switches and choices stay, the test is asked for again" '[ $status = 0 ] && same && [ -e "$C/on" ] && [ -e "$C/tune.1" ] && [ -e "$I/off" ] && [ ! -e "$C/test.passed" ] && [ ! -e "$C/crashed" ] && [ ! -e "$C/proven" ]'
+echo "1 000001 1" > "$C/test.passed"; : > "$C/proven"; : > "$C/crashed"; : > "$C/tune.1"; : > "$S/falling"; echo 2 > "$S/trying"
+run check; ok "state: crashed" 'says "Diesel particulate filter: switched itself off" && says "connection test passed"'
+run retry; ok "retry" '[ $status = 0 ] && [ ! -e "$C/crashed" ] && [ -e "$C/test.passed" ] && [ -e "$C/on" ] && says "Diesel particulate filter: on, its pages have run, connection test passed"'
+: > "$C/crashed"; run install; ok "again: switches and choices stay, the test is asked for again" '[ $status = 0 ] && same && [ -e "$C/on" ] && [ -e "$C/tune.1" ] && [ -e "$I/off" ] && [ ! -e "$C/test.passed" ] && [ ! -e "$C/crashed" ] && [ ! -e "$C/proven" ] && [ -e "$S/falling" ] && [ ! -e "$S/trying" ]'
+run snow-off; ok "snow-off" '[ $status = 0 ] && [ -e "$S/off" ] && says "Snow and rain: off"'; run snow-on; ok "snow-on" '[ ! -e "$S/off" ] && says "Snow and rain: on"'
 run info-on; ok "info-on" '[ ! -e "$I/off" ] && says "Car Info: on"'
 run control-off; ok "control-off" '[ ! -e "$C/on" ] && says hidden'
 
@@ -75,7 +76,7 @@ fi; if [ $1 = 3 ]; then
 fresh; run install
 before=$(tree); : > "$CAR/bad-copy"; run install; rm "$CAR/bad-copy"
 ok "a bad copy: the old files stay" '[ $status = 1 ] && says "not copied correctly" && [ "$before" = "$(tree)" ]'
-fresh; : > "$CAR/bad-copy"; run install; ok "a bad first copy: no entry" '[ $status = 1 ] && [ ! -e "$I/NbtCarInfo4.manifest" ] && [ ! -e "$C/NbtCarControl4.manifest" ]'
+fresh; : > "$CAR/bad-copy"; run install; ok "a bad first copy: no entry" '[ $status = 1 ] && [ ! -e "$I/NbtCarInfo4.manifest" ] && [ ! -e "$C/NbtCarControl4.manifest" ] && [ ! -e "$S/NbtSnowRain4.manifest" ]'
 fresh; : > "$CAR/no-mv"; run install; ok "a failed step is no success" '[ $status != 0 ] && ! says "Copied and compared"'
 cp NbtCarInfo4/NbtCarInfo4.xml "$t/keep"; echo x >> NbtCarInfo4/NbtCarInfo4.xml; fresh; run install; cp "$t/keep" NbtCarInfo4/NbtCarInfo4.xml
 ok "a damaged package" '[ $status = 1 ] && says damaged && [ ! -e "$P" ]'
@@ -92,7 +93,7 @@ fi; if [ $1 = 3 ]; then
 fresh; run install
 mkdir "$P/NbtAad4"; echo aa > "$P/NbtAad4/aa.sh"
 : > "$CAR/no-rm"; run remove; ok "cannot remove: at least off" '[ $status = 1 ] && says "Restart the head unit" && [ ! -e "$I/NbtCarInfo4.manifest" ]'; rm "$CAR/no-rm"
-run remove; ok "remove: Android Auto stays" '[ $status = 0 ] && [ ! -e "$I" ] && [ ! -e "$C" ] && [ -e "$P/NbtAad4/aa.sh" ]'
+run remove; ok "remove: Android Auto stays" '[ $status = 0 ] && [ ! -e "$I" ] && [ ! -e "$C" ] && [ ! -e "$S" ] && [ -e "$P/NbtAad4/aa.sh" ]'
 run remove; ok "nothing to remove" '[ $status = 0 ] && says "not installed"'
 run control-on; ok "nothing to switch" '[ $status = 1 ] && [ ! -e "$C" ]'
 fresh; run install; run remove; ok "remove: our empty Plugins folder too" '[ $status = 0 ] && [ ! -e "$P" ]'

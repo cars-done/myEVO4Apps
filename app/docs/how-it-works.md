@@ -6,33 +6,39 @@ can, please [tell us](../../CONTRIBUTING.md).
 ## The parts
 
 ```
-iDrive menu: Car Info    --> reads values that iDrive itself has
-iDrive menu: Car Control --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
+iDrive menu: Car Info                          --> reads values that iDrive itself has
+iDrive menu: flap, xDrive, tuned engine, filter --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
+iDrive menu: Snow and rain                     --> two small files in RAM --> nbt-snow-rain --> a see-through window on top of iDrive
 ```
 
 | Part | Source | What it does |
 |---|---|---|
 | `libNbtCarInfo4.so` | `app/car-info` | Menu entry. Shows iDrive's own values as pictures. Sends nothing |
-| `libNbtCarControl4.so` | `app/car-control/nbt_car_control_app.cpp` | Menu entry. Shows pages, takes presses, starts the program |
+| `libNbtCarControl4.so` | `app/car-control/nbt_car_control_app.cpp` | Four menu entries. Shows pages, takes presses, starts the program |
 | `nbt-car-control` | `app/car-control/src` | Talks with the control units. Ends 10 s after the last page was left, unless it holds the exhaust flap |
+| `libNbtSnowRain4.so` | `app/snow-rain/nbt_snow_rain_app.cpp` | Menu entry. Switch and choices; hands over gear, parking view, speed, temperature and wipers as iDrive knows them |
+| `nbt-snow-rain` | `app/snow-rain/src` | Draws. Runs only while the switch is on, and ends 3 s after the entry falls silent. Only listens to the car |
 
 ## Menu entries
 
 - iDrive reads `Plugins/<Name>/<Name>.manifest` when it starts. A new or changed entry needs a restart of the head unit.
-- An app can have exactly one top page. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
+- A plug-in can have several apps, each a `<pluginApp>` block with its own entry in its page file: BMW's own `SecurityMenu` has nine. The four that talk with the car are one plug-in, so that
+  there is only one that starts the program and hands over presses **(open)**. An app without its `<entryButton>` is not in the menu: that is how the installer leaves one out.
+- An app can have exactly one top page, and a page belongs to one app. So each of the four has a connection test page of its own; all four show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
 - The app framework is the one of 2015. The slots of its virtual table are compared with the framework's own functions at load. On other software there is then no entry, instead of a wrong call
   inside iDrive.
-- iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page.
+- iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
 - The pages are pictures and rows of text, made on the PC. The app only says which picture or text belongs in which place, and only for what has changed.
 
 **Guards.** Files in the entry's own folder:
 
 | File | Means |
 |---|---|
-| `on` | Car Control only: without it there is no entry. For Car Info the file `off` takes it away |
+| `on` | `NbtCarControl4` only: without it none of the four entries is there. For Car Info and Snow and rain the file `off` takes it away |
 | `loading`, `showing` | The entry is being loaded, or shows a page for the first time |
 | `crashed` | One of these two was still there at the next start: iDrive went down with it. No entry until the file is deleted. Installing again does that |
 | `proven` | iDrive has lived with a page for 5 seconds |
+| `falling`, `trying` | `NbtSnowRain4` only: the switch is on; how often in a row the head unit went down in the first minute of snow. At 3 the switch goes off |
 | `test.passed` | The connection test has passed, with which engine unit and which way |
 
 ## Values in Car Info
@@ -50,6 +56,19 @@ They come from iDrive's own data service. **(open)**: whether engine speed and t
 
 **The exhaust flap** is the only thing that is held. The engine forgets the command after 20 s, so it is repeated every 12 s. If the program ends in any way, the car has its flap back after 20 s at
 the latest.
+
+## Snow and rain
+
+- iDrive's main menu is a page of its own that a plug-in cannot change. So the program puts a see-through window (1280 x 480, surface 1291) on top of iDrive's (256) in the LayerManager, as the volume
+  bar of our Android Auto does. That one was seen in cars, but only together with the phone's picture **(open)**.
+- It lies over **all** pages of iDrive: no sign was found that tells an app "the main menu is open".
+- `rules.hpp` decides when it may be seen. It goes at once and comes back late, and what is not known counts against it. Gear and parking view come two ways, from iDrive and from the MOST network;
+  one of them is enough to hide it. Hidden means that there is no window at all, so the reversing camera has the whole screen **(open)**.
+- If anything but iDrive lies in the layer, such as Android Auto, it leaves the order alone and goes.
+- Only tiles that have changed are copied. It takes at most a quarter of one processor core, with less priority than iDrive.
+- Whether iDrive 4 takes colours multiplied by their alpha or not is not known **(open)**. An empty file `alpha.plain` in the entry's folder is the other way. A file `frames` with a number from 5 to 30 sets the
+  pictures per second.
+- Automatic: `controls.windshieldWiper` and `sensors.temperatureExterior` are names in iDrive's data service **(open)**.
 
 ## The head unit
 

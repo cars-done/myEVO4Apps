@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Makes everything of the "Car Control" entry but its library and program: pages, texts, pictures, manifest, and the app's table.
+"""Makes everything of the entries Exhaust flap, xDrive, Tuned engine and Diesel particulate filter but their library and program: pages, texts, pictures, manifest, and the app's table.
 
     make_control_pages.py FOLDER      NbtCarControl4.xml, .manifest, _ALL_Texts.zip, _ALL_Images.zip, car_control_pages.h
 
 The rows' texts are lists here; the app picks one by its place in the list, so their order is that of the enums in src/shared.hpp and
-src/units.hpp (checked below). The diesel page is made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
+src/units.hpp (checked below). All four are in one plug-in, each with a <pluginApp> block of its own, as in BMW's SecurityMenu. The diesel page is made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
 text, two of them with a large picture beside them (art/, drawn by art/render.cpp); with split screen there is no room for it and it is away.
 """
 import glob
@@ -20,9 +20,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (BLUE, DIM, INK, K, LANGS, LEFT, PANEL, RED, Book, Digits, Pic, SOFT, bar_drawer, gauge, image_xml, number, run, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.1 beta"
-EVENT_1, EVENT_N = 700, 40               # events for each page (iDrive takes each about 11 times)
-PAGES = ["Main", "Flap", "Drive", "Tune", "Filter", "Test"]             # hmiState 10 and on
+NAME, VERSION = "NbtCarControl4", "0.2 beta"
+EVENT_1, EVENT_N = 900, 40               # events for each connection test page (iDrive takes each about 11 times)
+APPS = ["Flap", "Drive", "Tune", "Filter"]   # each an entry; its page is hmiState 11 and on, its connection test 21 and on
+PAGES = APPS + ["Test" + app for app in APPS]
 WHYS = ["", "Working...", "Done", "No connection to the car", "Run the connection test first", "Not for this car", "No answer from the car",
         "The car refused it", "Not possible right now, try again", "Sent, but not confirmed by the car", "Only when the car stands still", "Only with the gear in P",
         "Only with the engine running", "Engine speed too high", "Transfer case: wear protection is on", "Transfer case is not ready", "The car's state is not clear, nothing sent",
@@ -31,10 +32,10 @@ ENGINES = ["not known", "N52", "N54", "N55", "N20 / N26", "N13", "S55", "N63", "
 STEPS = ["-", "OK", "no answer", "not as expected"]
 steps = lambda what: ["%s: %s" % (what, s) for s in STEPS]
 TEXTS = [
-    ("Title", ["Car Control"]), ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Tuned engine (MHD, BM3, MGFlasher)"]),
-    ("FilterTitle", ["Diesel particulate filter"]), ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]), ("Menu", ["Menu"]),
+    ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Tuned engine"]),
+    ("FilterTitle", ["Diesel particulate filter"]), ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]),
     ("Link", ["Starting...", "Looking for the car...", "No connection to the car", "The engine unit does not answer", "Engine not known: nothing can be changed",
-              "Connected. Run the connection test first", "Connected. Test passed", "The helper program does not run"]),
+              "Connected. Do the connection test first", "Connected. Connection test passed", "The helper program does not run"]),
     ("Engine", ["Engine: " + e for e in ENGINES]),
     ("Why", ["Last action: " + (w or "-") for w in WHYS]),
     ("Flap", ["Flap: the car decides", "Flap: held open", "Flap: held closed", "Flap: this engine has none we can move"]),
@@ -57,17 +58,16 @@ TEXTS = [
     ("StepGearbox", steps("7 Gearbox (for xDrive)"))]
 # page: rows of (kind, name of the model, text list). b: a button, its action is k<Name>Action; l: a line of text; -: a separator
 ROWS = {
-    "Main": [("l", "Link", "Link"), ("b", "OpenFlap", "FlapTitle"), ("b", "OpenDrive", "DriveTitle"), ("b", "OpenTune", "TuneTitle"), ("b", "OpenFilter", "FilterTitle"),
-             ("b", "OpenTest", "TestTitle"), ("-",), ("l", "Engine", "Engine"), ("l", "Version", "Version")],
-    "Flap": [("l", "Flap", "Flap"), ("l", "FlapWhy", "Why"), ("b", "FlapOpen", "FlapOpen"), ("b", "FlapClose", "FlapClose"), ("b", "FlapAuto", "FlapAuto"), ("-",),
+    "Flap": [("b", "OpenTestFlap", "Link"), ("l", "Flap", "Flap"), ("l", "FlapWhy", "Why"), ("b", "FlapOpen", "FlapOpen"), ("b", "FlapClose", "FlapClose"), ("b", "FlapAuto", "FlapAuto"), ("-",),
              ("b", "FlapType", "FlapType"), ("b", "Sound", "Sound")],
-    "Drive": [("l", "Drive", "Drive"), ("l", "DriveWhy", "Why"), ("b", "DriveAll", "DriveAll"), ("b", "DriveRear", "DriveRear"), ("-",), ("l", "DriveHint", "DriveHint")],
-    "Tune": [("b", "Tune", "Tune"), ("l", "Map", "Map"), ("l", "TuneWhy", "Why")] + [("b", "SetMap%d" % i, "SetMap") for i in range(1, 6)] +
-            [("-",), ("b", "Burbles", "Burbles"), ("b", "Cooling", "Cooling")],
-    "Test": [("b", "TestStart", "TestStart"), ("l", "TestResult", "TestResult")] + [("l", s, s) for s in
-             ("StepEngine", "StepRepeat", "StepRefusal", "StepSpeed", "StepBrakes", "StepCase", "StepGearbox")]}
+    "Drive": [("b", "OpenTestDrive", "Link"), ("l", "Drive", "Drive"), ("l", "DriveWhy", "Why"), ("b", "DriveAll", "DriveAll"), ("b", "DriveRear", "DriveRear"), ("-",), ("l", "DriveHint", "DriveHint")],
+    "Tune": [("b", "OpenTestTune", "Link"), ("b", "Tune", "Tune"), ("l", "Map", "Map"), ("l", "TuneWhy", "Why")] + [("b", "SetMap%d" % i, "SetMap") for i in range(1, 6)] +
+            [("-",), ("b", "Burbles", "Burbles"), ("b", "Cooling", "Cooling")]}
+TEST_ROWS = ["TestStart", "TestResult", "StepEngine", "StepRepeat", "StepRefusal", "StepSpeed", "StepBrakes", "StepCase", "StepGearbox", "-", "Engine", "Version"]
+for app in APPS:                             # the same page in each entry: a page belongs to one entry only
+    ROWS["Test" + app] = [("-",) if row == "-" else ("b" if row == "TestStart" else "l", row + app, row) for row in TEST_ROWS]
 FILTER_WORDS = ["No values yet", "Soot is not being burned off now", "Soot is being burned off now: keep driving", "Burn-off completed", "The last burn-off was interrupted",
-                "The car does not allow a burn-off now", "This car has no diesel engine"]
+                "The car does not allow a burn-off now", "This car has no diesel engine", "No connection to the car"]
 
 
 def enum(file, first, last):
@@ -98,7 +98,7 @@ def art(book, page, name, at, wanted=()):
         book.table(table, [book.place(page, x, y, im.size), book.pic(im)])
 
 
-ROWS_END = 200                               # numbers below are the rows', from there on the pictures'
+ROWS_END = 300                               # numbers below are the rows', from there on the pictures'
 
 
 def list_art(book):
@@ -163,14 +163,6 @@ def row_icon(name):
     return p
 
 
-def icon():
-    """61 x 45: three sliders"""
-    p = Pic(61, 45)
-    for y, at in ((11, 40), (24, 20), (37, 33)):
-        p.box(11, y - 1.5, 39, 3, 1, INK).box(at - 4, y - 5, 8, 10, 3, INK)
-    return p
-
-
 def main(out):
     os.makedirs(out, exist_ok=True)
     book = Book()
@@ -179,17 +171,19 @@ def main(out):
     filter_page(book)
     list_art(book)
     assert book.next_id < EVENT_1
-    icon_pic = book.pic(icon())
+    icons = {name: book.pic(row_icon(name)) for name in APPS + ["Test"]}
     text_id, ids, n = {}, {}, 1
     for name, lines in TEXTS:
         text_id[name] = n
         for line in lines:
             ids[n] = line
             n += 1
-    models, components, actions, consts, next_id = [], {}, [], [], 20
+    models_of, actions_of, components, consts, next_id = {app: [] for app in APPS}, {app: [] for app in APPS}, {}, [], 30         # 1 to 24: entries, their actions, the pages
+    app_of = lambda page: page[4:] if page.startswith("Test") else page
     model = lambda m, t: '      <textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (m, t)
     for page, rows in ROWS.items():
         comps = components[page] = []
+        models, actions = models_of[app_of(page)], actions_of[app_of(page)]
         for row in rows:
             if row[0] == "-":
                 comps.append('          <separator id="%d"/>' % next_id)
@@ -204,44 +198,47 @@ def main(out):
                 actions.append('      <raAction id="%d"/>' % a)
                 consts.append("k%sAction = %d" % (name, a))
                 more = ""
-                if name.startswith("Open"):
-                    models.append('      <imageIdModel id="%d" imageId="%d"/>' % (next_id, book.pic(row_icon(name[4:]))))
+                if name.startswith("OpenTest"):
+                    models.append('      <imageIdModel id="%d" imageId="%d"/>' % (next_id, icons["Test"]))
                     more = ' imageModel="%d"' % next_id
                     next_id += 1
                 comps.append('          <button action="%d" id="%d"%s model="%d" text="%s"><properties><property id="9" value="%d"/></properties></button>' %
                              (a, c, more, m, name, BUTTON_WIDTH))
             else:
                 comps.append('          <label id="%d" model="%d" text="%s"><properties><property id="2" value="false"/></properties></label>' % (c, m, name))
-    titles = {}
-    for page in PAGES:
-        titles[page] = next_id
-        models.append(model(next_id, text_id["Title" if page == "Main" else page + "Title"]))
-        next_id += 1
-    tip, back, back_comp, back_icon = next_id, next_id + 1, next_id + 2, next_id + 3
-    models += [model(tip, text_id["Menu"]), '      <imageIdModel id="%d" imageId="%d"/>' % (back_icon, icon_pic), '      <imageIdModel id="4" imageId="%d"/>' % icon_pic]
-    actions.append('      <raAction id="%d"/>' % back)
-    consts.append("kBackAction = %d" % back)
-    assert next_id + 4 < ROWS_END
-    x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!-- Made by make_control_pages.py: change it there. -->", "<pluginApps>",
-         '  <pluginApp applicationType="VehicleInformation" applicationWeight="203" text="Car Control">', "    <comment/>",
-         '    <entryButton action="5" id="1" model="%d" imageModel="4">' % titles["Main"], "      <properties/>", "    </entryButton>",
-         "    <actions>", '      <hmiAction id="5" target="10"/>'] + actions + ["    </actions>", "    <models>"] + models + ["      " + m for m in book.models]
-    x += ["    </models>", "    <events>"]
-    x += ['      <focusEvent id="%d" target="%d"/>' % (EVENT_1 + p * EVENT_N + i, 10 + p) for p in range(len(PAGES)) for i in range(EVENT_N)]
-    x += ["    </events>", "    <hmiStates>"]
-    for p, page in enumerate(PAGES):
-        parent = ' parentId="10"' if p else ""
-        if page == "Filter":
-            x += ['      <toolbarHmiState id="%d"%s text="%s" textModel="%d">' % (10 + p, parent, page, titles[page]), "        <components>"]
-            x += [image_xml(*q) for q in book.places[page]]
+    x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!-- Made by make_control_pages.py: change it there. -->", "<pluginApps>"]
+    picture_model = {int(re.search(r'id="(\d+)"', m).group(1)): m for m in book.models}
+    for a, app in enumerate(APPS):
+        models, actions = models_of[app], actions_of[app]
+        title, test_title, icon = next_id, next_id + 1, next_id + 2
+        next_id += 3
+        models += [model(title, text_id[app + "Title"]), model(test_title, text_id["TestTitle"]), '      <imageIdModel id="%d" imageId="%d"/>' % (icon, icons[app])]
+        if app == "Filter":                  # pictures only: its button is in the column at the side
+            button, tip, column_icon, action = range(next_id, next_id + 4)
+            next_id += 4
+            models += [model(tip, text_id["TestTitle"]), '      <imageIdModel id="%d" imageId="%d"/>' % (column_icon, icons["Test"])]
+            actions.append('      <raAction id="%d"/>' % action)
+            consts.append("kOpenTestFilterAction = %d" % action)
+        # without the line of its entryButton an app is not in the menu: that is how the installer leaves one out
+        x += ['  <pluginApp applicationType="VehicleInformation" applicationWeight="%d" text="%s">' % (203 + a, dict(TEXTS)[app + "Title"][0]), "    <comment/>",
+              '    <entryButton action="%d" id="%d" imageModel="%d" model="%d" text="Entry%s"><properties/></entryButton>' % (5 + a, 1 + a, icon, title, app),
+              "    <actions>", '      <hmiAction id="%d" target="%d"/>' % (5 + a, 11 + a)] + actions + ["    </actions>", "    <models>"] + models
+        x += ["      " + picture_model[place[1]] for place in book.places[app]]
+        x += ["    </models>", "    <events>"]
+        x += ['      <focusEvent id="%d" target="%d"/>' % (EVENT_1 + a * EVENT_N + i, 21 + a) for i in range(EVENT_N)]
+        x += ["    </events>", "    <hmiStates>"]
+        if app == "Filter":
+            x += ['      <toolbarHmiState id="%d" text="%s" textModel="%d">' % (11 + a, app, title), "        <components>"] + [image_xml(*q) for q in book.places[app]]
             x += ["        </components>", "        <toolbarComponents>",
-                  '          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>Menu</tooltipText></button>' % (back, back_comp, back_icon, tip),
+                  '          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>Connection test</tooltipText></button>' % (action, button, column_icon, tip),
                   "        </toolbarComponents>", "      </toolbarHmiState>"]
         else:
-            x += ['      <hmiState id="%d"%s text="%s" textModel="%d">' % (10 + p, parent, page, titles[page]), "        <components>"]
-            x += [image_xml(*q) for q in book.places[page]] + components[page]
-            x += ["        </components>", "      </hmiState>"]
-    x += ["    </hmiStates>", "  </pluginApp>", "</pluginApps>", ""]
+            x += ['      <hmiState id="%d" text="%s" textModel="%d">' % (11 + a, app, title), "        <components>"] + [image_xml(*q) for q in book.places[app]]
+            x += components[app] + ["        </components>", "      </hmiState>"]
+        x += ['      <hmiState id="%d" parentId="%d" text="Test%s" textModel="%d">' % (21 + a, 11 + a, app, test_title), "        <components>"] + components["Test" + app]
+        x += ["        </components>", "      </hmiState>", "    </hmiStates>", "  </pluginApp>"]
+    assert next_id < ROWS_END
+    x += ["</pluginApps>", ""]
     write = lambda f, s: open(os.path.join(out, f), "w", encoding="utf-8", newline="\n").write(s)
     write(NAME + ".xml", "\n".join(x))
     manifest = open(os.path.join(HERE, "..", "car-info", "NbtCarInfo4.manifest"), encoding="utf-8").read()
@@ -254,6 +251,9 @@ def main(out):
             "enum { kGlyphMinus = 10, kGlyphDash = 11 };", "const unsigned short kBlank = %d;" % book.blank,
             "const int kLastModel = %d;" % book.next_id, "const unsigned kEvent1 = %d, kEventN = %d;" % (EVENT_1, EVENT_N),
             "// text models of the rows, actions of the buttons", "enum { %s };" % ", ".join(consts),
+            "// the connection test's rows in each entry: " + ", ".join(r for r in TEST_ROWS if r != "-"),
+            "const unsigned short kTestRows[%d][%d] = {%s};" % (len(APPS), len(TEST_ROWS) - 1, ", ".join(
+                "{%s}" % ", ".join("k%s%sRow" % (r, app) for r in TEST_ROWS if r != "-") for app in APPS)),
             "// the first text of each list", "enum { %s };" % ", ".join("kT%s = %d" % t for t in text_id.items())]
     write("car_control_pages.h", "\n".join(head + book.header) + "\n")
     write_zip(os.path.join(out, NAME + "_ALL_Texts.zip"),

@@ -50,6 +50,7 @@ typedef Delegate<bool, const BasicString<unsigned short>&, void, void, void> Cds
 const size_t kPluginAppStorage = 0x400;
 std::map<unsigned, ActionDelegate> g_action, g_focus;
 std::map<unsigned, unsigned> g_text, g_image;
+std::map<unsigned, bool> g_bool;
 std::map<std::string, CdsDelegate> g_cds;
 std::map<std::string, int> g_gets;
 std::vector<unsigned> g_events;
@@ -71,6 +72,7 @@ public:
     void triggerEvent(unsigned id) { g_events.push_back(id); }
     void updateModel(unsigned id, const TextID& t) { g_text[id] = t.id; }
     void updateModel(unsigned id, const ImageID& i) { g_image[id] = i.id; ++g_sent; }
+    void updateModel(unsigned id, bool v) { g_bool[id] = v; }
     void post(Runnable* r, unsigned) { assert(!g_posted); g_posted = r; }    // never two ticks at once
     void cdsAddPropertyChangedEventHandler(BasicString<char>& p, unsigned, const CdsDelegate& d) { assert(!g_cds.count(p.m_data)); g_cds[p.m_data] = d; }
     void cdsGetPropertyAsync(BasicString<char>& p, const CdsDelegate& d) { assert(g_cds[p.m_data].stub == d.stub); ++g_gets[p.m_data]; }

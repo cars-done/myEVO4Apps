@@ -21,7 +21,7 @@ body:
     validations: {required: true}
   - type: input
     id: version
-    attributes: {label: Version of this project, placeholder: "0.1 beta"}
+    attributes: {label: Version of this project, placeholder: "0.2 beta"}
     validations: {required: true}
   - type: checkboxes
     id: tried
@@ -34,6 +34,7 @@ body:
         - label: xDrive
         - label: Tuned engine
         - label: Diesel particulate filter
+        - label: Snow and rain
   - type: dropdown
     id: test
     attributes: {label: Result of the connection test, options: ["Passed", "Not passed", "Not tried"]}
