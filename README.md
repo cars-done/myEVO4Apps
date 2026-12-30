@@ -1,81 +1,230 @@
-# myEVO4Apps
+<div align="center">
 
-New menu entries for the **BMW NBT Evo with iDrive 4**, under **Vehicle information**. By Kordoff @ [Cars Done](https://cars-done.com).
+<h1><img src="docs/images/banner.jpg" width="100%" alt="myEVO4Apps: apps for BMW with NBT Evo and iDrive 4"></h1>
 
-> **0.1 beta. Nobody has run this in a car yet.** It is built and tested on a PC only. Testers are welcome, please read [What is not known yet](#what-is-not-known-yet) first.
+[![Newest version](https://img.shields.io/github/v/release/cars-done/myEVO4Apps?include_prereleases&label=newest&color=0a84ff)](../../releases)
+[![Downloads](https://img.shields.io/github/downloads/cars-done/myEVO4Apps/total?label=downloads&color=2ea44f)](../../releases)
+[![Head unit](https://img.shields.io/badge/head%20unit-NBT%20Evo%20(iDrive%204)-8e5cf7)](#is-it-for-my-car)
+[![Licence](https://img.shields.io/badge/licence-PolyForm%20NC%20%7C%20GPL--3.0-5b7083)](#licence)
 
-| Entry | What it does |
-|---|---|
-| **Car Info** | Only reads: engine speed, speed, torque, coolant and oil temperature, as dials or bars |
-| **Car Control** | Exhaust flap, xDrive, map of a tuned engine, diesel particulate filter, connection test. **It can change something in the car** |
+[![Is it for my car?](https://img.shields.io/badge/Is%20it%20for%20my%20car%3F-0a84ff?style=for-the-badge)](#is-it-for-my-car)
+[![Install](https://img.shields.io/badge/Install-2ea44f?style=for-the-badge)](#install)
+[![Safety](https://img.shields.io/badge/Safety-0b7f96?style=for-the-badge)](#safety)
+[![Troubleshooting](https://img.shields.io/badge/Troubleshooting-d07f00?style=for-the-badge)](#troubleshooting)
+[![Report how it works](https://img.shields.io/badge/Report%20how%20it%20works-cf222e?style=for-the-badge)](#report)
+[![Android Auto and CarPlay](https://img.shields.io/badge/Android%20Auto%20and%20CarPlay-8e5cf7?style=for-the-badge)](#nbt-evo-id4)
 
-This is a project of its own. It is not part of [Android Auto and Apple CarPlay for the NBT Evo](https://github.com/cars-done/NBT-EVO-ID4-AACP), and neither needs the other.
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/carsdone)
+
+**New apps in the car's own menu, under *Vehicle information*, worked with the iDrive controller.**<br>
+The installer lets you choose which ones go into your car, and takes them out again.
+
+</div>
+
+> [!IMPORTANT]
+> This adds files to your head unit, and three of the apps can change something in the car. Something may stop working, and nobody here can repair it for you.
+> You install it **[at your own risk](#risk)**.
+
+> [!WARNING]
+> **0.1 beta: nobody has run this in a car yet.** It is built and tested on a PC only. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+
+<a name="features"></a>
+## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/icons/cluster.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Car Info</b><br>Engine speed, speed, torque, coolant and oil temperature, as dials or bars. For petrol and diesel.<br><sub>Only reads</sub></td>
+<td width="50%" valign="top"><img src="docs/images/icons/flap.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Exhaust flap</b><br>Open, closed or automatic, as the car decides.<br><sub>Can change something in the car</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/drive.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>xDrive</b><br>All-wheel or rear-wheel drive. Only in P, with the car standing.<br><sub>Can change something in the car. Rear-wheel drive means less grip</sub></td>
+<td valign="top"><img src="docs/images/icons/tune.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Tuned engine</b><br>Changes the map of an MHD, BM3 or MGFlasher tune that is already in the car.<br><sub>Can change something in the car. It brings no tune of its own</sub></td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now.<br><sub>Only reads</sub></td>
+<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>Always there, whichever of the other apps in Car Control you choose</sub></td>
+</tr>
+</table>
+
+**In the menu:** Car Info is an entry of its own. The others are rows of the entry **Car Control**. In the next version every app gets an entry of its own.
 
 ![Car Info with dials](package/pictures/car-info-dials.png)
 
 ![The pages of Car Control](package/pictures/car-control.png)
 
-*Drawn on a PC from the entries' own files, with example values. Not photos from a car.*
+*Drawn on a PC from the apps' own files, with example values. Not photos from a car.*
 
-## Which cars
+<a name="is-it-for-my-car"></a>
+## <img src="docs/images/icons/check.svg" width="28" align="top" alt=""> Is it for my car?
 
-- **For:** NBT Evo with iDrive 4. **Not for:** iDrive 5 or 6, original NBT, EntryNav2, CIC
-- **You need root access over SSH.** This project does not open it for you
+| Head unit | Works? | |
+|---|:---:|---|
+| **NBT Evo with iDrive 4** | ![not tried yet](https://img.shields.io/badge/made%20for%20it%2C%20not%20tried%20yet-d29922?style=flat-square) | Your report would be the first |
+| NBT Evo with iDrive 5 or 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | The installer stops there and changes nothing |
+| Original NBT, EntryNav2, CIC | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
 
-| Page of Car Control | For | Not for |
+| App | For | Not for |
 |---|---|---|
-| Connection test | all | |
-| Exhaust flap | B38, B48, B58, N20, N54, N55, S55, N63, S63, N74 | diesels, N13, N52 |
-| xDrive | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
-| Tuned engine | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
-| Diesel particulate filter | N47, N57, B37, B47, B57. Only reads | |
+| **Car Info** | every NBT Evo with iDrive 4 | |
+| **Exhaust flap** | B38, B48, B58, N20, N54, N55, S55, N63, S63, N74 | diesels, N13, N52 |
+| **xDrive** | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
+| **Tuned engine** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
+| **Diesel particulate filter** | N47, N57, B37, B47, B57 | petrol engines |
 
-## How it is kept safe
+**You also need SSH access to the head unit as root.** This project does not open it for you. Some programs open it only until the head unit restarts. Then open it again each time you need the installer, also for **Save logs**.
 
-- Car Control is hidden until you switch it on, and it only reads until its connection test has passed in that car
-- Nothing is changed without a press. Each press is carried out once, within 3 seconds, or not at all. Only an exhaust flap that you opened or closed is asked for again every 12 seconds, until you choose Automatic
-- Rear-wheel drive only in P, standing, with the engine running, and with two presses. **It means less grip, and stability control may do less**
-- The car gets its exhaust flap back when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
-- One list in the source holds everything that can be sent: [what is sent](docs/what-is-sent.md)
-- Nothing is coded or flashed, no fault is deleted, no VIN is asked for
-- An entry that takes iDrive down at its start switches itself off
-- Nothing of BMW's is changed on the head unit: there are two new folders in iDrive's own data, and the installer removes them
+<a name="install"></a>
+## <img src="docs/images/icons/install.svg" width="28" align="top" alt=""> Install
 
-It can still go wrong. Do not test Car Control if you cannot do without the car, or if you cannot read and clear its fault memory.
+**You need** a Windows PC, an ENET cable, the root password of the head unit, and SSH open on it.
 
-## Install
+<div align="center"><img src="docs/installer.png" width="640" alt="The installer: a switch for each app, and what is installed"></div>
 
-![The installer](docs/installer.png)
+1. Download `myEVO4Apps-Installer` from the [Releases](../../releases) page and start it. It is not signed, so Windows warns: *More info*, then *Run anyway*.
+2. Park the car, gear in P, ignition on, with a battery charger if you have one. Connect the ENET cable.
+3. Wait until the installer has found the head unit's IP address (`169.254.199.99` is the usual one), type the root password and press **Connect**.
+4. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
+5. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
+6. Open **Vehicle information**. In **Car Control** start with the **Connection test**.
 
-1. Take `myEVO4Apps-Installer-0.1-beta.exe` from the [Releases page](../../releases) (Windows 10 or 11). Windows may warn, because the program is not signed
-2. Park the car, gear in P, ignition on, and connect the laptop with an ENET cable
-3. Start the installer. It finds the head unit; type its root password and press **Connect**
-4. **Switch on the apps you want** and press **Install / Update**. It says what will change and asks before it does anything
-5. Say yes to the restart when the car is parked. Then open **Vehicle information**, and in Car Control start with the connection test
+To change your choice, switch apps on or off and press **Install / Update** again. **Remove all** takes everything out: first set the flap to automatic and the drive to all-wheel.
 
-To change your choice, switch apps on or off and press Install / Update again. **Remove all** takes everything away. **Save logs** before a restart: they are empty after it.
+[![What to try, step by step](https://img.shields.io/badge/What%20to%20try%2C%20step%20by%20step-2ea44f?style=for-the-badge)](package/README.txt)
+[![Install by hand](https://img.shields.io/badge/Install%20by%20hand-5b7083?style=for-the-badge)](package/README.txt)
 
-What to try, step by step: [the test guide](package/README.txt). It also has the way without the installer, by command line.
+> [!CAUTION]
+> Never run `/sbin/shutdown` on a head unit. It can lock it until the car's battery is disconnected.
 
-## What is not known yet
+<a name="usage"></a>
+## <img src="docs/images/icons/controller.svg" width="28" align="top" alt=""> Usage
 
-1. Whether iDrive 4 lets a program reach the car's control units at all. If not, Car Control does not work. **The most useful thing you can send is a photo of the connection test, also if it fails**
+| I want to ... | Where |
+|---|---|
+| see dials or bars | **Car Info** > **Performance**. Press the controller there to change between the two |
+| have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
+| know whether the car answers | **Car Control** > **Connection test** > **Start**. About 10 seconds, only reads |
+| hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
+| give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine stops |
+| change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
+| change the map | **Tuned engine**: first choose your tune, then the map |
+| see how full the diesel filter is | **Diesel particulate filter** |
+
+**Do not use Car Control while you drive yourself.** Go back to all-wheel drive before you drive on public roads.
+
+<a name="safety"></a>
+## <img src="docs/images/icons/safe.svg" width="28" align="top" alt=""> How it is kept safe
+
+- **First the test.** Car Control only reads until its connection test has passed in that car
+- **Nothing without a press.** Each press is carried out once, within 3 seconds, or not at all. Only an exhaust flap that you opened or closed is asked for again every 12 seconds, until you choose Automatic
+- **The flap goes back to the car** when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
+- **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
+- **One list** in the source holds everything that can be sent: [what is sent to the car](docs/what-is-sent.md)
+- Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
+- An app that takes iDrive down at its start switches itself off
+- **Nothing of BMW's is changed on the head unit.** There are two new folders in iDrive's data, and the installer takes them out again
+
+It can still go wrong. Do not use Car Control if you cannot do without the car, or if you cannot read and clear its fault memory.
+
+<a name="not-known"></a>
+### What is not known yet
+
+1. **Whether iDrive 4 lets a program reach the car's control units at all.** If not, Car Control does not work. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries really appear under Vehicle information
-3. Which values arrive on the pages of Car Info, and how quickly
+3. Which values arrive in Car Info, and how quickly
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
-6. Whether the diesel filter's values and scales are right
+6. Whether the diesel filter's values are right
 
-## Next version
+<a name="troubleshooting"></a>
+## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting
 
-Every app gets an entry of its own in the menu. In 0.1 four of them are rows of Car Control.
+| What happens | What to try |
+|---|---|
+| **The installer finds no head unit** | Cable, ignition. Is SSH open? If you know the IP address, type it |
+| **No menu entry after the restart** | **Save logs**, then **Connect**: the installer says if an app has switched itself off. **Install / Update** gives it a new try |
+| **"Save logs" finds nothing** | The logs are empty after a restart, and until one of the pages was opened |
+| **A dash instead of a value** | The car did not send it. Please tell us which one, with your engine |
+| **Car Control changes nothing** | Has the connection test passed? After an update it has to pass again |
+| **The connection test does not pass** | Stop there, and send us a photo of it and the logs. That helps a lot |
+| **The flap does nothing, or the wrong thing** | On later N55, N20, N63TU and S63TU: choose **Automatic**, change **Flap type** and try again |
+| **"Now" does not say all-wheel drive again** | Press it once more. Still not: engine off, lock the car, wait 10 minutes and look again. Until then drive only on dry roads and with great care, and tell us |
+| **A warning in the instrument cluster** | Stop, choose Automatic and all-wheel drive, read the fault memory and tell us |
+| **The head unit's disk is full** | Mostly the navigation's recorded trips. Please ask before you delete anything |
 
-## Tell us
+<a name="report"></a>
+## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Report how it works
 
-Open an [issue](../../issues/new) with car, engine, software (`NBTevo_...`), what worked, the photos and the logs. **No VIN and no number plate**, also not in photos, and please look through the logs before you post them.
+"It works" helps as much as "it does not". What to try is in the [test guide](package/README.txt): first Car Info, then Car Control only looking, and only after that changing something. You can stop after any step.
 
-## Source and licence
+1. Press **Save logs** in the installer **before you restart the head unit**: they are empty after it.
+2. Look through the logs and photos and take private things out. **No VIN and no number plate**, please.
+3. Open a report with the car, the engine, the software (`NBTevo_...`), your tune if there is one, and what worked and what did not.
 
-How to build it: [BUILDING.md](BUILDING.md). Free for **noncommercial use only**, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md); the work of others in it: [NOTICE.md](NOTICE.md). No warranty: use it at your own risk.
+[![It works, or not, in my car](https://img.shields.io/badge/It%20works,%20or%20not,%20in%20my%20car-2ea44f?style=for-the-badge)](../../issues/new)
 
-BMW, MINI, MHD, BM3 (bootmod3) and MGFlasher are names of their owners. This project has nothing to do with them.
+<a name="nbt-evo-id4"></a>
+## <img src="docs/images/icons/phone.svg" width="28" align="top" alt=""> More for iDrive 4: Android Auto and Apple CarPlay
+
+**[NBT Evo ID4](https://github.com/cars-done/NBT-EVO-ID4-AACP)** is our other project for the NBT Evo with iDrive 4: Android Auto and Apple CarPlay on the car's own screen, wireless or by cable. It has an installer of its own, and neither project needs the other.
+
+<a name="documentation"></a>
+## <img src="docs/images/icons/docs.svg" width="28" align="top" alt=""> Documentation
+
+| | |
+|---|---|
+| [Test guide](package/README.txt) | What to try in a car, step by step, and how to install by hand |
+| [What is sent](docs/what-is-sent.md) | Every message that Car Control can send to the car |
+
+<details>
+<summary><b>For developers</b></summary>
+<br>
+
+| | |
+|---|---|
+| [BUILDING.md](BUILDING.md) | Build the apps and run the tests. What is in which folder |
+| [The installer](installer/README.md) | How the Windows installer works and is built |
+
+</details>
+
+<a name="thanks"></a>
+## <img src="docs/images/icons/thanks.svg" width="28" align="top" alt=""> Thanks
+
+myEVO4Apps was developed for iDrive 4 by Kordoff @ [Cars Done](https://cars-done.com): the apps, their pages and pictures, and the installer. The connection to the car's MOST network and
+parts of the build come from [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) by nanaisu. Thank you!
+
+Please report problems of this project here, not there.
+
+<a name="licence"></a>
+## <img src="docs/images/icons/licence.svg" width="28" align="top" alt=""> Licence
+
+The source is open: read it, change it and share it. Two licences apply:
+
+- **The apps**: [PolyForm Noncommercial License 1.0.0](LICENSE.md). Free for private and other noncommercial use. Selling them, or bundling them with anything sold, is not allowed.
+- **The Windows installer**: [GNU GPL version 3](installer/LICENSE-GPL-3.0.txt).
+
+[NOTICE.md](NOTICE.md) says which part has which licence.
+
+Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
+
+Required Notice: Copyright (c) 2026 CarsDone
+
+<a name="risk"></a>
+## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Use at your own risk
+
+This changes files on your head unit, and Car Control can change how the car drives and sounds. It may stop working, or stop the head unit from working, and nobody here can repair it for
+you. Set it up while parked. Open exhaust flaps may not be allowed on the road where you live.
+
+BMW, MINI and iDrive are trademarks of BMW AG. Android Auto is a trademark of Google LLC, Apple CarPlay of Apple Inc. MHD, BM3 (bootmod3) and MGFlasher belong to their owners. This project is not
+affiliated with or endorsed by any of them.
+
+---
+
+<div align="center">
+
+Everything here is free. If it helps you and you would like to support the work, you can give what you want:
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/carsdone)
+
+myEVO4Apps by Kordoff @ [Cars Done](https://cars-done.com)
+
+</div>
