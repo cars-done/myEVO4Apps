@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+#include "control.hpp"
+#include <stdarg.h>
+
+namespace control {
+namespace {
+Bytes bytes(int n, ...) {
+    Bytes b;
+    va_list ap;
+    va_start(ap, n);
+    while (n--) b.push_back((uint8_t)va_arg(ap, int));
+    va_end(ap);
+    return b;
+}
+uint32_t mark(uint32_t ms) { return ms ? ms : 1; }        // 0 means never
+unsigned be(const Bytes& d, size_t at, size_t n) {
+    unsigned v = 0;
+    while (n--) v = v << 8 | d[at++];
+    return v;
+}
+// Flap: the units forget a command after 20 s. "Close" is given back where the exhaust gas needs the way.
+enum { kAgainMs = 12000, kHighRpm = 4000, kLowRpm = 3500, kRunningRpm = 400, kOffMs = 5000, kNotNowMs = 5000, kNotNowMaxMs = 60000 };
+}  // namespace
+
+Control::Control(Link& link, World& world)
+    : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
+      driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0) {
+    memset(&flap_, 0, sizeof flap_);
+}
+
+bool Control::due(uint32_t& last, unsigned ms) {
+    const uint32_t now = world_.now();
+    if (last && now - last < ms) return false;
+    last = mark(now);
+    return true;
+}
+
+Reply Control::ask(uint8_t unit, const Bytes& q, unsigned ms) {
+    if (!mayAsk(unit, q) || (isCommand(q) && !st_.v[sPassed] && !isGiveBack(q))) {
+        world_.log("refused here: this program may not send that");
+        return Reply(Reply::kNotSent);
+    }
+    const uint32_t from = world_.now();
+    if (from - publishMs_ >= 700) { publishMs_ = from; world_.publish(st_); }      // the page has to see that we are alive
+    const Reply r = link_.ask(unit, q, ms);
+    if (r.kind == Reply::kSilent) silentMs_ = mark(world_.now());
+    char s[200];
+    int n = snprintf(s, sizeof s, "%02X <", unit);
+    for (size_t i = 0; i < q.size() && i < 12; ++i) n += snprintf(s + n, sizeof s - n, " %02X", q[i]);
+    n += snprintf(s + n, sizeof s - n, " > ");
+    if (r.kind == Reply::kOk)
+        for (size_t i = 0; i < r.d.size() && i < 24; ++i) n += snprintf(s + n, sizeof s - n, "%02X ", r.d[i]);
+    else n += snprintf(s + n, sizeof s - n, r.kind == Reply::kRefusal ? "refused %02X " : r.kind == Reply::kSilent ? "no answer " : "not sent ", r.code);
+    snprintf(s + n, sizeof s - n, "(%u ms)", (unsigned)(world_.now() - from));
+    world_.log(s);
+    return r;
+}
+Reply Control::read(uint8_t unit, unsigned id) { return ask(unit, bytes(3, 0x22, id >> 8, id & 0xFF), kReadMs); }
+int Control::number(uint8_t unit, unsigned id, size_t n, bool isSigned) {
+    const Reply r = read(unit, id);
+    if (!r.ok(3 + n)) return kUnknown;
+    const unsigned v = be(r.d, 3, n);
+    return isSigned && n == 2 ? (int16_t)v : (int)v;
+}
+int Control::whyOf(const Reply& r) {
+    st_.v[sCode] = r.kind == Reply::kRefusal ? r.code : 0;
+    switch (r.kind) {
+        case Reply::kOk: return kDone;
+        case Reply::kSilent: return kNoAnswer;
+        case Reply::kNotSent: return kNoConnection;
+        default: return r.code == 0x22 || r.code == 0x21 ? kNotNow : kRefused;
+    }
+}
+
+// The index of BMW's description. Some units put zeros in front of the three bytes.
+bool Control::index(uint8_t unit, uint32_t& out, Reply* why) {
+    const Reply r = read(unit, 0xF150);
+    if (why) *why = r;
+    if (r.kind != Reply::kOk || r.d.size() < 6) return false;
+    size_t at = 3;
+    while (at + 3 < r.d.size() && !r.d[at]) ++at;
+    out = be(r.d, at, 3);
+    return out != 0;
+}
+
+// ---- engine speed and road speed ----
+// A diesel answers a plain question for a value with a refusal, but puts it into a list of the asker's: empty it, add the value, read it.
+bool Control::listed(unsigned id, size_t n, unsigned& out) {
+    if (!plainRefused_) {
+        const Reply r = read(kEngineUnit, id);
+        if (r.ok(3 + n)) { out = be(r.d, 3, n); return true; }
+        if (r.kind != Reply::kRefusal || r.code != 0x31 || !engine_ || engine_->family != kDde7) return false;
+        plainRefused_ = true;
+    }
+    if (ask(kEngineUnit, bytes(4, 0x2C, 3, 0xF3, 3), kReadMs).kind == Reply::kSilent) return false;      // a refusal: it was empty
+    if (ask(kEngineUnit, bytes(8, 0x2C, 1, 0xF3, 3, id >> 8, id & 0xFF, 1, (int)n), kReadMs).kind != Reply::kOk) return false;
+    const Reply r = read(kEngineUnit, 0xF303);
+    if (!r.ok(3 + n)) return false;
+    out = be(r.d, 3, n);
+    return true;
+}
+int Control::general(uint8_t pid, unsigned id, unsigned per, int& way) {
+    if (way != 2) {
+        const Reply r = ask(kEngineUnit, bytes(2, 1, pid), kReadMs);
+        const size_t n = pid == 0x0C ? 2 : 1;
+        if (r.ok(2 + n) && !(n == 2 && be(r.d, 2, 2) == 0xFFFF) && !(n == 1 && r.d[2] == 0xFF)) {
+            way = 1;
+            return n == 2 ? (int)be(r.d, 2, 2) / 4 : r.d[2];
+        }
+        if (way == 1) return kUnknown;
+    }
+    unsigned raw;
+    if (!id || !listed(id, 2, raw) || raw == 0xFFFF) return kUnknown;
+    way = 2;
+    return (int)((raw + per - 1) / per);                  // rounded up: a car that rolls is not standing
+}
+int Control::rpm() { return general(0x0C, engine_ ? engine_->rpmId : 0, engine_ ? engine_->rpmPer : 1, rpmWay_); }
+int Control::speed() { return general(0x0D, engine_ ? engine_->speedId : 0, engine_ ? engine_->speedPer : 1, speedWay_); }
+
+// ---- which car ----
+void Control::identify() {
+    const int now = link_.way();
+    st_.v[sWay] = now;
+    if ((now == kByMost || now == kByEthernet) && now != lastWay_) {      // the test counts for the way it went
+        lastWay_ = now;
+        st_.v[sIndex] = st_.v[sPassed] = 0;
+        st_.v[sTest] = kNoTest;
+        identifyMs_ = 0;
+    }
+    if (st_.v[sIndex] || !due(identifyMs_, 3000) || (st_.v[sWay] != kByMost && st_.v[sWay] != kByEthernet)) return;
+    uint32_t i;
+    if (!index(kEngineUnit, i)) return;
+    engine_ = engineOf(i);
+    st_.v[sIndex] = (int)i;
+    st_.v[sEngine] = engine_ ? (int)engine_->family : (int)kUnknownEngine;
+    st_.v[sFlapKind] = engine_ ? (int)engine_->flap : (int)kNoFlap;
+    uint32_t was;
+    int way;
+    st_.v[sPassed] = engine_ && world_.passedLoad(was, way) && was == i && way == st_.v[sWay];
+    if (st_.v[sPassed]) st_.v[sTest] = kPassed;
+}
+
+// The connection test only reads. It has to pass once in a car before anything may be changed there.
+void Control::test() {
+    for (int i = sStepEngine; i <= sStepGearbox; ++i) st_.v[i] = kNotTried;
+    st_.v[sTest] = kTesting;
+    st_.v[sPassed] = 0;
+    st_.v[sIndex] = 0;
+    engine_ = NULL;
+    plainRefused_ = false;
+    rpmWay_ = speedWay_ = 0;
+    st_.v[sWay] = lastWay_ = link_.way();
+    world_.publish(st_);
+    struct Line { static int of(const Reply& r) { return r.kind == Reply::kOk || r.kind == Reply::kRefusal ? kStepWrong : kStepSilent; } };
+    Reply r;
+    uint32_t i = 0;
+    bool good = index(kEngineUnit, i, &r);
+    if (good) {
+        engine_ = engineOf(i);
+        st_.v[sIndex] = (int)i;
+        st_.v[sEngine] = engine_ ? (int)engine_->family : (int)kUnknownEngine;
+        st_.v[sFlapKind] = engine_ ? (int)engine_->flap : (int)kNoFlap;
+    }
+    st_.v[sStepEngine] = good ? engine_ ? kStepOk : kStepWrong : Line::of(r);
+    world_.publish(st_);
+    good = good && engine_;
+    if (st_.v[sIndex]) {
+        int same = 0, silent = 0;
+        for (int k = 0; k < 5; ++k) {
+            uint32_t j = 0;
+            if (index(kEngineUnit, j, &r) && j == i) ++same;
+            else if (r.kind == Reply::kSilent) ++silent;
+        }
+        st_.v[sStepRepeat] = same == 5 ? kStepOk : silent ? kStepSilent : kStepWrong;
+        good = good && same == 5;
+        world_.publish(st_);
+        r = read(kEngineUnit, 0xFFFF);                     // there is no such value: a refusal has to come back as one
+        st_.v[sStepRefusal] = r.kind == Reply::kRefusal ? kStepOk : Line::of(r);
+        good = good && r.kind == Reply::kRefusal;
+        world_.publish(st_);
+        const uint32_t before = silentMs_;
+        const int turns = rpm(), kmh = speed();
+        const bool plausible = turns != kUnknown && turns <= 9000 && kmh != kUnknown && kmh <= 300;
+        st_.v[sStepSpeed] = plausible ? kStepOk : silentMs_ != before ? kStepSilent : kStepWrong;
+        good = good && plausible;
+        world_.publish(st_);
+        static const struct { uint8_t unit; int field; bool (*known)(uint32_t); } kOthers[] = {
+            {kBrakes, sStepBrakes, &knownBrakes}, {kTransferCase, sStepCase, &knownCase}, {kGearbox, sStepGearbox, &knownGearbox}};
+        for (int k = 0; k < 3; ++k) {                      // only xDrive needs these: they do not decide the test
+            uint32_t j;
+            const bool there = index(kOthers[k].unit, j, &r);
+            st_.v[kOthers[k].field] = there ? kOthers[k].known(j) ? kStepOk : kStepWrong : Line::of(r);
+            world_.publish(st_);
+        }
+        // for the log only: what the pages will need
+        if (st_.v[sStepBrakes] == kStepOk) read(kBrakes, 0xDBE1);
+        if (st_.v[sStepCase] == kStepOk) { read(kTransferCase, 0x4002); read(kTransferCase, 0x4004); }
+        if (st_.v[sStepGearbox] == kStepOk) read(kGearbox, 0xDA27);
+        if (engine_ && engine_->second) index(kEngineUnit2, i);
+        if (engine_ && engine_->flap == kFlapPercent) read(kEngineUnit, 0x62FD);
+        unsigned soot;
+        if (engine_ && isDiesel(engine_->family)) listed(0x44BE, 2, soot);
+    }
+    st_.v[sWay] = link_.way();
+    st_.v[sPassed] = good;
+    st_.v[sTest] = good ? kPassed : kFailed;
+    if (good) world_.passedSave((uint32_t)st_.v[sIndex], st_.v[sWay]);
+    world_.log(good ? "connection test: passed" : "connection test: failed");
+}
+
+int Control::mayPress() {
+    if (st_.v[sWay] != kByMost && st_.v[sWay] != kByEthernet) return kNoConnection;
+    if (!st_.v[sIndex]) return kNoAnswer;
+    if (!engine_) return kNotThisCar;
+    return st_.v[sPassed] ? kFine : kTestFirst;
+}
+
+// ---- exhaust flap ----
+Bytes Control::flapQuestion(int want, int type) const {
+    const bool open = want == kHeldOpen;
+    if (type == 2) return bytes(3, 0x2F, 2, want == kCarDecides ? 0 : open ? 1 : 2);                    // MHD's own
+    const bool electric = engine_->flap == kFlapPercent || engine_->flap == kFlapS55 || (engine_->flap == kFlapBoth && type == kElectric);
+    if (want == kCarDecides) return electric ? bytes(4, 0x2F, 0x60, 0xFD, 0) : bytes(4, 0x2F, 0x60, 0xC1, 0);
+    if (engine_->flap == kFlapPercent) return open ? bytes(6, 0x2F, 0x60, 0xFD, 3, 0x03, 0xE8) : bytes(6, 0x2F, 0x60, 0xFD, 3, 0x23, 0x28);
+    // 10 % and 90 %: the middle of the two ranges BMW gives for open and closed. 0A: 20 s, as BMW's own default
+    if (electric) return open ? bytes(8, 0x2F, 0x60, 0xFD, 3, 0x19, 0x9A, 0x0A, 0xFF) : bytes(8, 0x2F, 0x60, 0xFD, 3, 0xE6, 0x66, 0x0A, 0xFF);
+    Bytes b = bytes(7, 0x2F, 0x60, 0xC1, 3, 0xFF, open ? 0 : 1, 0x0A);                                  // 1: vacuum on
+    if (engine_->flap == kFlapBoth) b.push_back(0xFF);
+    return b;
+}
+int Control::flapSend(int want) {
+    int why = whyOf(ask(kEngineUnit, flapQuestion(want, flap_.type), kCommandMs));
+    if (engine_->second && flap_.type != 2 && (why == kDone || want == kCarDecides)) {
+        const int other = whyOf(ask(kEngineUnit2, flapQuestion(want, flap_.type), kCommandMs));
+        if (why == kDone) why = other;
+    }
+    return why;
+}
+void Control::flapBack(int why) {
+    if (flap_.touched) {
+        if (flapSend(kCarDecides) == kNoAnswer) flapSend(kCarDecides);      // else the units let go after 20 s
+    }
+    const int type = flap_.type;
+    memset(&flap_, 0, sizeof flap_);
+    flap_.type = type;
+    st_.v[sFlap] = kCarDecides;
+    st_.v[sFlapWhy] = why;
+}
+void Control::flapTick() {
+    if (flap_.want == kCarDecides) return;
+    const uint32_t now = world_.now();
+    if (!flap_.rpmMs || now - flap_.rpmMs >= (flap_.want == kHeldClosed ? 400u : 1500u)) {
+        flap_.rpmMs = mark(now);
+        const int turns = rpm();
+        if (turns == kUnknown) {
+            if (++flap_.tries >= 3) flapBack(kNoAnswer);
+            return;                                        // a command only right after a look at the engine
+        }
+        flap_.tries = 0;
+        if (turns < kRunningRpm) {
+            if (!flap_.touched) { flapBack(kEngineOff); return; }
+            if (!flap_.offMs) flap_.offMs = mark(now);
+            else if (now - flap_.offMs >= kOffMs) flapBack(kEngineOff);
+            return;
+        }
+        flap_.offMs = 0;
+        if (flap_.want == kHeldClosed && !flap_.high && turns > kHighRpm) {
+            if (flap_.held) flapSend(kCarDecides);
+            flap_.high = true;
+            flap_.held = false;
+            st_.v[sFlap] = kCarDecides;
+            st_.v[sFlapWhy] = kPaused;
+        } else if (flap_.high && turns < kLowRpm) {
+            flap_.high = false;
+            flap_.sentMs = 0;
+        }
+    }
+    if (flap_.high || flap_.offMs || flap_.tries) return;
+    const unsigned pause = flap_.waitMs ? (unsigned)kNotNowMs : (unsigned)kAgainMs;
+    if (flap_.sentMs && (flap_.type == 2 ? flap_.held : world_.now() - flap_.sentMs < pause)) return;    // MHD's own does not lapse
+    flap_.sentMs = mark(world_.now());
+    flap_.touched = true;
+    const int why = flapSend(flap_.want);
+    if (why == kDone) {
+        flap_.held = true;
+        flap_.waitMs = 0;
+        st_.v[sFlap] = flap_.want;
+        st_.v[sFlapWhy] = kDone;
+    } else if (why == kNotNow) {                           // the engine wants the flap itself just now
+        if (!flap_.waitMs) flap_.waitMs = mark(world_.now());
+        flap_.held = false;
+        st_.v[sFlap] = kCarDecides;
+        st_.v[sFlapWhy] = kNotNow;
+        if (world_.now() - flap_.waitMs >= kNotNowMaxMs) flapBack(kNotNow);
+    } else {
+        const int code = st_.v[sCode];
+        flapBack(why);
+        st_.v[sCode] = code;
+    }
+}
+
+// ---- xDrive: the brake unit's own switch for the transfer case, for this ignition cycle ----
+int Control::driveState() {
+    const int on = number(kBrakes, 0xDBE1, 1);
+    const Reply r = read(kTransferCase, 0x4002);
+    if (r.kind == Reply::kNotSent) return kDriveUnknown;
+    if (on == kUnknown || on > 1 || !r.ok(7)) return r.kind == Reply::kSilent && on != kUnknown ? kDriveAsleep : kDriveUnknown;
+    switch (r.d[5]) {
+        case 0x20: case 0x21: return on == 1 ? kDriveAll : kDriveUnknown;
+        case 0x28: case 0x70: return on == 0 ? kDriveRear : kDriveUnknown;
+        case 0x60: case 0x61: case 0x62: return kDriveFallback;
+        case 0xE0: return kDriveAsleep;
+        case 0xE8: return on == 0 ? kDriveRear : kDriveUnknown;
+    }
+    return kDriveUnknown;
+}
+int Control::inPark() {
+    const Reply r = read(kGearbox, 0xDA27);
+    if (!r.ok(9) || r.d[3] || r.d[5] || r.d[6] || r.d[7] || (r.d[8] != 0 && r.d[8] != 3)) return kStateUnknown;      // the lever has to be at rest
+    return r.d[4] == 1 ? kFine : r.d[4] >= 2 && r.d[4] <= 4 ? kNotInPark : kStateUnknown;
+}
+int Control::driveSwitch(bool all) {
+    while (silentMs_ && world_.now() - silentMs_ < 5000) {      // a late answer must not count for a new question
+        world_.sleep(500);
+        world_.publish(st_);
+    }
+    uint32_t i;
+    if (!index(kBrakes, i) || !knownBrakes(i) || !index(kTransferCase, i) || !knownCase(i) || !index(kGearbox, i) || !knownGearbox(i)) return kNotThisCar;
+    const uint32_t from = world_.now(), silent = silentMs_;
+    const int before = driveState();
+    if (before == (all ? kDriveAll : kDriveRear)) return kAlready;
+    if (!all) {                                            // back to all four wheels goes from any state
+        if (before == kDriveFallback || before == kDriveUnknown) return kStateUnknown;
+        const Reply s = read(kTransferCase, 0x4004);
+        if (!s.ok(5)) return kStateUnknown;
+        if (s.d[4] & 0xE0) return kCaseBusy;               // emergency controller, position unknown, protection
+        if (s.d[3] == 3) return kCaseWorn;
+        if (s.d[3] != 2) return kCaseBusy;
+        if (before == kDriveAsleep) return kEngineOff;
+    }
+    const int park = inPark();
+    if (park != kFine) return park;
+    const int turns = rpm();
+    if (turns == kUnknown) return kStateUnknown;
+    if (turns < kRunningRpm) return kEngineOff;
+    if (turns > 2000) return kEngineFast;
+    const int kmh = speed();                               // last, so that it is the newest
+    if (kmh == kUnknown) return kStateUnknown;
+    if (kmh) return kMoving;
+    if (silentMs_ != silent || world_.now() - from > 2500) return kNotNow;
+    const Reply r = ask(kBrakes, bytes(4, 0x2E, 0xDB, 0xE1, all ? 1 : 0), kCommandMs);      // once, whatever happens
+    if (r.kind == Reply::kRefusal || r.kind == Reply::kNotSent) return whyOf(r);
+    for (int k = 0; k < 4; ++k) {
+        world_.sleep(700);
+        const int now = driveState();
+        st_.v[sDrive] = now;
+        if (now == (all ? kDriveAll : kDriveRear)) return kDone;
+    }
+    return kNotConfirmed;
+}
+
+// ---- tuned engines ----
+int Control::still(bool cooling) {
+    const int turns = rpm();
+    if (turns == kUnknown) return kStateUnknown;
+    if (cooling) return turns < kRunningRpm ? kEngineOff : kFine;
+    if (turns > 2000) return kEngineFast;
+    const int kmh = speed();
+    return kmh == kUnknown ? kStateUnknown : kmh ? kMoving : kFine;
+}
+// BM3: its marker names the ROM, and only a ROM of the list has a known place for the map switch. What stands there has to be a map.
+int Control::bm3Read(uint32_t& address) {
+    const uint32_t m = kBm3Marker;
+    if (!address) {
+        Bytes marker;
+        ask(kEngineUnit, bytes(4, 0x2C, 3, 0xF3, 1), kReadMs);
+        Reply r = ask(kEngineUnit, bytes(11, 0x2C, 2, 0xF3, 1, 0x24, m >> 24, (m >> 16) & 0xFF, (m >> 8) & 0xFF, m & 0xFF, 0, kBm3MarkerSize), kReadMs);
+        if (r.kind == Reply::kOk) {
+            r = read(kEngineUnit, 0xF301);
+            if (r.ok(3 + kBm3MarkerSize)) marker.assign(r.d.begin() + 3, r.d.end());
+        }
+        if (r.kind == Reply::kSilent) return kNoAnswer;
+        while (marker.size() < kBm3MarkerSize) {           // refused: piece by piece from its place
+            const uint32_t a = m + (uint32_t)marker.size();
+            const size_t n = kBm3MarkerSize - marker.size() < 0x40 ? kBm3MarkerSize - marker.size() : 0x40;
+            r = ask(kEngineUnit, bytes(7, 0x23, 0x14, a >> 24, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, (int)n), kReadMs);
+            if (!r.ok(n + 1)) return whyOf(r);
+            marker.insert(marker.end(), r.d.begin() + 1, r.d.end());
+        }
+        char rom[10];
+        if (!bm3Rom(&marker[0], marker.size(), rom)) return kWrongRom;
+        world_.log(rom);
+        address = bm3Switch(rom);
+        if (!address) return kWrongRom;
+    }
+    const uint32_t a = address;
+    const Reply r = ask(kEngineUnit, bytes(7, 0x23, 0x14, a >> 24, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 1), kReadMs);
+    if (!r.ok(2)) return whyOf(r);
+    if (r.d[1] > 3) { address = 0; return kWrongRom; }
+    st_.v[sMap] = r.d[1] + 1;
+    return kDone;
+}
+int Control::flasher(uint8_t what, uint8_t value) {
+    const Bytes q = bytes(5, 0x2E, 0x69, what, value, (0x69 + what + value) & 0xFF);
+    Reply r;
+    for (int k = 0; k < 10; ++k) {                         // "busy" is a clear no, so it may be asked again; silence is not
+        r = ask(kEngineUnit, q, kCommandMs);
+        if (r.kind != Reply::kRefusal || r.code != 0x21) break;
+        world_.sleep(200);
+    }
+    if (r.kind == Reply::kSilent || (r.kind == Reply::kRefusal && r.code == 0x69)) return kNotConfirmed;
+    return whyOf(r);
+}
+int Control::mapSwitch(int map) {
+    if (engine_->second || isDiesel(engine_->family)) return kNotThisCar;
+    if (map < 1 || map > (want_.tune == kMgFlasher ? 5 : 4)) return kNotThisCar;
+    if (want_.tune == kBm3 && engine_->family != kB48) return kNotThisCar;
+    int why;
+    if (want_.tune == kBm3) {
+        switch_ = 0;                                       // read again from the beginning, right before it is written
+        why = bm3Read(switch_);
+        if (why != kDone) return why;
+        if (st_.v[sMap] == map) return kAlready;
+    }
+    why = still(false);
+    if (why != kFine) return why;
+    if (want_.tune == kMhd) {
+        const Reply r = ask(kEngineUnit, bytes(3, 0x2F, 1, map - 1), kCommandMs);
+        why = r.kind == Reply::kSilent ? (int)kNotConfirmed : whyOf(r);
+    } else if (want_.tune == kMgFlasher) {
+        why = flasher(0x45, (uint8_t)(map - 1));
+    } else if (want_.tune == kBm3) {
+        const uint32_t a = switch_;
+        const Reply r = ask(kEngineUnit, bytes(9, 0x3E, 0x14, a >> 24, (a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, 2, map - 1, 1), kCommandMs);
+        if (r.kind == Reply::kRefusal || r.kind == Reply::kNotSent) return whyOf(r);
+        st_.v[sMap] = kUnknown;
+        bm3Read(switch_);
+        return st_.v[sMap] == map ? kDone : kNotConfirmed;
+    } else return kNotThisCar;
+    st_.v[sMap] = why == kDone ? map : why == kNotConfirmed ? kUnknown : st_.v[sMap];
+    return why;
+}
+int Control::burbles(int setting) {
+    if (want_.tune != kMgFlasher || setting < 0 || setting > 5 || engine_->second || isDiesel(engine_->family)) return kNotThisCar;
+    int why = still(false);
+    if (why == kFine) why = flasher(0x46, (uint8_t)setting);
+    if (why == kDone || why == kNotConfirmed) st_.v[sBurbles] = why == kDone ? setting : kUnknown;
+    return why;
+}
+int Control::cooling(bool on) {
+    if ((want_.tune != kMhd && want_.tune != kMgFlasher) || engine_->second || isDiesel(engine_->family)) return kNotThisCar;
+    int why = on ? still(true) : (int)kFine;
+    if (why != kFine) return why;
+    if (want_.tune == kMhd) {
+        const Reply r = ask(kEngineUnit, bytes(3, 0x2F, 3, on ? 1 : 0), kCommandMs);
+        why = r.kind == Reply::kSilent ? (int)kNotConfirmed : whyOf(r);
+    } else why = flasher(0x47, on ? 1 : 0);
+    if (why == kDone || why == kNotConfirmed) st_.v[sCooling] = why == kDone ? (int)on : kUnknown;
+    return why;
+}
+int Control::sound(bool on) {                              // BMW's own setting: 1 = the made sound is off
+    if (engine_->flap != kFlapPercent) return kNotThisCar;
+    const int now = number(kEngineUnit, 0x5FFD, 1);
+    if (now != 0 && now != 1) return kStateUnknown;
+    if (now == (on ? 0 : 1)) { st_.v[sSound] = on; return kAlready; }
+    const Reply r = ask(kEngineUnit, bytes(4, 0x2E, 0x5F, 0xFD, on ? 0 : 1), 8000);
+    if (r.kind == Reply::kRefusal || r.kind == Reply::kNotSent) return whyOf(r);
+    const int then = number(kEngineUnit, 0x5FFD, 1);
+    st_.v[sSound] = then == 0 ? 1 : then == 1 ? 0 : kUnknown;
+    return then == (on ? 0 : 1) ? kDone : kNotConfirmed;
+}
+void Control::tuneTick() {
+    if (want_.tune == kBm3 && engine_->family == kB48 && due(tuneMs_, 5000)) {
+        const int why = bm3Read(switch_);
+        if (why != kDone) { st_.v[sMap] = kUnknown; st_.v[sTuneWhy] = why; }
+    }
+}
+
+// ---- diesel particulate filter: only read ----
+// Burning: while the engine unit says so (bit 1 of its mode), and as long as the gas is still 450 degrees or hotter. It was completed when the
+// distance since the last one starts again from the beginning (seen twice); without that, 3 min below 450 degrees is an interruption.
+void Control::filterTick() {
+    if (!due(filterMs_, 1500)) return;
+    unsigned v;
+    const uint32_t now = world_.now();
+    if (!listed(0x467E, 4, v)) {
+        st_.v[sFilter] = kFilterUnknown;
+        for (int i = sSoot10; i <= sCount; ++i) st_.v[i] = kUnknown;
+        slowMs_ = 0;
+        return;
+    }
+    const bool says = v & 2;
+    st_.v[sSoot10] = listed(0x44BE, 2, v) && v != 0xFFFF ? (int)((v * 10000u + 32768u) / 65536u) : kUnknown;                // 0.015259 g
+    st_.v[sExhaust] = listed(0x44EF, 2, v) && v != 0xFFFF ? (int)((v * 31281u / 1000u + 500) / 1000u) - 50 : kUnknown;           // 0.031281, -50
+    st_.v[sPressure] = listed(0x44F8, 2, v) && v != 0xFFFF ? (int)(((uint64_t)v * 45777u + 500000u) / 1000000u) - 1000 : kUnknown;   // hPa
+    unsigned since = 0;
+    const bool haveSince = listed(0x44BF, 4, since) && since < 100000000u;
+    st_.v[sSinceKm] = haveSince ? (int)(since / 1000) : kUnknown;
+    if (due(slowMs_, 15000)) {
+        st_.v[sAverageKm] = listed(0x44C7, 2, v) && v != 0xFFFF ? (int)v : kUnknown;
+        st_.v[sCount] = listed(0x44B8, 2, v) && v != 0xFFFF ? (int)v : kUnknown;
+        if (listed(0x44C2, 1, v)) blocked_ = v != 0;
+    }
+    if (haveSince) {
+        if (lastSince_ != kUnknown && (int)(since / 100) + 5 < lastSince_) {
+            if (++drops_ >= 2) {                           // completed: 500 m less than before, twice
+                drops_ = 0;
+                lastSince_ = (int)(since / 100);
+                doneMs_ = mark(now);
+                burning_ = false;
+            }
+        } else { drops_ = 0; lastSince_ = (int)(since / 100); }
+    }
+    const bool hot = st_.v[sExhaust] != kUnknown && st_.v[sExhaust] >= 450;
+    int state = st_.v[sFilter];
+    if (says && !doneMs_) { burning_ = true; hotMs_ = mark(now); }
+    else if (burning_ && hot) hotMs_ = mark(now);
+    if (doneMs_) {
+        state = kFilterDone;
+        if (now - doneMs_ > 600000u && !says) doneMs_ = 0;
+    } else if (burning_) {
+        state = kFilterBurning;
+        if (now - hotMs_ >= 180000u) { burning_ = false; state = kFilterInterrupted; }
+    } else if (state != kFilterInterrupted) state = blocked_ ? kFilterBlocked : kFilterNormal;
+    st_.v[sFilter] = state;
+}
+
+// ---- the page's wishes ----
+void Control::press(const Want& w) {
+    const int may = world_.now() - w.pressMs < (uint32_t)kFreshMs ? mayPress() : (int)kNotNow;      // not long after the press
+    st_.v[sCode] = 0;
+    switch (w.command) {
+        case kTest:
+            flapBack(kFine);
+            test();
+            break;
+        case kFlapAuto: flapBack(kDone); break;
+        case kFlapOpen:
+        case kFlapClose: {
+            const bool mhd = w.tune == kMhd && engine_ && !engine_->second && !isDiesel(engine_->family) && engine_->family >= kN55;
+            if (may != kFine) { st_.v[sFlapWhy] = may; break; }
+            if (engine_->flap == kNoFlap && !mhd) { st_.v[sFlapWhy] = kNotThisCar; break; }
+            const int type = mhd ? 2 : w.flapType == kElectric ? kElectric : kVacuum;
+            if (flap_.want != kCarDecides && flap_.type != type) flapBack(kFine);      // the other kind is let go first
+            const bool touched = flap_.touched;
+            memset(&flap_, 0, sizeof flap_);
+            flap_.type = type;
+            flap_.want = w.command == kFlapOpen ? kHeldOpen : kHeldClosed;
+            flap_.touched = touched;
+            st_.v[sFlap] = kCarDecides;
+            st_.v[sFlapWhy] = kWorking;
+            break;
+        }
+        case kAllWheels:
+        case kRearWheels:
+            st_.v[sDriveWhy] = kWorking;
+            world_.publish(st_);
+            st_.v[sDriveWhy] = may == kFine ? driveSwitch(w.command == kAllWheels) : may;
+            driveMs_ = 0;
+            break;
+        case kSound:                                       // on the flap's page
+            st_.v[sFlapWhy] = kWorking;
+            world_.publish(st_);
+            st_.v[sFlapWhy] = may == kFine ? sound(w.value != 0) : may;
+            break;
+        case kMap: case kBurbles: case kCooling:
+            st_.v[sTuneWhy] = kWorking;
+            world_.publish(st_);
+            st_.v[sTuneWhy] = may != kFine ? may : w.command == kMap ? mapSwitch(w.value) : w.command == kBurbles ? burbles(w.value) :
+                              cooling(w.value != 0);
+            break;
+    }
+}
+void Control::tick(const Want& w) {
+    const uint32_t now = world_.now();
+    const bool shown = w.page != kPageNone && fresh(w.ms, now);
+    if (shown && w.tune != want_.tune) {                   // what another tune told is not this one's
+        st_.v[sMap] = st_.v[sBurbles] = st_.v[sCooling] = kUnknown;
+        st_.v[sTuneWhy] = kFine;
+        switch_ = 0;
+        tuneMs_ = 0;
+    }
+    const int seq = want_.seq;
+    if (shown) want_ = w;
+    if (shown || holding()) identify();
+    if (shown && !started_) { started_ = true; st_.v[sDone] = w.seq; }      // a press from before this program is not for it
+    else if (shown && w.seq != seq && w.seq != st_.v[sDone]) {
+        press(w);
+        st_.v[sDone] = w.seq;
+    }
+    flapTick();
+    if (shown && engine_ && st_.v[sIndex]) {
+        if (w.page == kPageDrive && due(driveMs_, 1500)) st_.v[sDrive] = driveState();
+        if (w.page == kPageFlap && engine_->flap == kFlapPercent && due(soundMs_, 6000)) {
+            const int v = number(kEngineUnit, 0x5FFD, 1);
+            st_.v[sSound] = v == 0 ? 1 : v == 1 ? 0 : kUnknown;
+        }
+        if (w.page == kPageTune) tuneTick();
+        if (w.page == kPageFilter && isDiesel(engine_->family)) filterTick();
+    }
+}
+void Control::stop() { if (holding()) flapBack(kFine); }
+}  // namespace control

@@ -1,0 +1,16 @@
+# Licences and notices
+
+**myEVO4Apps** brings new menu entries to the NBT Evo with iDrive 4. Developed by Kordoff @ [Cars Done](https://cars-done.com), 2026.
+
+Everything here is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md), except the font and the Windows installer. For **noncommercial use only**: "Selling it, or bundling it with anything sold, is not permitted."
+
+| Part | From | Licence |
+|---|---|---|
+| `car-info`, `car-control`, `package` | Kordoff @ Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| `installer`: the Windows installer | Kordoff @ Cars Done | [GPL-3.0-only](installer/LICENSE-GPL-3.0.txt); the software of others in its exe: [their licences](installer/THIRD-PARTY-LICENSES-INSTALLER.txt) |
+| `common`: connection to the MOST network, start of the program, build helpers | [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) by nanaisu; `hide_vin.h`: Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| `car-info/fonts/UbuntuSans.ttf`, used to draw the pictures | Ubuntu Sans | [its own](car-info/fonts/UbuntuSans-licence.txt) |
+
+> Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
+
+> Required Notice: Copyright (c) 2026 CarsDone

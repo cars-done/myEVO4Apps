@@ -1,0 +1,5 @@
+# LF everywhere, also on Windows: the scripts and tests run on Linux too
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.ico binary

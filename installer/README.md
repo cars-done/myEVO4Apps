@@ -1,0 +1,57 @@
+# The Windows installer
+
+Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.1 beta, tested with a pretend head unit only.
+
+| File | What |
+|---|---|
+| `app.py` | The window, and the command line |
+| `finder.py` | Finds the head unit's IP address on the cable |
+| `headunit.py` | Everything that happens on the head unit. `APPS` is the list of apps that can be chosen |
+| `make_package.py` | Collects the built entries into `out/package` |
+| `make_icons.py` | Draws the pictures beside the apps. Only needed after a change |
+| `build.ps1` | Makes the exe |
+| `tests/run.sh` | All tests, about a minute. The pretend head unit is a real SSH server whose commands run in a folder on your PC |
+
+## Run it from the source
+
+Build both entries first ([BUILDING.md](../BUILDING.md)). Then, in this folder:
+
+```powershell
+pip install -r requirements.txt
+```
+```powershell
+python make_package.py
+```
+```powershell
+python app.py
+```
+
+Without a window: `python app.py check`, `install --apps info,flap`, `logs`, `restart` or `uninstall`, with `--host` for an address of your own. `check` only reads.
+
+Make the exe, after `make_package.py`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+## What it does on the head unit
+
+1. It checks that this is an NBT Evo with iDrive 4 and that there is room. If not, it stops and has changed nothing
+2. It says what will be new, updated or removed, and asks. Without a yes nothing is changed
+3. Car Info is an entry of its own. Exhaust flap, xDrive, tuned engine and diesel filter are rows of Car Control: its menu gets the chosen rows, and always the connection test
+4. It copies the new files next to the old ones and reads each one back. Only when all are right it switches over by renaming, `.manifest` last. Then it reads everything once more
+5. It removes the entry of which nothing was chosen, and asks before it restarts the head unit with BMW's own `OnOffDSICommander ecureset`
+
+Everything is in the folders `NbtCarInfo4` and `NbtCarControl4`. The file `.installed-by-nbt-aad` marks them, and a folder without it is never touched.
+
+## Please keep
+
+- No password in the source, in a log or in a test
+- The search in `finder.py` never logs in, and never leaves the car's cable
+- Nothing is written before the head unit was checked, and nothing outside the two folders. The tests watch this
+- Never `/sbin/shutdown`
+
+## Licence
+
+[GPL-3.0-only](LICENSE-GPL-3.0.txt); the software of others in the exe: [THIRD-PARTY-LICENSES-INSTALLER.txt](THIRD-PARTY-LICENSES-INSTALLER.txt). The Cars Done name, the logo in `assets` and the
+contact buttons (`CONTACT` in `app.py`) are for the original: if you publish your own version, use your own.

@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// What the program does, one question at a time and without threads: tests/test_control.cpp runs it against pretend cars.
+#ifndef CAR_CONTROL_CONTROL_HPP
+#define CAR_CONTROL_CONTROL_HPP
+#include "link.hpp"
+#include "shared.hpp"
+
+namespace control {
+class World {                                // time, files and log
+public:
+    virtual ~World() {}
+    virtual uint32_t now() = 0;
+    virtual void sleep(unsigned ms) = 0;
+    virtual void publish(const Status& s) = 0;
+    virtual void log(const char* line) = 0;
+    virtual bool passedLoad(uint32_t& index, int& way) = 0;      // the connection test passed: with which engine unit, which way
+    virtual void passedSave(uint32_t index, int way) = 0;
+};
+
+class Control {
+public:
+    Control(Link& link, World& world);
+    void tick(const Want& w);                // every 100 ms; w.ms tells how old the page's wish is
+    void stop();                             // gives the flap back
+    bool holding() const { return flap_.want != kCarDecides; }
+    const Status& status() const { return st_; }
+
+private:
+    struct Flap {
+        int want, type, tries;
+        bool touched, held, high;            // the units may have a command of ours; they have accepted it; given back for the engine speed
+        uint32_t sentMs, rpmMs, offMs, waitMs;   // the last command, the last look at the engine, engine off since, "not now" since
+    };
+    Reply ask(uint8_t unit, const Bytes& q, unsigned ms);
+    Reply read(uint8_t unit, unsigned id);
+    int number(uint8_t unit, unsigned id, size_t bytes, bool isSigned = false);     // kUnknown
+    bool index(uint8_t unit, uint32_t& out, Reply* why = NULL);
+    int rpm();
+    int speed();
+    int general(uint8_t pid, unsigned id, unsigned per, int& way);
+    bool listed(unsigned id, size_t bytes, unsigned& out);
+    void identify();
+    void test();
+    void press(const Want& w);
+    int mayPress();
+    int whyOf(const Reply& r);
+    bool due(uint32_t& last, unsigned ms);
+
+    Bytes flapQuestion(int want, int type) const;
+    int flapSend(int want);
+    void flapBack(int why);
+    void flapTick();
+
+    int driveState();
+    int driveSwitch(bool all);
+    int inPark();
+
+    int still(bool cooling);
+    int mapSwitch(int map);
+    int bm3Read(uint32_t& address);
+    int burbles(int setting);
+    int cooling(bool on);
+    int sound(bool on);
+    int flasher(uint8_t what, uint8_t value);
+    void tuneTick();
+
+    void filterTick();
+
+    Link& link_;
+    World& world_;
+    Status st_;
+    Want want_;
+    const Engine* engine_;
+    bool started_, plainRefused_;            // the first wish has been seen; the diesel wants its values asked for by list
+    int lastWay_;
+    uint32_t publishMs_;
+    int rpmWay_, speedWay_;                  // 0 not known yet, 1 general question, 2 the unit's own value
+    uint32_t silentMs_, identifyMs_, driveMs_, tuneMs_, soundMs_, filterMs_, slowMs_;   // silentMs_: the last question without an answer
+    Flap flap_;
+    uint32_t switch_;                        // BM3: where the map switch of this car's ROM is
+    int lastSince_, drops_;                  // regeneration: see filterTick
+    bool burning_, blocked_;
+    uint32_t hotMs_, doneMs_;
+};
+}  // namespace control
+#endif

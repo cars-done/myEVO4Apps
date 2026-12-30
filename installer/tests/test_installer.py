@@ -1,0 +1,750 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Kordoff @ Cars Done
+"""Tests with a pretend head unit: a real SSH server on this PC whose commands run in a folder that looks like the car's disk.
+
+    bash tests/run.sh                       all, side by side
+    python tests/test_installer.py          the same one after the other. Needs paramiko and a shell (Git Bash on Windows)"""
+import hashlib
+import logging
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import xml.etree.ElementTree
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+import paramiko
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import app  # noqa: E402
+import finder  # noqa: E402
+import headunit  # noqa: E402
+import make_package  # noqa: E402
+from headunit import DATA, FILES, KEYS, PLUGINS, Problem  # noqa: E402
+
+PASSWORD = 'only-for-this-test'
+SHELL = r'C:\Program Files\Git\usr\bin\sh.exe' if sys.platform == 'win32' else '/bin/sh'
+KEY = paramiko.RSAKey.generate(2048)
+QNX = 'SSH-2.0-OpenSSH_5.2 QNX_Secure_Shell-20090621'          # what a head unit's SSH says first
+# df -k as an NBT Evo prints it: long names are cut, and one that is mounted below /fs/sda1 comes after it
+DF = '''/dev/hd0t177           138596336  42038740  96557596      31%%  /mnt/data/      
+/dev/sda0t177             204768     82128    122640      41%%  /fs/sda31/      
+/dev/sda0t178             503776    %6d    %6d     %3d%%  /fs/sda1/       
+/mnt/data/nav/MISC_          386       386         0     100%%  /fs/sda1/opt/nav
+/dev/sda0t179            6655968   3790072   2865896      57%%  /fs/sda0/       
+/dev/hd0t179            41943040   1048576  %8d       3%%  /mnt/quota/mm/  
+'''
+# the head unit's own commands. aa.sh is not run: its answers are in the files answer-*
+PRELUDE = '''PATH=/usr/bin:/bin:$PATH
+uname() { cat "$ROOT/uname"; }
+pidin() { cat "$ROOT/programs" 2>/dev/null || echo "programs"; }
+sloginfo() { cat "$ROOT/slog" 2>/dev/null; }
+df() { cat "$ROOT/df"; }
+sync() { :; }
+cp() { [ -f "$ROOT/no-cp" ] && return 1; command cp "$@" && { [ ! -f "$ROOT/bad-cp" ] || echo x >> "$2"; }; }
+on() { shift 2; "$@"; }
+sh() { echo "$2" >> "$ROOT/calls"; [ "$2" = restore ] && [ ! -f "$ROOT/stuck" ] && rm -f "${1%/*}/ap.bak"; cat "$ROOT/answer-$2" 2>/dev/null; }
+'''
+
+
+class Server(paramiko.ServerInterface):
+    def __init__(self, car):
+        self.car = car
+
+    def get_allowed_auths(self, username):
+        return 'password'
+
+    def check_auth_password(self, username, password):
+        good = (username, password) == ('root', PASSWORD)
+        return paramiko.AUTH_SUCCESSFUL if good else paramiko.AUTH_FAILED
+
+    def check_channel_request(self, kind, number):
+        return paramiko.OPEN_SUCCEEDED
+
+    def check_channel_exec_request(self, channel, command):
+        threading.Thread(target=self.car.run, args=(channel, command.decode()), daemon=True).start()
+        return True
+
+
+class Car:
+    """The pretend head unit. damage(command, data) may change what arrives; pull(command): the cable comes off at this command"""
+
+    def __init__(self, folder, address='127.0.0.1'):
+        self.root = Path(folder)
+        self.commands, self.transports = [], []
+        self.damage, self.pull = lambda command, data: data, lambda command: False
+        self.silent_restart = False
+        for path in (DATA, '/fs/sda0/opt/hmi/ID4', '/fs/sda0/opt/sys/etc', '/fs/sda0/lib', '/dev/i2c/i2c_1/acp', '/dev/shmem'):
+            self.path(path).mkdir(parents=True)
+        self.path('/fs/sda0/lib/libdce.so.1').write_text('decoder')
+        self.path('/fs/sda0/opt/sys/etc/nbt_version.txt').write_text('version NBTevo_D15252I\n')
+        (self.root / 'uname').write_text('QNX hu-jacinto 6.5.0\n')
+        (self.root / 'answer-reboot').write_text('reboot: on hu-jacinto /opt/car/bin/OnOffDSICommander ecureset\n')
+        self.free(474516)
+        self.door = socket.create_server((address, 0))
+        self.port = self.door.getsockname()[1]
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def free(self, amount, hard_disk=40894464):
+        (self.root / 'df').write_text(DF % (503776 - amount, amount, 100 - amount * 100 // 503776, hard_disk))
+
+    def path(self, path):
+        return self.root / path.lstrip('/')
+
+    def plugin(self, name):
+        return self.path(PLUGINS + '/' + name)
+
+    def calls(self):
+        return (self.root / 'calls').read_text().split() if (self.root / 'calls').exists() else []
+
+    def files(self):
+        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob('*') if p.is_file() and p.name != 'calls'}
+
+    def serve(self):
+        while True:
+            try:
+                connection = self.door.accept()[0]
+            except OSError:
+                return
+            # as old as the car's: only ssh-rsa and hmac-sha1
+            transport = paramiko.Transport(connection, disabled_algorithms={
+                'keys': ['rsa-sha2-512', 'rsa-sha2-256'], 'macs': [m for m in paramiko.Transport._preferred_macs if m != 'hmac-sha1']})
+            transport.add_server_key(KEY)
+            transport.local_version = QNX
+            self.transports.append(transport)
+            try:
+                transport.start_server(server=Server(self))
+            except (paramiko.SSHException, EOFError):
+                pass
+
+    def run(self, channel, command):
+        self.commands.append(command)
+        if self.pull(command):
+            channel.get_transport().close()
+            return
+        data = bytearray()
+        while True:
+            part = channel.recv(65536)
+            if not part:
+                break
+            data += part
+        root = self.root.as_posix()
+        if sys.platform == 'win32':
+            root = '/%s%s' % (root[0].lower(), root[2:])
+        there = command
+        if command.startswith('on -f /net/hu-omap '):
+            there = re.sub(r"(^|[\s'])/(fs|dev|proc/boot|boot|bin|sbin|usr|opt|mnt/quota)(?=[/\s]|$)", r'\1%s/\2' % root, command[len('on -f /net/hu-omap '):])
+            there = there.replace('find ', '/usr/bin/find ', 1)     # not Windows' own
+        else:
+            there = re.sub(r'(^|\s)/opt/', r'\1%s/jacinto/opt/' % root, there)     # the other processor's
+        there = there.replace('/net/hu-omap', root)
+        done = subprocess.run([SHELL, '-c', PRELUDE + there], input=self.damage(command, bytes(data)), capture_output=True,
+                              env={**os.environ, 'ROOT': root})
+        try:
+            channel.sendall(done.stdout)
+            channel.sendall_stderr(done.stderr)
+            if command.endswith((' reboot', ' ecureset')) and b'ecureset' in done.stdout and not done.returncode:
+                if not self.silent_restart:
+                    channel.get_transport().close()
+                return
+            channel.send_exit_status(done.returncode)
+            channel.close()
+        except (OSError, EOFError):
+            pass
+
+    def close(self):
+        self.door.close()
+        for transport in self.transports:
+            transport.close()
+
+
+class Quiet(headunit.Report):
+    def __init__(self):
+        self.lines, self.steps = [], []
+
+    def log(self, text):
+        self.lines.append(text)
+
+    def progress(self, fraction, text):
+        self.steps.append(fraction)
+
+
+MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="%s"><p/></button>\n' % (number, row) for number, row in enumerate(
+    (b'OpenFlap', b'OpenDrive', b'OpenTune', b'OpenFilter', b'OpenTest'))) + b'</page>\n'
+
+
+def build_output(folder, version, both=None):
+    """folders like ../car-info/out and ../car-control/out after the build, with stand-ins for the programs"""
+    for name in FILES:
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if name.endswith('_Texts.zip'):
+            with zipfile.ZipFile(target, 'w') as texts:
+                texts.writestr('en-UK.txt', '100000=English (UK)\n14=Version: %s\n' % (both or {}).get(name.split('/')[0], version))
+        elif name == headunit.PAGES:
+            target.write_bytes(MENU)
+        else:
+            start = b'\x7fELF' + bytes(14) + b'\x28\x00' if name in headunit.PROGRAMS else b'text '
+            target.write_bytes(start + name.encode() + os.urandom(50000))
+    return folder
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix='myevo4apps-test-'))
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.package = self.new_package('1.0 test')
+        self.car = Car(self.folder / 'car')
+        self.before = self.car.files()
+        self.addCleanup(self.check_commands)
+        self.addCleanup(self.car.close)
+        self.report = Quiet()
+
+    def new_package(self, version, name='package'):
+        built = build_output(self.folder / (name + '-built'), version)
+        make_package.make(built, built, self.folder / name)
+        return headunit.load_package(self.folder / name)
+
+    def check_commands(self):
+        """after every test: nothing was written outside our two folders, and nobody used shutdown"""
+        for command in self.car.commands:
+            self.assertNotIn('shutdown', command)
+            for path in re.findall(r"(?:cat > |rm -r?f |mkdir |mv -f |chmod \d+ |> )'?([^\s';]+)", command):
+                path = path.replace('/net/hu-omap', '')
+                self.assertTrue(path == PLUGINS or path.startswith((PLUGINS + '/NbtCarInfo4', PLUGINS + '/NbtCarControl4', PLUGINS + '/.installed')), command)
+
+    def unit(self, password=PASSWORD):
+        unit = headunit.HeadUnit('127.0.0.1', password, self.car.port)
+        self.addCleanup(unit.close)
+        return unit
+
+    def install(self, *choice, package=None, **options):
+        headunit.install(self.unit(), self.report, package or self.package, choice, **options)
+
+    def look(self):
+        return headunit.look(self.unit(), self.package[1])
+
+    def ours(self):
+        root = self.car.path(PLUGINS)
+        return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob('*') if p.is_file()} if root.exists() else {}
+
+    def others(self):
+        return {name: data for name, data in self.car.files().items() if '/Plugins/' not in name}
+
+    def assert_installed(self, *choice, package=None, extra=()):
+        want = headunit.wanted((package or self.package)[1], choice)
+        folders = {name.split('/')[0] for name in want}
+        marks = {'.installed-by-nbt-aad'} | {folder + '/.installed-by-nbt-aad' for folder in folders} | ({'NbtCarControl4/on'} if 'NbtCarControl4' in folders else set())
+        there = self.ours()
+        self.assertEqual(set(there), set(want) | marks | set(extra))
+        self.assertEqual({name: there[name] for name in want}, want)
+        self.assertEqual(self.others(), {name: data for name, data in self.before.items()})
+
+
+class Choice(Base):
+    def test_every_choice(self):
+        """all 31 choices: the menu of Car Control has the chosen rows and always the test; an entry without a chosen app is left out"""
+        for number in range(1, 32):
+            choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
+            want = headunit.wanted(self.package[1], choice)
+            self.assertEqual('NbtCarInfo4/NbtCarInfo4.xml' in want, 'info' in choice)
+            menu = want.get(headunit.PAGES)
+            self.assertEqual(menu is not None, bool(set(choice) - {'info'}))
+            if menu:
+                texts = re.findall(rb'text="Open(\w+)"', menu)
+                self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:] if key in choice] + ['test'])
+        self.assertEqual(headunit.wanted(self.package[1], KEYS), self.package[1])
+
+    def test_real_pages(self):
+        """the same with the real menu, if it was built: only whole rows go, and the file stays good XML"""
+        real = Path(app.PACKAGE)
+        if not (real / 'package.json').exists():
+            self.skipTest('run make_package.py first')
+        files = headunit.load_package(real)[1]
+        whole = xml.etree.ElementTree.fromstring(files[headunit.PAGES])
+        buttons = lambda tree: [button.get('text') for button in tree.iter('button')]
+        for number in range(2, 32, 2):
+            choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
+            gone = {item.row for item in headunit.APPS if item.row and item.key not in choice}
+            tree = xml.etree.ElementTree.fromstring(headunit.wanted(files, choice)[headunit.PAGES])
+            self.assertEqual(buttons(tree), [text for text in buttons(whole) if text not in gone])
+            self.assertEqual(len(list(tree.iter())), len(list(whole.iter())) - len(gone) * 3)
+
+    def test_choose_change_and_take_back(self):
+        self.install('flap', 'info')
+        self.assert_installed('flap', 'info')
+        self.car.plugin('NbtCarControl4/test.passed').write_text('N55\n')
+        self.car.plugin('NbtCarControl4/flap.electric').write_text('1\n')
+        self.car.plugin('NbtCarControl4/proven').write_text('1\n')
+        state = self.look()
+        self.assertEqual((state.on, state.same, state.hidden), (['info', 'flap'], ['info', 'flap'], []))
+        self.install('drive', 'filter')                             # Car Info goes, and the rows of the menu change
+        extra = ('NbtCarControl4/test.passed', 'NbtCarControl4/flap.electric')      # the same program: its test still counts
+        self.assert_installed('drive', 'filter', extra=extra)
+        self.assertIn('Removed: Car Info', self.report.lines)
+        self.install('info')
+        self.assert_installed('info')
+
+    def test_same_again_copies_nothing(self):
+        self.install(*KEYS)
+        self.car.commands.clear()
+        self.install(*KEYS)
+        self.assertFalse([command for command in self.car.commands if '.new' in command])
+        self.assert_installed(*KEYS)
+
+    def test_update(self):
+        self.install('info', 'tune')
+        for name in ('NbtCarInfo4/crashed', 'NbtCarInfo4/loading', 'NbtCarInfo4/bars', 'NbtCarControl4/test.passed', 'NbtCarControl4/proven', 'NbtCarControl4/showing'):
+            self.car.plugin(name).write_text('1\n')
+        newer = self.new_package('1.1 test', 'newer')
+        state = headunit.look(self.unit(), newer[1])
+        self.assertEqual((state.on, state.same), (['info', 'tune'], []))
+        self.assertTrue(any('switched itself off' in note for note in state.notes))
+        self.install('info', 'tune', package=newer)
+        self.assert_installed('info', 'tune', package=newer, extra=('NbtCarInfo4/bars',))       # another program: the test has to pass again
+
+    def test_switched_off_by_hand(self):
+        self.install('info', 'tune')
+        self.car.plugin('NbtCarInfo4/off').write_text('1\n')
+        self.car.plugin('NbtCarControl4/on').unlink()
+        state = self.look()
+        self.assertEqual((state.on, state.hidden), ([], ['info', 'tune']))
+        self.assertIn('Switched on again: Car Info, Tuned engine', app.question(state, ['info', 'tune']))
+        self.install('info', 'tune')
+        self.assert_installed('info', 'tune')
+
+    def test_nothing_chosen(self):
+        for choice in ((), ('info', 'other')):
+            with self.assertRaisesRegex(Problem, 'choose at least one'):
+                self.install(*choice)
+        self.assertEqual(self.car.commands, [])
+
+    def test_question(self):
+        state = headunit.State()
+        state.on, state.same = ['info', 'flap', 'drive'], ['info']
+        text = app.question(state, ['info', 'flap', 'filter'])
+        for line in ('New: Diesel particulate filter', 'Updated: Exhaust flap', 'Stays as it is: Car Info', 'REMOVED: xDrive', 'Exhaust flap can change something in the car'):
+            self.assertIn(line, text)
+        self.assertNotIn('can change', app.question(state, ['info', 'filter']))
+
+
+class Safety(Base):
+    def refused(self, text, *choice, **options):
+        before = self.car.files()
+        with self.assertRaisesRegex(Problem, text):
+            self.install(*(choice or KEYS), **options)
+        self.assertEqual(self.car.files(), before)
+
+    def test_other_head_units(self):
+        name = self.car.root / 'uname'
+        name.write_text('Linux car 3.1\n')
+        self.refused('not a BMW head unit')
+        name.write_text('QNX hu-jacinto 6.5.0\n')
+        self.car.path('/fs/sda0/opt/hmi/ID4').rename(self.car.path('/fs/sda0/opt/hmi/ID5'))
+        self.refused('does not run iDrive 4')
+
+    def test_stopped_by_the_person(self):
+        self.refused('Nothing was changed', agree=lambda state: False)
+
+    def test_full_disk(self):
+        self.car.free(1300)
+        self.refused('is full')
+        self.car.free(1700)
+        self.install(*KEYS)
+
+    def test_folder_of_somebody_else(self):
+        self.car.plugin('NbtCarControl4').mkdir(parents=True)
+        self.car.plugin('NbtCarControl4/mine').write_text('x')
+        self.refused('not from this project')
+        with self.assertRaisesRegex(Problem, 'Nothing of this project'):
+            headunit.uninstall(self.unit(), self.report)
+
+    def test_damaged_copy(self):
+        self.install(*KEYS)
+        newer = self.new_package('1.1 test', 'newer')
+        self.car.damage = lambda command, data: data[:-1] + b'?' if 'NbtCarControl4_ALL_Images' in command and data else data
+        self.refused('not the same as the original', package=newer)
+        self.assert_installed(*KEYS)
+
+    def test_cable_pulled_while_copying(self):
+        self.install(*KEYS)
+        newer = self.new_package('1.1 test', 'newer')
+        self.car.pull = lambda command: command.startswith('cat > ') and 'NbtCarControl4_ALL_Texts.zip.new' in command
+        with self.assertRaises(Problem):
+            self.install(*KEYS, package=newer)
+        left = {name: data for name, data in self.ours().items() if not name.endswith('.new')}
+        self.assertEqual({name: left[name] for name in FILES}, self.package[1])
+        self.car.pull = lambda command: False
+        self.install(*KEYS, package=newer)
+        self.assert_installed(*KEYS, package=newer)
+
+    def test_manifest_comes_last(self):
+        self.install(*KEYS)
+        moves = [command.split("/")[-1].strip("'") for command in self.car.commands if ' mv -f ' in command]
+        self.assertEqual(len(moves), 11)
+        self.assertEqual((moves[4], moves[-1]), ('NbtCarInfo4.manifest', 'NbtCarControl4.manifest'))
+
+    def test_wrong_password(self):
+        with self.assertRaisesRegex(Problem, 'did not accept the password'):
+            self.unit('wrong')
+
+    def test_remove(self):
+        self.install(*KEYS)
+        self.car.commands.clear()
+        headunit.uninstall(self.unit(), self.report)
+        self.assertEqual(self.car.files(), self.before)
+        self.assertFalse(self.car.path(PLUGINS).exists())
+        removals = [command for command in self.car.commands if 'rm ' in command]
+        self.assertIn('NbtCarInfo4.manifest', removals[0])
+
+    def test_remove_leaves_android_auto(self):
+        self.install('info')
+        self.car.plugin('NbtAad4').mkdir()
+        self.car.plugin('NbtAad4/aa.sh').write_text('theirs')
+        headunit.uninstall(self.unit(), self.report)
+        self.assertEqual(set(self.ours()), {'.installed-by-nbt-aad', 'NbtAad4/aa.sh'})
+
+    def test_damaged_package(self):
+        for name in ('package.json', FILES[0]):
+            folder = self.folder / 'bad'
+            shutil.copytree(self.folder / 'package', folder)
+            (folder / name).write_bytes((folder / name).read_bytes()[:-1])
+            with self.assertRaises(Problem):
+                headunit.load_package(folder)
+            shutil.rmtree(folder)
+
+    def test_make_refuses(self):
+        built = build_output(self.folder / 'mixed', '1.0', {'NbtCarInfo4': '0.9'})
+        with self.assertRaisesRegex(SystemExit, 'different versions'):
+            make_package.make(built, built, self.folder / 'none')
+        built = build_output(self.folder / 'pc', '1.0')
+        (built / FILES[0]).write_bytes(b'MZ a program for Windows')
+        with self.assertRaisesRegex(SystemExit, 'ARM'):
+            make_package.make(built, built, self.folder / 'none')
+
+
+class RestartAndLogs(Base):
+    def test_restart(self):
+        with self.assertRaisesRegex(Problem, 'was not found'):
+            headunit.restart(self.unit(), self.report)
+        tool = self.car.root / 'jacinto/opt/car/bin/OnOffDSICommander'
+        tool.parent.mkdir(parents=True)
+        tool.write_text('#!/bin/sh\necho "commander-$1" >> "$ROOT/calls"\n')
+        tool.chmod(0o755)
+        (self.car.root / 'programs').write_text('123 /opt/swdl/swdlMain\n')
+        with self.assertRaisesRegex(Problem, 'software update'):
+            headunit.restart(self.unit(), self.report)
+        self.assertEqual(self.car.calls(), [])
+        (self.car.root / 'programs').unlink()
+        headunit.restart(self.unit(), self.report)
+        self.assertEqual(self.car.calls(), ['commander-ecureset'])
+        tool.write_text('#!/bin/sh\necho no >&2\nexit 3\n')
+        with self.assertRaisesRegex(Problem, 'did not restart'):
+            headunit.restart(self.unit(), self.report)
+
+    def test_restart_with_android_auto(self):
+        """its script stops its programs first"""
+        self.car.plugin('NbtAad4').mkdir(parents=True)
+        self.car.plugin('NbtAad4/aa.sh').write_text('')
+        headunit.restart(self.unit(), self.report)
+        self.assertEqual(self.car.calls(), ['reboot'])
+        (self.car.root / 'answer-reboot').write_text('stop failed: no reboot\n')
+        with self.assertRaisesRegex(Problem, 'did not restart'):
+            headunit.restart(self.unit(), self.report)
+
+    def test_logs(self):
+        self.install('info', 'flap')
+        self.car.path('/dev/shmem/nbt-car-control.log').write_text('CMD 12\nVIN WBA00000000000000 at 00:11:22:33:44:55\npassword=secret\n')
+        self.car.path('/dev/shmem/other.log').write_text('not ours')
+        target = self.folder / 'logs.zip'
+        headunit.save_logs(self.unit(), self.report, target)
+        with zipfile.ZipFile(target) as logs:
+            self.assertEqual(sorted(logs.namelist()), ['nbt-car-control.log', 'overview.txt'])
+            text = logs.read('nbt-car-control.log').decode()
+            overview = logs.read('overview.txt').decode()
+        self.assertIn('CMD 12', text)
+        for private in ('WBA0000', '00:11:22', 'secret', PASSWORD):
+            self.assertNotIn(private, text + overview)
+        self.assertIn('Rows: OpenFlap', overview)
+        self.assertIn('NBTevo_D15252I', overview)
+
+
+class Door:
+    """something with an open SSH port that says this, and remembers what it was told"""
+
+    def __init__(self, address, says, port=0):
+        self.heard, self.visits, self.says = b'', 0, says
+        self.door = socket.create_server((address, port))
+        self.port = self.door.getsockname()[1]
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            try:
+                visitor = self.door.accept()[0]
+            except OSError:
+                return
+            self.visits += 1
+            with visitor:
+                visitor.settimeout(5)
+                try:
+                    visitor.sendall(self.says)
+                    while part := visitor.recv(1000):
+                        self.heard += part
+                except OSError:
+                    pass
+
+
+class Search(unittest.TestCase):
+    """The search for the head unit's address. The cable is this PC's own network 127.0.x.x"""
+    CABLE = ('127.0.0.1', 7)
+
+    def setUp(self):
+        for name, value in (('NET', '127.0.'), ('USUAL', ('127.0.199.99', '127.0.199.119')), ('neighbours', lambda index: [])):
+            patch = mock.patch.object(finder, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def door(self, address, says=QNX.encode() + b'\r\n', port=0):
+        door = Door(address, says, port)
+        self.addCleanup(door.door.close)
+        patch = mock.patch.object(finder, 'PORT', door.port)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return door
+
+    def test_usual_address(self):
+        door = self.door('127.0.199.99')
+        self.assertEqual(finder.choose(finder.near(self.CABLE)), ('127.0.199.99', 'Head unit found at 127.0.199.99'))
+        time.sleep(0.2)
+        self.assertEqual((door.visits, door.heard), (1, b''))       # one look, and not a byte was sent
+
+    def test_not_far_from_it(self):
+        self.door('127.0.199.7')
+        self.assertEqual(finder.choose(finder.near(self.CABLE))[0], '127.0.199.7')
+
+    def test_one_that_answered_before(self):
+        self.door('127.0.44.5')
+        self.assertEqual(finder.near(self.CABLE), [])
+        with mock.patch.object(finder, 'neighbours', lambda index: ['127.0.44.5'] if index == 7 else []):
+            self.assertEqual(finder.choose(finder.near(self.CABLE))[0], '127.0.44.5')
+
+    def test_anywhere(self):
+        self.door('127.0.2.200')
+        parts = []
+        self.assertEqual(finder.choose(finder.everywhere(self.CABLE, progress=parts.append))[0], '127.0.2.200')
+        self.assertEqual(parts[0], 0)
+        self.assertLess(len(parts), 8)                              # it stops where it finds one
+
+    def test_all_addresses(self):
+        with mock.patch.object(finder, 'knock_all', lambda own, addresses, *_: addresses):
+            tried = finder.everywhere(self.CABLE)
+        self.assertEqual((len(tried), len(set(tried)), tried[0], tried[-1]), (65533, 65533, '127.0.0.2', '127.0.255.254'))
+
+    def test_stopped(self):
+        self.door('127.0.2.200')
+        self.assertEqual(finder.everywhere(self.CABLE, lambda: True), [])
+
+    def test_another_computer(self):
+        """a PC with SSH on the same cable is told, but not filled in: the password must not go there"""
+        first = self.door('127.0.199.20', b'SSH-2.0-OpenSSH_for_Windows_9.5\r\n')
+        address, text = finder.choose(finder.near(self.CABLE))
+        self.assertEqual(address, '')
+        self.assertIn('127.0.199.20, but it does not look like', text)
+        self.door('127.0.199.30', port=first.port)
+        self.assertEqual(finder.choose(finder.near(self.CABLE))[0], '127.0.199.30')
+
+    def test_two_head_units(self):
+        first = self.door('127.0.199.99')
+        self.door('127.0.199.119', port=first.port)
+        address, text = finder.choose(finder.near(self.CABLE))
+        self.assertEqual(address, '')
+        self.assertIn('More than one answers: 127.0.199.99, 127.0.199.119', text)
+
+    def test_strange_answers(self):
+        for says in (b'', b'\x1b]0;\xff\x00' * 500 + b'\n', b'x' * 70000):
+            door = self.door('127.0.199.8', says)
+
+            with mock.patch.object(finder, 'USUAL', ('127.0.199.8',)):
+                found = finder.near(self.CABLE) if says else []
+            if says:
+                self.assertTrue(set(found[0][1]) <= set(map(chr, range(32, 127))) and len(found[0][1]) <= 80)
+            door.door.close()
+
+    @unittest.skipUnless(sys.platform == 'win32', 'reads the tables of Windows')
+    def test_tables_of_windows(self):
+        """only a wired network without a router, with its cable in; and on it only what really answered"""
+        def line(address, index, state=1):
+            return struct.pack('<4sIIIIHH', socket.inet_aton(address), index, 0, 0, 0, 0, state)
+
+        def seen(address, index, kind=3, hardware=b'\x02\0\0\0\0\x01'):
+            return struct.pack('<II8s4sI', index, len(hardware), hardware, socket.inet_aton(address), kind)
+        places = [line('192.168.1.5', 3), line('169.254.10.1', 4), line('169.254.20.1', 5, 9), line('169.254.30.1', 6), line('169.254.40.1', 8)]
+        devices = [seen('169.254.1.1', 4), seen('169.254.1.2', 4, 2), seen('169.254.1.3', 9), seen('169.254.1.4', 4, hardware=bytes(6)),
+                   seen('169.254.255.255', 4, 4), seen('224.0.0.22', 4, 4), seen('192.168.1.1', 4)]
+        tables = {'GetIpAddrTable': places, 'GetIpNetTable': devices}
+        self.assertTrue(finder.windows_table('GetIpAddrTable'))     # the real one can be read
+        self.assertIn('127.0.0.1', [socket.inet_ntoa(row[0]) for row in finder.rows(finder.windows_table('GetIpAddrTable'), '<4sIIIIHH')])
+        with mock.patch.object(finder, 'NET', '169.254.'), \
+                mock.patch.object(finder, 'windows_table', lambda name: struct.pack('<I', len(tables[name])) + b''.join(tables[name])), \
+                mock.patch.object(finder, 'adapter_type', {4: 6, 5: 6, 6: 71, 8: 53}.get):
+            self.assertEqual(finder.cables(), [('169.254.10.1', 4)])
+            self.assertEqual(self.real_neighbours(4), ['169.254.1.1'])
+
+    real_neighbours = staticmethod(finder.neighbours)
+
+
+class WindowTest(Base):
+    def setUp(self):
+        super().setUp()
+        try:
+            import tkinter
+            tkinter.Tk().destroy()
+        except Exception as error:
+            self.skipTest('no screen: %s' % error)
+        real, port = headunit.HeadUnit, self.car.port
+        for place, name, value in ((finder, 'cables', lambda: []), (app, 'PACKAGE', self.folder / 'package'),       # never search a real network
+                                   (headunit, 'HeadUnit', lambda host, password, _=0: real(host, password, port))):
+            patch = mock.patch.object(place, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        app.KEPT.append(app.Window())
+        self.window = app.KEPT[-1]
+        self.window.boxes, self.asked, self.no = mock.Mock(), [], ()
+        self.window.boxes.askyesno.side_effect = lambda title, text, **_: self.asked.append((title, text)) or title not in self.no
+        self.addCleanup(self.window.close)
+        self.window.host.delete(0, 'end')
+        self.window.host.insert(0, '127.0.0.1')
+
+    def job(self, name):
+        self.asked.clear()
+        self.window.start(name)
+        self.until(lambda: not self.window.busy)
+        return self.window.status['text'], self.window.text.get('1.0', 'end')
+
+    def until(self, ready):
+        ends = time.monotonic() + 60
+        while not ready() and time.monotonic() < ends:
+            self.window.root.update()
+            time.sleep(0.01)
+        self.assertTrue(ready())
+
+    def shown(self):
+        return {key: (self.window.chosen[key].get(), self.window.states[key]['text']) for key in KEYS}
+
+    def test_whole_way(self):
+        window = self.window
+        window.start('connect')                                     # without a password nothing starts
+        self.assertFalse(window.busy)
+        window.password.insert(0, PASSWORD)
+        self.assertEqual(window.main['state'], 'disabled')          # first look what is there
+        window.start('install')
+        self.assertFalse(window.busy)
+        status, text = self.job('connect')
+        self.assertEqual(status, 'Done', text)
+        self.assertIn('nothing of this project', text)
+        self.assertEqual(self.car.files(), self.before)
+        self.assertEqual(self.shown(), dict.fromkeys(KEYS, (False, 'Not installed')))
+        self.assertEqual(window.main['state'], 'normal')
+        self.job('install')                                         # nothing is switched on
+        self.assertIn('at least one', window.boxes.showinfo.call_args[0][1])
+
+        window.switches['info'].invoke()
+        window.switches['tune'].invoke()
+        self.no = ('Please check',)
+        self.assertEqual(self.job('install')[0], 'Stopped')
+        self.assertEqual(self.car.files(), self.before)
+        self.no = ('Is the car parked?',)
+        status, text = self.job('install')
+        self.assertEqual((status, [title for title, _ in self.asked]), ('Done', ['Please check', 'Is the car parked?']), text)
+        self.assertIn('New: Car Info, Tuned engine', self.asked[0][1])
+        self.assert_installed('info', 'tune')
+        self.assertEqual(self.car.calls(), [])                      # without a yes there is no restart
+        self.assertEqual(self.shown()['tune'], (True, 'Installed'))
+        self.assertEqual(self.shown()['flap'], (False, 'Not installed'))
+        self.assertNotIn(PASSWORD, text)
+
+        self.car.plugin('NbtAad4').mkdir()
+        self.car.plugin('NbtAad4/aa.sh').write_text('')
+        self.no = ()
+        window.switches['info'].invoke()
+        self.job('install')
+        self.assertIn('REMOVED: Car Info', self.asked[0][1])
+        self.assertEqual(self.car.calls(), ['reboot'])
+        self.assertEqual(self.job('uninstall')[0], 'Done')
+        self.assertEqual(self.shown()['tune'][1], 'Not installed')
+        self.assertEqual(set(self.ours()), {'.installed-by-nbt-aad', 'NbtAad4/aa.sh'})
+
+    def test_connect_sets_the_switches(self):
+        self.install('drive', 'filter')
+        self.window.password.insert(0, PASSWORD)
+        self.window.switches['info'].invoke()
+        self.job('connect')
+        self.assertEqual([key for key, (on, _) in self.shown().items() if on], ['drive', 'filter'])
+
+    def test_restart_failed(self):
+        self.window.password.insert(0, PASSWORD)
+        self.job('connect')
+        self.window.switches['info'].invoke()
+        status, text = self.job('install')
+        self.assertEqual(status, 'Stopped')
+        self.assertIn('It is installed, but the head unit was not restarted', text)
+        self.assertEqual(self.shown()['info'], (True, 'Installed'))
+
+    def test_wrong_password(self):
+        self.window.password.insert(0, 'wrong')
+        status, text = self.job('connect')
+        self.assertEqual(status, 'Stopped')
+        self.assertIn('did not accept the password', text)
+        self.assertEqual(self.window.main['state'], 'disabled')
+
+    def test_address_fills_itself_in(self):
+        window = self.window
+        with mock.patch.object(finder, 'cables', lambda: [('169.254.1.1', 7)]), \
+                mock.patch.object(finder, 'near', lambda cable, stopped: [('169.254.8.8', QNX)]):
+            window.search()
+            self.until(lambda: 'you typed another address' in window.hint['text'])
+            self.assertEqual(window.host.get(), '127.0.0.1')        # a typed one stays
+            window.host.delete(0, 'end')
+            window.search()
+            self.until(lambda: window.host.get() == '169.254.8.8')
+
+    def test_switches_rest_while_a_job_runs(self):
+        switch = self.window.switches['info']
+        self.window.free(False)
+        switch.invoke()
+        self.assertFalse(self.window.chosen['info'].get())
+        self.window.free(True)
+        switch.invoke()
+        self.assertTrue(self.window.chosen['info'].get())
+        self.until(lambda: not switch.waits)
+        self.assertEqual((switch.place, switch.word['text']), (switch.STEPS, 'On'))
+
+
+class CommandLine(Base):
+    def test_install_and_refuse(self):
+        options = lambda **more: mock.Mock(**{'job': 'install', 'apps': 'flap,info', 'host': '127.0.0.1', 'port': self.car.port, 'yes': True, **more})
+        with mock.patch.object(app, 'PACKAGE', self.folder / 'package'), mock.patch.object(app.getpass, 'getpass', lambda _: PASSWORD), mock.patch('builtins.print'):
+            for apps in (None, '', 'flap,wrong'):
+                with self.assertRaisesRegex(Problem, 'needs --apps'):
+                    app.command_line(options(apps=apps))
+            app.command_line(options())
+            self.assert_installed('flap', 'info')
+            self.assertEqual(self.car.calls(), [])
+            app.command_line(options(job='check'))
+            app.command_line(options(job='uninstall'))
+        self.assertEqual(self.car.files(), self.before)
+
+
+if __name__ == '__main__':
+    unittest.main()

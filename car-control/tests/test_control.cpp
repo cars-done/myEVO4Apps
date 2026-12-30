@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// The program's logic against pretend cars. Every message goes through one place (Car::ask), which also checks what has to hold at all times.
+#include "car.hpp"
+
+struct Run {
+    Car& car;
+    Control c;
+    Want w;
+    explicit Run(Car& k, int page = kPageMain) : car(k), c(k, k) { w.page = page; go(300); }
+    void go(int ms) { for (const uint32_t end = car.t + ms; (int32_t)(end - car.t) > 0; car.t += 100) { w.ms = car.t; c.tick(w); car.publish(c.status()); } }
+    int press(int command, int value = 0) { ++w.seq; w.command = command; w.value = value; w.pressMs = w.ms = car.t; c.tick(w); return c.status().v[sDone] == w.seq; }
+    int v(int f) const { return c.status().v[f]; }
+};
+static void forms() {
+    int code;
+    const uint8_t* p; size_t n;
+    CHECK(tunnelQuestion(0x12, hex("22 F1 50")) == hex("63 F0 31 01 0F 0B 12 00 03 22 F1 50"));
+    Bytes a = hex("F0 63 71 01 0F 0B 12 00 06 62 F1 50 0F 1D 22");
+    CHECK(tunnelAnswer(0x12, &a[0], a.size(), p, n, code) && !code && n == 6 && match(hex("22 F1 50"), p, n, code) == kPositive);
+    CHECK(match(hex("22 F1 51"), p, n, code) == kOther && !tunnelAnswer(0x29, &a[0], a.size(), p, n, code));
+    CHECK(!tunnelAnswer(0x12, &a[0], a.size() - 1, p, n, code));
+    a = hex("F0 63 7F 31 25");
+    CHECK(tunnelAnswer(0x12, &a[0], 5, p, n, code) && code == 0x25);
+    a = hex("7F 22 78"); CHECK(match(hex("22 F1 50"), &a[0], 3, code) == kPending);
+    a = hex("7F 22 31"); CHECK(match(hex("22 F1 50"), &a[0], 3, code) == kNegative && code == 0x31);
+    a = hex("7F 2E 31"); CHECK(match(hex("22 F1 50"), &a[0], 3, code) == kOther);
+    CHECK(ethernetQuestion(0x12, hex("22 F1 50")) == hex("00 00 00 05 00 01 F4 12 22 F1 50"));
+    Bytes in = hex("00 00 00 05 00 02 F4 12 22 F1 50 00 00 00 05 00 01 12 F4 7F 22"), out;
+    CHECK(ethernetNext(0x12, in, out) == 0 && ethernetNext(0x12, in, out) == -1);
+    in.push_back(0x31);
+    CHECK(ethernetNext(0x12, in, out) == 1 && out == hex("7F 22 31") && in.empty());
+    in = hex("48 54 54 50 2F 31"); CHECK(ethernetNext(0x12, in, out) == -2);
+}
+static void gate() {
+    static const char* const no[] = {"", "22", "22 F1 90", "22 F1 01", "10 03", "11 01", "14 FF FF FF", "27 01", "31 01 0F 0B", "34 00", "3D 14", "2E F1 90 00",
+        "2E DB E1 01", "2F 60 FD 03 00 00", "2F 60 FD 03 27 10", "2F 60 FD 03 03 E8 0A FF", "2F 60 FD 03 19 9A", "2F 60 FD 03 19 9A 0B FF", "2F 60 C1 03 FF 02 0A",
+        "2F 60 C1 03 FF 01 FF", "2F 01 04", "2F 02 03", "2F 04 00", "2E 69 4A 01 B4", "2E 69 45 05 B3", "2E 69 45 01 00", "2E 5F FD 02", "3E 14 60 03 80 06 02 04 01",
+        "3E 14 60 03 80 07 02 00 01", "3E 14 60 03 80 06 03 00 01 00", "23 14 80 7F FE 4F 10", "23 14 80 7F FF 40 40", "2C 02 F3 01 24 80 00 00 00 00 FF", "2C 01 F3 01 44 BE 01 02",
+        "01 04", "85 02", "28 03 01", "3E 80", "3E 00"};
+    for (size_t i = 0; i < sizeof no / sizeof *no; ++i) { if (mayAsk(0x12, hex(no[i]))) printf("let through: %s\n", no[i]); CHECK(!mayAsk(0x12, hex(no[i]))); }
+    CHECK(!mayAsk(0x29, hex("2E DB E1 02")) && !mayAsk(0x19, hex("2E DB E1 00")) && mayAsk(0x29, hex("2E DB E1 00")));
+    CHECK(!mayAsk(0x40, hex("22 F1 50")) && !mayAsk(0x13, hex("2F 01 00")) && !mayAsk(0x18, hex("2F 60 FD 00")));
+    // every message of three or four bytes that is a command and gets through, counted: a wider gate shows here
+    static const int units[] = {0x10, 0x12, 0x13, 0x18, 0x19, 0x29, 0x40}, last[] = {0, 1, 2, 3, 4, 5, 0x7F, 0xFF};
+    int through = 0;
+    Bytes q3(3), q4(4);
+    for (int u = 0; u < 7; ++u)
+        for (int s = 0; s < 256; ++s) {
+            if (s == 0x22 || s == 1 || s == 0x23 || s == 0x2C) continue;
+            const bool all = s == 0x2E || s == 0x2F;      // the two services used here: every number; the others: every first byte
+            for (int x = 0; x < 65536; x += all ? 1 : 85) {
+                q3[0] = q4[0] = s; q3[1] = q4[1] = x >> 8; q3[2] = q4[2] = x;
+                through += mayAsk(units[u], q3);
+                for (int y = 0; y < 8; ++y) { q4[3] = last[y]; through += mayAsk(units[u], q4); }
+            }
+        }
+    CHECK(through == 4 + 3 + 2 + 2 * 2 + 2 + 2);      // MHD, flap back on two units, sound, xDrive
+}
+static void files() {
+    Want w, x;
+    w.ms = 4000000000u; w.pressMs = 3999999999u; w.page = kPageTune; w.seq = 7; w.command = kMap; w.value = 3; w.tune = kBm3;
+    CHECK(put(w) && get(x) && x.ms == w.ms && x.pressMs == w.pressMs && x.page == w.page && x.seq == 7 && x.command == kMap && x.value == 3 && x.tune == kBm3);
+    Status s, r;
+    s.ms = 5; s.v[sSoot10] = 123; s.v[sPressure] = -7;
+    CHECK(put(s) && get(r) && r.v[sSoot10] == 123 && r.v[sPressure] == -7 && r.v[sMap] == kUnknown);
+    char b[720]; int fd = open(kStatusFile, O_RDONLY); const int n = read(fd, b, sizeof b); close(fd);
+    for (int cut = 0; cut < n; ++cut) { fd = open(kStatusFile, O_WRONLY | O_TRUNC); CHECK(write(fd, b, cut) == cut); close(fd); CHECK(!get(r)); }
+    b[20] ^= 1; fd = open(kStatusFile, O_WRONLY | O_TRUNC); CHECK(write(fd, b, n) == n); close(fd); CHECK(!get(r));
+    unlink(kStatusFile); unlink(kWantFile);
+    CHECK(!get(r) && !get(x));
+}
+static void connection() {
+    { Car k(0x0F1D22); Run r(k, kPageTest);
+      CHECK(r.v(sEngine) == kB48 && !r.v(sPassed));
+      r.press(kFlapOpen); r.go(2000); CHECK(k.commands.empty() && r.v(sFlapWhy) == kTestFirst);
+      r.press(kMap, 1); CHECK(k.commands.empty() && r.v(sTuneWhy) == kTestFirst);
+      r.press(kRearWheels); CHECK(k.commands.empty() && r.v(sDriveWhy) == kTestFirst);
+      r.press(kTest);
+      CHECK(r.v(sTest) == kPassed && k.saved && k.savedIndex == 0x0F1D22 && k.commands.empty() && r.v(sStepBrakes) == kStepSilent);
+      r.press(kFlapOpen); r.go(500); CHECK(r.v(sFlap) == kHeldOpen); }
+    { Car k(0x0F1D22); k.wrongEcho = 3; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved && r.v(sStepRepeat) == kStepWrong); }
+    { Car k(0x0F9999); Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved && r.v(sStepEngine) == kStepWrong); }
+    { Car k(0x0F1D22); k.silentAfter = 0; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved && r.v(sStepEngine) == kStepSilent); }
+    { Car k(0x0F1D22); k.general = false; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved && r.v(sStepSpeed) == kStepWrong); }
+    { Car k(0x0F1D22); k.general = false; k.did[0x4807] = hex("0C 80"); k.did[0x4AB1] = hex("00 00"); Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kPassed); }
+    { Car k(0x0F1D22); k.wayNow = kNoWay; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved); r.press(kFlapOpen); CHECK(r.v(sFlapWhy) == kNoConnection); }
+    { Car k = passed(0x0F1D22); k.savedIndex = 0x0F13F0; Run r(k); CHECK(!r.v(sPassed)); }           // the unit was put into another car
+    { Car k = passed(0x0F1D22); k.wayNow = kByEthernet; Run r(k); CHECK(!r.v(sPassed)); }
+    { Car k = passed(0x0F1D22); Run r(k); CHECK(r.v(sPassed)); r.press(kFlapClose); r.go(500); k.wayNow = kConnecting; r.go(300); k.wayNow = kByMost; r.go(300); CHECK(r.v(sPassed)); }
+    { Car k = passed(0x0F1D22); Run r(k, kPageFlap); r.press(kFlapOpen); r.go(500); CHECK(r.v(sFlap) == kHeldOpen); k.wayNow = kByEthernet; r.go(15000);     // the test does not count for the other way
+      CHECK(!r.v(sPassed) && r.v(sFlap) == kCarDecides && k.count("12:2F60FD0303E8") == 1 && k.commands.back() == "12:2F60FD00"); }
+    { Car k = passed(0x0F1D22); Want w; w.page = kPageFlap; w.seq = 9; w.command = kFlapOpen; w.ms = w.pressMs = k.t; Control c(k, k); c.tick(w); CHECK(!c.holding()); }   // pressed before it ran
+    { Car k = passed(0x0F1D22); Run r(k); ++r.w.seq; r.w.command = kFlapOpen; r.w.pressMs = k.t - 3500; r.go(200); CHECK(!r.c.holding() && r.v(sFlapWhy) == kNotNow); }
+}
+static void flap() {
+    struct { uint32_t index; int type; const char *open, *close, *back; } k[] = {
+        {0x0F1D22, kVacuum, "12:2F60FD0303E8", "12:2F60FD032328", "12:2F60FD00"}, {0x0F2429, kElectric, "12:2F60FD0303E8", "12:2F60FD032328", "12:2F60FD00"},
+        {0x0F1EA0, kVacuum, "12:2F60FD03199A0AFF", "12:2F60FD03E6660AFF", "12:2F60FD00"}, {0x0F1910, kElectric, "12:2F60FD03199A0AFF", "12:2F60FD03E6660AFF", "12:2F60FD00"},
+        {0x0F1910, kVacuum, "12:2F60C103FF000AFF", "12:2F60C103FF010AFF", "12:2F60C100"}, {0x0F13F0, kVacuum, "12:2F60C103FF000A", "12:2F60C103FF010A", "12:2F60C100"},
+        {0x0F13F0, kElectric, "12:2F60C103FF000A", "12:2F60C103FF010A", "12:2F60C100"}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; ++i) {
+        Car c = passed(k[i].index); Run r(c, kPageFlap); r.w.flapType = k[i].type;
+        r.press(kFlapOpen); r.go(30000);
+        CHECK(r.v(sFlap) == kHeldOpen && c.count(k[i].open) == 3 && c.commands.size() == 3);           // again every 12 s
+        r.press(kFlapClose); r.go(1000); CHECK(r.v(sFlap) == kHeldClosed && c.count(k[i].close) == 1);
+        r.press(kFlapAuto); CHECK(r.v(sFlap) == kCarDecides && c.commands.back() == k[i].back && !r.c.holding());
+        const size_t n = c.commands.size(); r.go(30000); CHECK(c.commands.size() == n);
+    }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapClose); r.go(1000);
+      c.turns = 4200; r.go(700); CHECK(r.v(sFlap) == kCarDecides && r.v(sFlapWhy) == kPaused && c.commands.back() == "12:2F60FD00");
+      c.turns = 3800; r.go(20000); CHECK(r.v(sFlap) == kCarDecides); c.turns = 3000; r.go(800); CHECK(r.v(sFlap) == kHeldClosed);
+      c.turns = 0; r.go(7000); CHECK(!r.c.holding() && r.v(sFlapWhy) == kEngineOff && c.commands.back() == "12:2F60FD00"); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(1000); c.turns = 6000; r.go(20000); CHECK(r.v(sFlap) == kHeldOpen); r.c.stop(); CHECK(c.commands.back() == "12:2F60FD00"); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(1000); r.w.page = kPageNone; r.go(30000); CHECK(r.v(sFlap) == kHeldOpen && c.count("12:2F60FD0303E8") == 3); }   // page left: still held
+    { Car c = passed(0x0F1D22); c.turns = 0; Run r(c, kPageFlap); r.press(kFlapOpen); r.go(2000); CHECK(c.commands.empty() && r.v(sFlapWhy) == kEngineOff); }
+    { Car c = passed(0x0F1D22); c.nrc = 0x31; Run r(c, kPageFlap); r.press(kFlapOpen); r.go(20000); CHECK(!r.c.holding() && r.v(sFlapWhy) == kRefused && r.v(sCode) == 0x31 && c.count("12:2F60FD0303E8") == 1); }
+    { Car c = passed(0x0F1D22); c.nrc = 0x22; Run r(c, kPageFlap); r.press(kFlapOpen); r.go(20000); CHECK(r.c.holding() && r.v(sFlapWhy) == kNotNow && r.v(sFlap) == kCarDecides);
+      const int tries = c.count("12:2F60FD0303E8"); CHECK(tries >= 4 && tries <= 5); r.go(60000); CHECK(!r.c.holding()); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(1000); c.silentAfter = 0; r.go(20000); CHECK(!r.c.holding() && r.v(sFlapWhy) == kNoAnswer); }
+    { Car c = passed(0x0F1740); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(2000); CHECK(c.commands.empty() && r.v(sFlapWhy) == kNotThisCar); }
+    { Car c = passed(0x0F1A10); c.others[kEngineUnit2] = 0x0F1A10; Run r(c, kPageFlap); r.press(kFlapOpen); r.go(1000); CHECK(r.v(sFlap) == kHeldOpen && c.count("13:2F60C103FF000AFF") == 1); r.press(kFlapAuto); CHECK(c.count("13:2F60C100") == 1); }
+    { Car c = passed(0x0F1A10); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(3000); CHECK(r.v(sFlap) == kCarDecides && !r.c.holding() && c.count("12:2F60C100") >= 1); }     // only one bank takes it
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(30000); CHECK(c.count("12:2F0202") == 1 && c.commands.size() == 1); r.press(kFlapAuto); CHECK(c.commands.back() == "12:2F0200"); }
+}
+static void drive() {
+    { Car c = xdrive(); Run r(c, kPageDrive); CHECK(r.v(sDrive) == kDriveAll); r.press(kRearWheels); CHECK(r.v(sDriveWhy) == kDone && c.commands.size() == 1 && c.commands[0] == "29:2EDBE100"); r.go(3000);
+      CHECK(r.v(sDrive) == kDriveRear); r.press(kRearWheels); CHECK(r.v(sDriveWhy) == kAlready); r.press(kAllWheels); CHECK(r.v(sDriveWhy) == kDone && c.commands.size() == 2 && c.awd == 1); }
+    struct { int Car::*field; int value, why; } k[] = {{&Car::kmh, 1, kMoving}, {&Car::park, 4, kNotInPark}, {&Car::park, 0, kStateUnknown}, {&Car::turns, 0, kEngineOff}, {&Car::turns, 2500, kEngineFast},
+        {&Car::caseState, 3, kCaseWorn}, {&Car::caseState, 1, kCaseBusy}, {&Car::caseFlags, 0x40, kCaseBusy}, {&Car::qualifier, 0x61, kStateUnknown}, {&Car::qualifier, 0xFF, kStateUnknown}, {&Car::qualifier, 0xE0, kEngineOff}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; ++i) {
+        Car c = xdrive(); c.*k[i].field = k[i].value; Run r(c, kPageDrive); r.press(kRearWheels);
+        if (r.v(sDriveWhy) != k[i].why) printf("case %d: %d\n", (int)i, r.v(sDriveWhy));
+        CHECK(c.commands.empty() && r.v(sDriveWhy) == k[i].why);
+    }
+    { Car c = xdrive(); c.others[kTransferCase] = 0x0F1111; Run r(c, kPageDrive); r.press(kRearWheels); CHECK(c.commands.empty() && r.v(sDriveWhy) == kNotThisCar); }
+    { Car c = passed(0x0F13F0); Run r(c, kPageDrive); r.press(kRearWheels); CHECK(c.commands.empty() && r.v(sDriveWhy) == kNotThisCar); }     // rear-wheel drive car
+    { Car c = xdrive(); c.obeyDrive = false; Run r(c, kPageDrive); r.press(kRearWheels); CHECK(c.commands.size() == 1 && r.v(sDriveWhy) == kNotConfirmed); }
+    { Car c = xdrive(); c.loseWriteAnswer = true; Run r(c, kPageDrive); r.press(kRearWheels); CHECK(c.commands.size() == 1 && r.v(sDriveWhy) == kDone); }
+    { Car c = xdrive(); c.nrc = 0x22; Run r(c, kPageDrive); r.press(kRearWheels); CHECK(c.commands.size() == 1 && r.v(sDriveWhy) == kNotNow); }
+    { Car c = xdrive(); c.awd = 0; c.qualifier = 0x28; c.caseState = 3; Run r(c, kPageDrive); r.press(kAllWheels); CHECK(r.v(sDriveWhy) == kDone); }     // back to four wheels always goes
+}
+static void marker(Car& c, const char* rom, uint32_t at, int map) {
+    c.marker.assign(255, 0); const std::string m = std::string("BM3_x#") + rom + "ABC12"; memcpy(&c.marker[0], m.data(), m.size()); c.bm3At = at; c.bm3Map = map;
+}
+static void tunes() {
+    { Car c = passed(0x0F13F0); Run r(c, kPageTune); r.w.tune = kMhd; r.press(kMap, 3); CHECK(r.v(sTuneWhy) == kDone && r.v(sMap) == 3 && c.commands[0] == "12:2F0102"); r.press(kMap, 5); CHECK(r.v(sTuneWhy) == kNotThisCar && c.commands.size() == 1);
+      r.press(kCooling, 1); CHECK(r.v(sCooling) == 1 && c.commands.back() == "12:2F0301"); r.press(kBurbles, 2); CHECK(r.v(sTuneWhy) == kNotThisCar && c.commands.size() == 2);
+      c.kmh = 30; r.press(kMap, 1); CHECK(r.v(sTuneWhy) == kMoving && c.commands.size() == 2); r.w.tune = kNoTune; r.go(200); CHECK(r.v(sMap) == kUnknown); r.press(kMap, 1); CHECK(c.commands.size() == 2); }
+    { Car c = passed(0x0F13F0); c.nrc = 0x31; Run r(c, kPageTune); r.w.tune = kMhd; r.press(kMap, 2); CHECK(r.v(sTuneWhy) == kRefused && c.commands.size() == 1 && r.v(sMap) == kUnknown); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageTune); r.w.tune = kMgFlasher; r.press(kMap, 5); CHECK(r.v(sMap) == 5 && c.commands[0] == "12:2E694504B2"); r.press(kBurbles, 5); CHECK(c.commands.back() == "12:2E694605B4"); r.press(kCooling, 1); CHECK(c.commands.back() == "12:2E694701B1");
+      c.nrc = 0x21; r.press(kMap, 1); CHECK(c.count("12:2E694500AE") == 10 && r.v(sTuneWhy) == kNotNow); c.nrc = 0x69; r.press(kMap, 1); CHECK(c.count("12:2E694500AE") == 11 && r.v(sTuneWhy) == kNotConfirmed && r.v(sMap) == kUnknown); }
+    { Car c = passed(0x0F1D22); marker(c, "F4C9L8J04", 0x60038006, 0); Run r(c, kPageTune); r.w.tune = kBm3; r.go(500); CHECK(r.v(sMap) == 1); r.press(kMap, 3); CHECK(r.v(sTuneWhy) == kDone && r.v(sMap) == 3 && c.commands.size() == 1 && c.commands[0] == "12:3E1460038006020201"); r.press(kMap, 3); CHECK(r.v(sTuneWhy) == kAlready && c.commands.size() == 1);
+      c.writesWork = false; r.press(kMap, 1); CHECK(r.v(sTuneWhy) == kNotConfirmed); }
+    { Car c = passed(0x0F1D22); marker(c, "F4C9L8J05", 0x50038006, 2); Run r(c, kPageTune); r.w.tune = kBm3; r.press(kMap, 1); CHECK(r.v(sMap) == 1 && c.commands[0] == "12:3E1450038006020001"); }
+    { Car c = passed(0x0F1D22); marker(c, "F4C9ZZZ05", 0x50038006, 2); Run r(c, kPageTune); r.w.tune = kBm3; r.press(kMap, 1); CHECK(c.commands.empty() && r.v(sTuneWhy) == kWrongRom); }
+    { Car c = passed(0x0F1D22); marker(c, "F4C9L8J05", 0x50038006, 0x7F); Run r(c, kPageTune); r.w.tune = kBm3; r.press(kMap, 1); CHECK(c.commands.empty() && r.v(sTuneWhy) == kWrongRom); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageTune); r.w.tune = kBm3; r.press(kMap, 1); CHECK(c.commands.empty()); }
+    { Car c = passed(0x0F13F0); marker(c, "F4C9L8J05", 0x50038006, 0); Run r(c, kPageTune); r.w.tune = kBm3; r.press(kMap, 2); CHECK(c.commands.empty() && r.v(sTuneWhy) == kNotThisCar); }
+    { Car c = passed(0x0F1740); Run r(c, kPageTune); r.w.tune = kMhd; r.press(kMap, 2); r.press(kCooling, 0); r.press(kSound, 0); CHECK(c.commands.empty()); }
+    { Car c = passed(0x0F1D22); c.did[0x5FFD] = hex("00"); Run r(c, kPageFlap); r.go(200); CHECK(r.v(sSound) == 1); r.press(kSound, 0); CHECK(r.v(sSound) == 0 && r.v(sFlapWhy) == kDone && c.commands[0] == "12:2E5FFD01"); r.press(kSound, 0); CHECK(r.v(sFlapWhy) == kAlready); }
+}
+static void diesel(bool plain) {
+    Car c(0x0F1740); c.plain = plain; c.general = false; c.did[0x5955] = hex("06 40"); c.did[0x4C14] = hex("00 00");
+    c.did[0x467E] = hex("00 00 00 00"); c.did[0x44BE] = hex("06 66"); c.did[0x44EF] = hex("1F 40"); c.did[0x44F8] = hex("59 68"); c.did[0x44BF] = hex("00 06 1A 80"); c.did[0x44C7] = hex("01 90"); c.did[0x44B8] = hex("00 7B"); c.did[0x44C2] = hex("00");
+    Run t(c, kPageTest); t.press(kTest); CHECK(t.v(sTest) == kPassed && c.commands.empty());
+    Run r(c, kPageFilter); r.go(5000);
+    CHECK(r.v(sFilter) == kFilterNormal && r.v(sSoot10) == 250 && r.v(sExhaust) == 200 && r.v(sPressure) == 48 && r.v(sSinceKm) == 400 && r.v(sAverageKm) == 400 && r.v(sCount) == 123);
+    c.did[0x467E] = hex("00 00 00 02"); c.did[0x44EF] = hex("52 08"); r.go(3500); CHECK(r.v(sFilter) == kFilterBurning && r.v(sExhaust) == 607);
+    c.did[0x467E] = hex("00 00 00 00"); r.go(200000); CHECK(r.v(sFilter) == kFilterBurning);                         // still hot
+    c.did[0x44BF] = hex("00 00 00 64"); c.did[0x44B8] = hex("00 7C"); r.go(7000); CHECK(r.v(sFilter) == kFilterDone); r.go(20000); CHECK(r.v(sCount) == 124);
+    r.go(620000); CHECK(r.v(sFilter) == kFilterNormal);
+    c.did[0x467E] = hex("00 00 00 02"); r.go(4000); c.did[0x467E] = hex("00 00 00 00"); c.did[0x44EF] = hex("1F 40"); r.go(100000); CHECK(r.v(sFilter) == kFilterBurning); r.go(100000); CHECK(r.v(sFilter) == kFilterInterrupted);
+    { Run q(c, kPageFilter); c.did[0x44C2] = hex("01"); q.go(30000); CHECK(q.v(sFilter) == kFilterBlocked); }
+    c.silentAfter = 0; r.go(8000); CHECK(r.v(sFilter) == kFilterUnknown && r.v(sSoot10) == kUnknown);
+    CHECK(c.commands.empty());                                                                                       // the filter page never changes anything
+}
+int main(int argc, char** argv) {              // with a part's number only that part
+    const int part = argc > 1 ? atoi(argv[1]) : 0;
+    if (!part || part == 1) { forms(); files(); connection(); drive(); tunes(); }
+    if (!part || part == 2) gate();
+    if (!part || part == 3) flap();
+    if (!part || part == 4) { diesel(true); diesel(false); }
+    printf(g_failed ? "test_control: %d of %d FAILED\n" : "test_control: all OK (%d failed, %d checks)\n", g_failed, g_checks);
+    return g_failed != 0;
+}

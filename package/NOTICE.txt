@@ -1,0 +1,11 @@
+myEVO4Apps: Car Info and Car Control for the NBT Evo with iDrive 4. Developed by Kordoff @ Cars Done, 2026.
+
+Licence: PolyForm Noncommercial 1.0.0, see LICENSE.md or https://polyformproject.org/licenses/noncommercial/1.0.0
+For noncommercial use only: "Selling it, or bundling it with anything sold, is not permitted."
+
+nbt-car-control has the connection to the car's MOST network and the start of the program from NBT-AAD:
+Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
+
+The letters in the pictures are drawn with the font Ubuntu Sans: its licence is in LICENSE-UbuntuSans.txt.
+
+BMW, MINI, MHD, BM3 (bootmod3) and MGFlasher are names of their owners. This project has nothing to do with them.

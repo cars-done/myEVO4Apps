@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// A pretend car for the tests: answers as the control units do, and checks every message it is sent.
+#pragma once
+#include <map>
+#include <string>
+#include "../src/control.hpp"
+using namespace control;
+
+static int g_failed = 0, g_checks = 0;
+#define CHECK(x) do { ++g_checks; if (!(x)) { ++g_failed; printf("FAILED %s:%d: %s\n", __FILE__, __LINE__, #x); } } while (0)
+
+static Bytes hex(const char* s) {
+    Bytes b;
+    unsigned v;
+    int n;
+    while (sscanf(s, " %2x%n", &v, &n) == 1) { b.push_back((uint8_t)v); s += n; }
+    return b;
+}
+static std::string text(uint8_t unit, const Bytes& q) {
+    char s[8];
+    snprintf(s, sizeof s, "%02X:", unit);
+    std::string t = s;
+    for (size_t i = 0; i < q.size(); ++i) { snprintf(s, sizeof s, "%02X", q[i]); t += s; }
+    return t;
+}
+
+struct Car : Link, World {
+    uint32_t t, index;
+    int turns, kmh, wayNow, silentAfter, nrc;            // nrc: answer to every command; silentAfter: questions until nobody answers
+    bool general, plain, writesWork, saved, obeyDrive, loseWriteAnswer;
+    uint32_t savedIndex;
+    int savedWay, awd, qualifier, caseState, caseFlags, park, wrongEcho;
+    std::map<unsigned, Bytes> did;                       // the engine's values
+    std::map<unsigned, uint32_t> others;                 // index of the other units
+    std::vector<std::string> commands;
+    Bytes list, marker;
+    int bm3Map;
+    uint32_t bm3At;
+    Status last;
+    explicit Car(uint32_t i) : t(1000), index(i), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
+        writesWork(true), saved(false), obeyDrive(true), loseWriteAnswer(false), savedIndex(0), savedWay(0), awd(1), qualifier(0x20), caseState(2),
+        caseFlags(0), park(1), wrongEcho(0), bm3Map(-1), bm3At(0) {}
+    uint32_t now() { return t; }
+    void sleep(unsigned ms) { t += ms; }
+    void publish(const Status& s) { last = s; }
+    void log(const char*) {}
+    bool passedLoad(uint32_t& i, int& w) { i = savedIndex; w = savedWay; return saved; }
+    void passedSave(uint32_t i, int w) { saved = true; savedIndex = i; savedWay = w; }
+    int way() { return wayNow; }
+    Reply no(int code) { return Reply(Reply::kRefusal, code); }
+    Reply yes(const Bytes& b) { Reply r(Reply::kOk); r.d = b; return r; }
+    Reply value(unsigned id, const Bytes& v) {
+        Bytes b;
+        b.push_back(0x62); b.push_back(id >> 8); b.push_back(id & 0xFF);
+        b.insert(b.end(), v.begin(), v.end());
+        return yes(b);
+    }
+    Reply indexOf(uint32_t i) { Bytes v; v.push_back(i >> 16); v.push_back(i >> 8); v.push_back(i); return value(0xF150, v); }
+    Reply ask(uint8_t unit, const Bytes& q, unsigned) {
+        CHECK(mayAsk(unit, q));
+        t += 40;
+        if (wayNow != kByMost && wayNow != kByEthernet) return Reply(Reply::kNotSent);
+        const bool command = isCommand(q);
+        if (command) {
+            CHECK(saved || isGiveBack(q));               // nothing before the test has passed
+            commands.push_back(text(unit, q));
+        }
+        if (silentAfter == 0) { t += 1000; return Reply(); }
+        if (silentAfter > 0) --silentAfter;
+        const unsigned id = q.size() > 2 ? q[1] << 8 | q[2] : 0;
+        if (command && nrc) return no(nrc);
+        if (unit != kEngineUnit) {
+            if (!others.count(unit)) { t += 1000; return Reply(); }
+            if (id == 0xF150) return indexOf(others[unit]);
+            if (unit == kBrakes && q[0] == 0x22 && id == 0xDBE1) return value(id, Bytes(1, awd));
+            if (unit == kBrakes && q[0] == 0x2E) {
+                CHECK(turns >= 400 && turns <= 2000 && kmh == 0 && park == 1);
+                if (obeyDrive) { awd = q[3]; qualifier = awd ? 0x20 : 0x28; }
+                if (loseWriteAnswer) return Reply();
+                return yes(hex("6E DB E1"));
+            }
+            if (unit == kTransferCase && id == 0x4002) { Bytes v(4, 0); v[2] = qualifier; return value(id, v); }
+            if (unit == kTransferCase && id == 0x4004) { Bytes v(2, 0); v[0] = caseState; v[1] = caseFlags; return value(id, v); }
+            if (unit == kGearbox && id == 0xDA27) { Bytes v(6, 0); v[1] = park; return value(id, v); }
+            if (unit == kEngineUnit2 && q[0] == 0x2F) { Bytes b(q.begin(), q.begin() + 4); b[0] = 0x6F; return yes(b); }
+            return no(0x31);
+        }
+        if (q[0] == 0x01) {
+            if (!general) return no(0x11);
+            Bytes b = hex("41 00");
+            b[1] = q[1];
+            if (q[1] == 0x0C) { b.push_back(turns * 4 >> 8); b.push_back(turns * 4); } else b.push_back(kmh);
+            return yes(b);
+        }
+        if (q[0] == 0x22) {
+            if (id == 0xF150) return wrongEcho && !--wrongEcho ? indexOf(0x0F0001) : indexOf(index);
+            if (id == 0xF303 || id == 0xF301) return list.empty() ? no(0x31) : value(id, list);
+            return plain && did.count(id) ? value(id, did[id]) : no(0x31);
+        }
+        if (q[0] == 0x2C) {
+            if (q[1] == 3) { const bool had = !list.empty(); list.clear(); return had ? yes(hex("6C 03 F3 03")) : no(0x31); }
+            if (q[1] == 2) return no(0x31);
+            const unsigned d = q[4] << 8 | q[5];
+            if (!did.count(d) || did[d].size() != q[7]) return no(0x31);
+            CHECK(list.empty());
+            list = did[d];
+            return yes(hex("6C 01 F3 03"));
+        }
+        const uint32_t a = q.size() >= 7 ? (uint32_t)q[2] << 24 | q[3] << 16 | q[4] << 8 | q[5] : 0;
+        if (q[0] == 0x23) {
+            Bytes b(1, 0x63);
+            if (a >= kBm3Marker) { if (marker.empty()) return no(0x31); b.insert(b.end(), marker.begin() + (a - kBm3Marker), marker.begin() + (a - kBm3Marker) + q[6]); }
+            else if (a == bm3At && bm3Map >= 0) b.push_back(bm3Map);
+            else return no(0x31);
+            return yes(b);
+        }
+        if (q[0] == 0x3E) {
+            CHECK(a == bm3At && kmh == 0);
+            if (writesWork) bm3Map = q[7];
+            return yes(hex("7E 3D"));
+        }
+        if (q[0] == 0x2E) {
+            if (id == 0x5FFD && writesWork) did[id] = Bytes(1, q[3]);
+            Bytes b(q.begin(), q.begin() + 3); b[0] = 0x6E; return yes(b);
+        }
+        Bytes b(q.begin(), q.begin() + (q.size() < 4 ? q.size() : 4)); b[0] = 0x6F; return yes(b);
+    }
+    int count(const char* c) const { int n = 0; for (size_t i = 0; i < commands.size(); ++i) n += commands[i] == c; return n; }
+};
+static Car passed(uint32_t index) { Car k(index); k.saved = true; k.savedIndex = index; k.savedWay = kByMost; return k; }
+static Car xdrive(uint32_t index = 0x0F13F0) {
+    Car k = passed(index);
+    k.others[kBrakes] = 0x0F1060; k.others[kTransferCase] = 0x0F1480; k.others[kGearbox] = 0x0F14B0;
+    return k;
+}
+
