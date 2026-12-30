@@ -6,10 +6,10 @@ Everything here is under the [PolyForm Noncommercial License 1.0.0](LICENSE.md),
 
 | Part | From | Licence |
 |---|---|---|
-| `car-info`, `car-control`, `package` | Kordoff @ Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
-| `installer`: the Windows installer | Kordoff @ Cars Done | [GPL-3.0-only](installer/LICENSE-GPL-3.0.txt); the software of others in its exe: [their licences](installer/THIRD-PARTY-LICENSES-INSTALLER.txt) |
-| `common`: connection to the MOST network, start of the program, build helpers | [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) by nanaisu; `hide_vin.h`: Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
-| `car-info/fonts/UbuntuSans.ttf`, used to draw the pictures | Ubuntu Sans | [its own](car-info/fonts/UbuntuSans-licence.txt) |
+| `app/car-info`, `app/car-control`, `app/package` | Kordoff @ Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| `installer`: the Windows installer | Kordoff @ Cars Done | [GPL-3.0-only](LICENSE-GPL-3.0.txt); the software of others in its exe: [their licences](THIRD-PARTY-LICENSES-INSTALLER.txt) |
+| `app/common`: connection to the MOST network, start of the program, build helpers | [NBT-AAD](https://github.com/Sq00ky/Supra-iDrive6-Android-Auto) by nanaisu; `hide_vin.h`: Cars Done | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| `app/car-info/fonts/UbuntuSans.ttf`, used to draw the pictures | Ubuntu Sans | [its own](app/car-info/fonts/UbuntuSans-licence.txt) |
 
 > Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
 

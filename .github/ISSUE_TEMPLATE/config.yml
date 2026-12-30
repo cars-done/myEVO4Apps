@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/cars-done/myEVO4Apps/discussions/new?category=q-a
+    about: Ask before or after installing
+  - name: Idea
+    url: https://github.com/cars-done/myEVO4Apps/discussions/new?category=ideas
+    about: Something this project should do

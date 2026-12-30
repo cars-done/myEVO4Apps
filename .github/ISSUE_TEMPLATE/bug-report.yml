@@ -1,0 +1,28 @@
+name: Bug report
+description: Something is broken
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is for the NBT Evo with **iDrive 4** only.
+        **Take names, addresses, the VIN and the number plate out of logs and pictures first.**
+  - type: textarea
+    id: what
+    attributes: {label: What happens, description: "And what should happen instead"}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: How to make it happen, placeholder: "1. ...\n2. ..."}
+    validations: {required: true}
+  - type: input
+    id: software
+    attributes: {label: "Car, engine and head unit software", placeholder: "BMW F30 2016, B58, NBTevo_D15252I"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Version of this project, placeholder: "0.1 beta"}
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes: {label: Logs, description: "Saved before the head unit was restarted, see INSTALL.md. Drop the files here"}

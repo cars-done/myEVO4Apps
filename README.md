@@ -48,9 +48,9 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 **In the menu:** Car Info is an entry of its own. The others are rows of the entry **Car Control**. In the next version every app gets an entry of its own.
 
-![Car Info with dials](package/pictures/car-info-dials.png)
+![Car Info with dials](app/package/pictures/car-info-dials.png)
 
-![The pages of Car Control](package/pictures/car-control.png)
+![The pages of Car Control](app/package/pictures/car-control.png)
 
 *Drawn on a PC from the apps' own files, with example values. Not photos from a car.*
 
@@ -78,7 +78,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 **You need** a Windows PC, an ENET cable, the root password of the head unit, and SSH open on it.
 
-<div align="center"><img src="docs/installer.png" width="640" alt="The installer: a switch for each app, and what is installed"></div>
+<div align="center"><img src="docs/images/installer.png" width="640" alt="The installer: a switch for each app, and what is installed"></div>
 
 1. Download `myEVO4Apps-Installer` from the [Releases](../../releases) page and start it. It is not signed, so Windows warns: *More info*, then *Run anyway*.
 2. Park the car, gear in P, ignition on, with a battery charger if you have one. Connect the ENET cable.
@@ -89,8 +89,8 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 To change your choice, switch apps on or off and press **Install / Update** again. **Remove all** takes everything out: first set the flap to automatic and the drive to all-wheel.
 
-[![What to try, step by step](https://img.shields.io/badge/What%20to%20try%2C%20step%20by%20step-2ea44f?style=for-the-badge)](package/README.txt)
-[![Install by hand](https://img.shields.io/badge/Install%20by%20hand-5b7083?style=for-the-badge)](package/README.txt)
+[![What to try, step by step](https://img.shields.io/badge/What%20to%20try%2C%20step%20by%20step-2ea44f?style=for-the-badge)](TESTING.md)
+[![Install by hand](https://img.shields.io/badge/Install%20by%20hand-5b7083?style=for-the-badge)](INSTALL.md#b-by-hand)
 
 > [!CAUTION]
 > Never run `/sbin/shutdown` on a head unit. It can lock it until the car's battery is disconnected.
@@ -118,7 +118,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 - **Nothing without a press.** Each press is carried out once, within 3 seconds, or not at all. Only an exhaust flap that you opened or closed is asked for again every 12 seconds, until you choose Automatic
 - **The flap goes back to the car** when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
 - **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
-- **One list** in the source holds everything that can be sent: [what is sent to the car](docs/what-is-sent.md)
+- **One list** in the source holds everything that can be sent: [what is sent to the car](app/docs/what-is-sent.md)
 - Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
 - An app that takes iDrive down at its start switches itself off
 - **Nothing of BMW's is changed on the head unit.** There are two new folders in iDrive's data, and the installer takes them out again
@@ -154,13 +154,15 @@ It can still go wrong. Do not use Car Control if you cannot do without the car, 
 <a name="report"></a>
 ## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Report how it works
 
-"It works" helps as much as "it does not". What to try is in the [test guide](package/README.txt): first Car Info, then Car Control only looking, and only after that changing something. You can stop after any step.
+"It works" helps as much as "it does not". What to try is in the [TESTING.md](TESTING.md): first Car Info, then Car Control only looking, and only after that changing something. You can stop after any step.
 
-1. Press **Save logs** in the installer **before you restart the head unit**: they are empty after it.
+1. Press **Save logs** in the installer **before you restart the head unit**: they are empty after it. SSH has to be open for that.
 2. Look through the logs and photos and take private things out. **No VIN and no number plate**, please.
-3. Open a report with the car, the engine, the software (`NBTevo_...`), your tune if there is one, and what worked and what did not.
+3. Open a report. The form asks for the car, the engine and the software.
 
-[![It works, or not, in my car](https://img.shields.io/badge/It%20works,%20or%20not,%20in%20my%20car-2ea44f?style=for-the-badge)](../../issues/new)
+[![It works, or not, in my car](https://img.shields.io/badge/It%20works,%20or%20not,%20in%20my%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
+[![Something is broken](https://img.shields.io/badge/Something%20is%20broken-cf222e?style=for-the-badge)](../../issues/new?template=bug-report.yml)
+[![Questions and ideas](https://img.shields.io/badge/Questions%20and%20ideas-0a84ff?style=for-the-badge)](../../discussions)
 
 <a name="nbt-evo-id4"></a>
 ## <img src="docs/images/icons/phone.svg" width="28" align="top" alt=""> More for iDrive 4: Android Auto and Apple CarPlay
@@ -170,10 +172,12 @@ It can still go wrong. Do not use Car Control if you cannot do without the car, 
 <a name="documentation"></a>
 ## <img src="docs/images/icons/docs.svg" width="28" align="top" alt=""> Documentation
 
-| | |
+| Using it | |
 |---|---|
-| [Test guide](package/README.txt) | What to try in a car, step by step, and how to install by hand |
-| [What is sent](docs/what-is-sent.md) | Every message that Car Control can send to the car |
+| [INSTALL.md](INSTALL.md) | Installing, updating, uninstalling, logs |
+| [TESTING.md](TESTING.md) | What to try in a car |
+| [What is sent](app/docs/what-is-sent.md) | Every message that can be sent to the car |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 
 <details>
 <summary><b>For developers</b></summary>
@@ -181,7 +185,10 @@ It can still go wrong. Do not use Car Control if you cannot do without the car, 
 
 | | |
 |---|---|
-| [BUILDING.md](BUILDING.md) | Build the apps and run the tests. What is in which folder |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Where help is needed, how to send a change |
+| [BUILDING.md](BUILDING.md) | Build the programs and run the tests |
+| [How it works](app/docs/how-it-works.md) | How the parts work together, and what is still open |
+| [The source](app/README.md) | What is in which folder |
 | [The installer](installer/README.md) | How the Windows installer works and is built |
 
 </details>
@@ -200,7 +207,7 @@ Please report problems of this project here, not there.
 The source is open: read it, change it and share it. Two licences apply:
 
 - **The apps**: [PolyForm Noncommercial License 1.0.0](LICENSE.md). Free for private and other noncommercial use. Selling them, or bundling them with anything sold, is not allowed.
-- **The Windows installer**: [GNU GPL version 3](installer/LICENSE-GPL-3.0.txt).
+- **The Windows installer**: [GNU GPL version 3](LICENSE-GPL-3.0.txt).
 
 [NOTICE.md](NOTICE.md) says which part has which licence.
 

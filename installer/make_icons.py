@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / 'car-control'), str(HERE.parent / 'car-info')]
+sys.path[:0] = [str(HERE.parent / 'app' / 'car-control'), str(HERE.parent / 'app' / 'car-info')]
 import make_control_pages  # noqa: E402
 import make_pages  # noqa: E402
 

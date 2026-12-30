@@ -184,7 +184,7 @@ MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="%s"><p/></button>\n' % (
 
 
 def build_output(folder, version, both=None):
-    """folders like ../car-info/out and ../car-control/out after the build, with stand-ins for the programs"""
+    """folders like ../app/car-info/out and ../app/car-control/out after the build, with stand-ins for the programs"""
     for name in FILES:
         target = folder / name
         target.parent.mkdir(parents=True, exist_ok=True)

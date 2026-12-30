@@ -53,5 +53,5 @@ Everything is in the folders `NbtCarInfo4` and `NbtCarControl4`. The file `.inst
 
 ## Licence
 
-[GPL-3.0-only](LICENSE-GPL-3.0.txt); the software of others in the exe: [THIRD-PARTY-LICENSES-INSTALLER.txt](THIRD-PARTY-LICENSES-INSTALLER.txt). The Cars Done name, the logo in `assets` and the
+[GPL-3.0-only](../LICENSE-GPL-3.0.txt); the software of others in the exe: [THIRD-PARTY-LICENSES-INSTALLER.txt](../THIRD-PARTY-LICENSES-INSTALLER.txt). The Cars Done name, the logo in `assets` and the
 contact buttons (`CONTACT` in `app.py`) are for the original: if you publish your own version, use your own.

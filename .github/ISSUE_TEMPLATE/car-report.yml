@@ -1,0 +1,49 @@
+name: Car report
+description: It works, or it does not, in my car
+title: "[Car] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Good news is as useful as bad news. What to try is in [TESTING.md](https://github.com/cars-done/myEVO4Apps/blob/main/TESTING.md).
+        **Take names, addresses, the VIN and the number plate out of logs and pictures first.**
+  - type: input
+    id: car
+    attributes: {label: Car and year, placeholder: "BMW F30 340i xDrive, 2016"}
+    validations: {required: true}
+  - type: input
+    id: engine
+    attributes: {label: Engine, description: "Petrol or diesel, and which tune if there is one", placeholder: "B58, MHD"}
+    validations: {required: true}
+  - type: input
+    id: software
+    attributes: {label: Head unit software, description: "The installer shows it after Connect", placeholder: "NBTevo_D15252I"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Version of this project, placeholder: "0.1 beta"}
+    validations: {required: true}
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What did you try?
+      options:
+        - label: Car Info
+        - label: Connection test
+        - label: Exhaust flap
+        - label: xDrive
+        - label: Tuned engine
+        - label: Diesel particulate filter
+  - type: dropdown
+    id: test
+    attributes: {label: Result of the connection test, options: ["Passed", "Not passed", "Not tried"]}
+    validations: {required: true}
+  - type: textarea
+    id: works
+    attributes: {label: What works, description: "Numbers of the steps in TESTING.md are enough"}
+  - type: textarea
+    id: fails
+    attributes: {label: What does not work, description: "The step, and what happened instead. New entries in the fault memory too"}
+  - type: textarea
+    id: logs
+    attributes: {label: Photos and logs, description: "Logs saved before the head unit was restarted, see INSTALL.md. Drop the files here"}

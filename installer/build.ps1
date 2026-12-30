@@ -11,8 +11,8 @@ $out = "$PSScriptRoot\out"
 if (-not (Test-Path "$out\package\package.json")) { throw 'No package yet: run make_package.py first' }
 $version = (Get-Content "$out\package\package.json" -Raw | ConvertFrom-Json).version -replace '[^\w.]+', '-'
 $name = "myEVO4Apps-Installer-$version"
-$licences = foreach ($file in "$root\LICENSE.md", "$root\NOTICE.md", "$PSScriptRoot\LICENSE-GPL-3.0.txt", "$PSScriptRoot\THIRD-PARTY-LICENSES-INSTALLER.txt",
-    "$root\car-info\fonts\UbuntuSans-licence.txt") {
+$licences = foreach ($file in "$root\LICENSE.md", "$root\NOTICE.md", "$root\LICENSE-GPL-3.0.txt", "$root\THIRD-PARTY-LICENSES-INSTALLER.txt",
+    "$root\app\car-info\fonts\UbuntuSans-licence.txt") {
     if (-not (Test-Path $file)) { throw "Missing: $file" }
     '--add-data'; "$file;licences"
 }

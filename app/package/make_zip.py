@@ -33,7 +33,7 @@ def content():
     files['car-apps.sh'] = text(HERE / 'car-apps.sh')
     for name in ('README.txt', 'NOTICE.txt'):
         files[name] = text(HERE / name).replace(b'\n', b'\r\n')
-    files['LICENSE.md'] = text(ROOT / 'LICENSE.md')
+    files['LICENSE.md'] = text(ROOT / '../LICENSE.md')
     files['LICENSE-UbuntuSans.txt'] = text(ROOT / 'car-info/fonts/UbuntuSans-licence.txt')
     files.update(('pictures/' + name, (HERE / 'pictures' / name).read_bytes()) for name in PICTURES)
     for name, data in files.items():
