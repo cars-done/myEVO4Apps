@@ -6,8 +6,11 @@
 
 iDrive draws no gauges for a plug-in app: a page is a set of pictures at fixed places, and the app changes which picture a
 place shows. So rings and bars are cut into blocks (a change of the value touches one or two), numbers into digits.
-With iDrive's split screen on, iDrive itself moves the pictures: BMW's own pages give another X for it (condition
-LAYOUTBAG, value 1), and only X. What the split screen has no room for, or shows elsewhere, waits at X = AWAY.
+
+A page with buttons at the side is moved to the right by iDrive as long as those are open, and on ours they always are, as nothing else can be
+selected. A car showed it (issue 1): from X = 660 on nothing is seen. BMW's own page of this kind ends at 656. So our pages are WIDTH wide and
+begin at LEFT, and they fit with iDrive's split screen on too: for that iDrive takes another X (condition LAYOUTBAG, value 1), and only X.
+A picture that the split screen has no room for waits at X = AWAY (pages without side buttons, ../car-control).
 """
 import hashlib
 import io
@@ -19,12 +22,13 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.2.1 beta"
+NAME, VERSION = "NbtCarInfo4", "0.2.2 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)
 AWAY = -1400
-LEFT = (100, 20)                        # the page's left edge: full width, with split screen (BMW's own pages: 100 and 0)
+LEFT = (75, 10)                         # the page's left edge: full width, with split screen (BMW's own pages: 75 to 100 and 0 to 50)
+WIDTH = 560                             # of a page with buttons at the side
 RPM = ((8, 7), (6, 5))                  # x 1000: end of the scale, start of the red part; petrol, diesel
 TORQUE = ((600, 100), (900, 150))       # Nm: end of the scale, step of its numbers
 TEMPS = {"Coolant": (20, 130, 117), "Oil": (20, 160, 150)}   # start, end, red from
@@ -96,11 +100,12 @@ class Book:
         return self.next_id
 
     def place(self, page, x, y, size, still=None):
-        """A picture's place. x: (full width, split screen), None = not there. still: a picture that never changes."""
+        """A picture's place. x: one number, or (full width, split screen), None = not there. still: a picture that never changes.
+        The image's number is that of its model + 1: the apps count on it."""
         model, comp = self.number(), self.number()
         self.models.append('<imageIdModel id="%d" imageId="%d"/>' % (model, still) if still else
                            '<raImageModel id="%d"/>' % model)
-        x0, x1 = [AWAY if v is None else round(v) + LEFT[i] for i, v in enumerate(x)]
+        x0, x1 = [AWAY if v is None else round(v) + LEFT[i] for i, v in enumerate(x if isinstance(x, tuple) else (x, x))]
         self.places[page].append((comp, model, x0, x1, round(y), size))
         return model
 
@@ -136,7 +141,7 @@ def gauge(book, page, name, blocks, per, reds, draw, spots, size_of):
         ", ".join((pics * 2)[:2]), name))
 
 
-R, RING, THICK = 166, 332, 22            # the dials: radius, size of the picture, thickness of the ring
+R, RING, THICK = 132, 264, 18            # the dials: radius, size of the picture, thickness of the ring
 SECTORS, PER = 8, 6
 A0, SWEEP = 135, 270
 
@@ -181,12 +186,12 @@ def glass(p, cx, cy, r):
 
 
 def dial_face(top, step, red, unit, name):
-    p = glass(Pic(RING, RING + 8), R, R, R - THICK - 4)
+    p = glass(Pic(RING, RING + 6), R, R, R - THICK - 3)
     for v in range(0, top + 1, step):
         a = math.radians(A0 + SWEEP * v / top)
-        q = R - THICK - (17 if top < 10 else 24)
-        p.text(R + q * math.cos(a), R + q * math.sin(a), str(v), 17, 500, RED if red is not None and v >= red else SOFT)
-    return p.text(R, R + 41, unit, 20, 400, SOFT).text(R, RING - 16, name, 22, 500, INK)
+        q = R - THICK - (14 if top < 10 else 20)
+        p.text(R + q * math.cos(a), R + q * math.sin(a), str(v), 16, 500, RED if red is not None and v >= red else SOFT)
+    return p.text(R, R + 34, unit, 18, 400, SOFT).text(R, RING - 12, name, 20, 500, INK)
 
 
 def bar_drawer(step, gap, h, per):
@@ -214,8 +219,8 @@ class Digits:
                                                                 "ms", width)) for c in GLYPHS])
 
 
-def number(book, page, name, digits, y, odd, even=(), space=0):
-    """odd, even: for each cell its x (full, split); an even count of characters gets places of its own, so that a centred
+def number(book, page, name, digits, y, odd, even=()):
+    """odd, even: for each cell its x; an even count of characters gets places of its own, so that a centred
     number stays centred. y: the middle. Without even the number ends at the last cell."""
     top = y - digits.h / 2
     for kind, cells in (("Odd", odd), ("Even", even)):
@@ -225,17 +230,18 @@ def number(book, page, name, digits, y, odd, even=(), space=0):
 
 
 def centred(cx, digits, n, thousands=0):
-    """n cells around the middle cx (full, split); thousands: a small gap after the first of four"""
-    w, out = digits.w, []
-    for i in range(n):
-        off = (i - n / 2) * w + ((-thousands / 2 if i == 0 else thousands / 2) if thousands else 0)
-        out.append(tuple(None if c is None else c + off for c in cx))
-    return out
+    """n cells around the middle cx; thousands: a small gap after the first of four"""
+    return [cx + (i - n / 2) * digits.w + ((-thousands / 2 if i == 0 else thousands / 2) if thousands else 0) for i in range(n)]
 
 
 def run(x, digits, n):
-    """n cells from x (full, split) on"""
-    return [tuple(None if v is None else v + i * digits.w for v in x) for i in range(n)]
+    """n cells from x on"""
+    return [x + i * digits.w for i in range(n)]
+
+
+def words(book):
+    """nothing, Cold, Hot"""
+    return [book.blank] + [book.pic(Pic(50, 28).text(0, 14, w, 20, 600, c, "lm")) for w, c in (("Cold", SOFT), ("Hot", RED))]
 
 
 def first_red(spec, steps):
@@ -244,86 +250,60 @@ def first_red(spec, steps):
 
 def dials(book):
     page = "dials"
-    big = Digits(book, "kBig", 132, 600, 88, False)
-    mid = Digits(book, "kMid", 60, 600, 88, True)
-    small = Digits(book, "kSmall", 30, 600, 100, True)
-    y0, n = 38, SECTORS * PER
-    ring = lambda left: [(tuple(None if v is None else v + sector_box(b)[0] for v in left), y0 + sector_box(b)[1])
-                         for b in range(SECTORS)]
+    mid, small = Digits(book, "kMid", 50, 600, 88, True), Digits(book, "kSmall", 34, 600, 96, True)
+    y0, n = 4, SECTORS * PER
+    ring = lambda left: [(left + sector_box(b)[0], y0 + sector_box(b)[1]) for b in range(SECTORS)]
     size = lambda b: (sector_box(b)[2] - sector_box(b)[0], sector_box(b)[3] - sector_box(b)[1])
-    # engine speed, left in both layouts
     faces = [book.pic(dial_face(t, 1, r, "rpm", "Engine speed")) for t, r in RPM]
-    book.table("kRpmFace", [book.place(page, (0, 0), y0, (RING, RING + 8))] + faces)
-    gauge(book, page, "kRpmRing", SECTORS, PER, [round(r / t * n) for t, r in RPM], draw_sector, ring((0, 0)), size)
-    number(book, page, "kRpmNumber", mid, y0 + R - 4, centred((R, R), mid, 3), centred((R, R), mid, 4, 8))
-    # torque: a dial at full width, a line of text in the split screen
-    left = 1024 - RING
+    book.table("kRpmFace", [book.place(page, 0, y0, (RING, RING + 6))] + faces)
+    gauge(book, page, "kRpmRing", SECTORS, PER, [round(r / t * n) for t, r in RPM], draw_sector, ring(0), size)
+    number(book, page, "kRpmNumber", mid, y0 + R - 4, centred(R, mid, 3), centred(R, mid, 4, 6))
+    left = WIDTH - RING
     faces = [book.pic(dial_face(t, s, None, "Nm", "Torque")) for t, s in TORQUE]
-    book.table("kNmFace", [book.place(page, (left, None), y0, (RING, RING + 8))] + faces)
-    gauge(book, page, "kNmRing", SECTORS, PER, [None], draw_sector, ring((left, None)), size)
-    number(book, page, "kNmNumber", mid, y0 + R - 4, centred((left + R, None), mid, 3), centred((left + R, None), mid, 4))
-    # the middle: speed, coolant, oil
-    col, wide = (352, 390), 320
-    mids = tuple(c + wide / 2 for c in col)
-    number(book, page, "kSpeedNumber", big, 88, centred(mids, big, 3), centred(mids, big, 2))
-    book.still(page, tuple(m - 50 for m in mids), 142, Pic(100, 34).text(50, 16, "km/h", 24, 400, SOFT))
-    unit = 44                            # room for the unit behind a number
-    book.still(page, (None, col[1]), 178, Pic(wide, 32).text(0, 16, "Torque", 22, 500, INK, "lm")
-               .text(wide - unit + 2, 16, "Nm", 26, 600, INK, "lm"))
-    number(book, page, "kNmLine", small, 194, run((None, col[1] + wide - unit - 4 - 4 * small.w), small, 4))
-    words = [book.blank, book.pic(Pic(60, 30).text(0, 15, "Cold", 20, 600, SOFT, "lm")),
-             book.pic(Pic(60, 30).text(0, 15, "Hot", 20, 600, RED, "lm"))]
-    for name, y in (("Coolant", 238), ("Oil", 314)):
-        spec = TEMPS[name]
-        book.still(page, col, y - 16, Pic(wide, 32).text(0, 16, name, 22, 500, INK, "lm")
-                   .text(wide - unit + 2, 16, "\u00b0C", 26, 600, INK, "lm"))
-        book.table("k%sWord" % name, [book.place(page, tuple(c + 92 for c in col), y - 15, (60, 30))] + words)
-        number(book, page, "k%sNumber" % name, small, y, run(tuple(c + wide - unit - 4 - 3 * small.w for c in col), small, 3))
-        step = 10                        # 32 steps in 4 blocks
-        gauge(book, page, "k%sBar" % name, 4, 8, [first_red(spec, 32)], bar_drawer(step, 3, 10, 8),
-              [(tuple(c + b * step * 8 for c in col), y + 22) for b in range(4)], lambda b: (step * 8, 10))
+    book.table("kNmFace", [book.place(page, left, y0, (RING, RING + 6))] + faces)
+    gauge(book, page, "kNmRing", SECTORS, PER, [None], draw_sector, ring(left), size)
+    number(book, page, "kNmNumber", mid, y0 + R - 4, centred(left + R, mid, 3), centred(left + R, mid, 4))
+    # under them three columns: name, value, bar
+    w, step = 168, 7                     # 24 steps in 3 blocks
+    cold = words(book)
+    for i, (name, unit, room) in enumerate((("Speed", "km/h", 50), ("Coolant", "\u00b0C", 30), ("Oil", "\u00b0C", 30))):
+        x, spec = i * (w + 28), TEMPS.get(name)
+        book.still(page, x, 292, Pic(w, 64).text(0, 14, name, 20, 500, INK, "lm").text(w, 53, unit, 20, 500, SOFT, "rs"))
+        number(book, page, "k%sNumber" % name, small, 341, run(x + w - room - 3 * small.w, small, 3))
+        if spec:
+            book.table("k%sWord" % name, [book.place(page, x, 330, (50, 28))] + cold)
+        gauge(book, page, "k%sBar" % name, 3, 8, [first_red(spec, 24) if spec else None], bar_drawer(step, 2, 10, 8),
+              [(x + b * step * 8, 364) for b in range(3)], lambda b: (step * 8, 10))
 
 
 def bars(book):
     page = "bars"
-    top = Digits(book, "kTop", 38, 600, 92, True)
-    tile = Digits(book, "kTile", 72, 600, 86, True)
-    widths, rpm_step = (1024, 704), (16, 11)
-    # engine speed: a strip for each layout, as a strip cannot be made narrower
-    book.still(page, (0, 0), 22, Pic(220, 34).text(0, 17, "Engine speed", 22, 500, INK, "lm"))
-    book.still(page, tuple(w - 80 for w in widths), 17, Pic(80, 44).text(76, 22 + 13.3, "rpm", 38, 600, INK, "rs", 92))
-    number(book, page, "kRpmTop", top, 39, run(tuple(w - 76 - 4 * top.w for w in widths), top, 4))
-    for i, (w, st) in enumerate(zip(widths, rpm_step)):
-        at = lambda x: tuple(x if j == i else None for j in (0, 1))
-        gauge(book, page, "kRpmStrip%d" % i, 8, 8, [round(r / t * 64) for t, r in RPM], bar_drawer(st, 4 - i, 50, 8),
-              [(at(b * st * 8), 64) for b in range(8)], lambda b: (st * 8, 50))
-        faces = []
-        for t, r in RPM:
-            p = Pic(w + 12, 26)
-            for k in range(t + 1):
-                p.text(6 + k * (st * 64 - 4) / t, 13, str(k), 18, 500, RED if k >= r else SOFT)
-            faces.append(book.pic(p))
-        book.table("kRpmScale%d" % i, [book.place(page, at(-6), 120, (w + 12, 26))] + faces)
-    # four boxes
-    gaps, pads = (24, 16), (18, 14)
-    box = tuple((w - 3 * g) // 4 for w, g in zip(widths, gaps))
-    words = [book.blank, book.pic(Pic(50, 30).text(50, 15, "Cold", 20, 600, SOFT, "rm")),
-             book.pic(Pic(50, 30).text(50, 15, "Hot", 20, 600, RED, "rm"))]
-    y0 = 156
-    for n, (name, unit, cells) in enumerate((("Speed", "km/h", 3), ("Torque", "Nm", 4), ("Coolant", "\u00b0C", 3), ("Oil", "\u00b0C", 3))):
-        x = tuple(n * (b + g) for b, g in zip(box, gaps))
-        for i in (0, 1):
-            at = tuple(x[j] if j == i else None for j in (0, 1))
-            book.still(page, at, y0, Pic(box[i], 208).box(0, 0, box[i], 208, 8, PANEL)
-                       .text(pads[i], 27, name, 22, 500, INK, "lm").text(pads[i], 156, unit, 20, 400, SOFT, "lm"))
-            steps, spec = (24, 16)[i], TEMPS.get(name)
-            gauge(book, page, "k%sMini%d" % (name, i), steps // 8, 8, [first_red(spec, steps) if spec else None],
-                  bar_drawer(8, 2, 10, 8), [(tuple(None if v is None else v + pads[i] + b * 64 for v in at), y0 + 178)
-                                            for b in range(steps // 8)], lambda b: (64, 10))
-        number(book, page, "k%sTile" % name, tile, y0 + 98, run(tuple(v + p - 2 for v, p in zip(x, pads)), tile, cells))
-        if name in TEMPS:
-            book.table("k%sTileWord" % name, [book.place(page, tuple(v + b - p - 50 for v, b, p in zip(x, box, pads)),
-                                                         y0 + 12, (50, 30))] + words)
+    top, tile = Digits(book, "kTop", 38, 600, 92, True), Digits(book, "kTile", 58, 600, 88, True)
+    # engine speed: a strip over the whole width
+    step, blocks = 10, WIDTH // 80
+    book.still(page, 0, 4, Pic(220, 34).text(0, 17, "Engine speed", 22, 500, INK, "lm"))
+    book.still(page, WIDTH - 60, 0, Pic(60, 44).text(60, 22 + 13.3, "rpm", 28, 500, SOFT, "rs", 92))
+    number(book, page, "kRpmTop", top, 22, run(WIDTH - 62 - 4 * top.w, top, 4))
+    gauge(book, page, "kRpmStrip", blocks, 8, [round(r / t * blocks * 8) for t, r in RPM], bar_drawer(step, 3, 48, 8),
+          [(b * step * 8, 48) for b in range(blocks)], lambda b: (step * 8, 48))
+    faces = []
+    for t, r in RPM:
+        p = Pic(WIDTH + 12, 26)
+        for k in range(t + 1):
+            p.text(6 + k * (WIDTH - 3) / t, 13, str(k), 18, 500, RED if k >= r else SOFT)
+        faces.append(book.pic(p))
+    book.table("kRpmScale", [book.place(page, -6, 100, (WIDTH + 12, 26))] + faces)
+    # four boxes, two and two
+    w, h, gap, pad = (WIDTH - 16) // 2, 112, 16, 16
+    cold = words(book)
+    for n, (name, unit, room) in enumerate((("Speed", "km/h", 56), ("Torque", "Nm", 56), ("Coolant", "\u00b0C", 56), ("Oil", "\u00b0C", 56))):
+        x, y, spec = n % 2 * (w + gap), 138 + n // 2 * (h + gap), TEMPS.get(name)
+        book.still(page, x, y, Pic(w, h).box(0, 0, w, h, 8, PANEL).text(pad, 24, name, 22, 500, INK, "lm").text(w - pad, 76, unit, 20, 500, SOFT, "rs"))
+        number(book, page, "k%sTile" % name, tile, y + 56, run(x + w - pad - room - 4 * tile.w, tile, 4))
+        gauge(book, page, "k%sMini" % name, 3, 8, [first_red(spec, 24) if spec else None], bar_drawer(step, 3, 10, 8),
+              [(x + pad + b * step * 8, y + 90) for b in range(3)], lambda b: (step * 8, 10))
+        if spec:
+            book.table("k%sTileWord" % name, [book.place(page, x + pad, y + 48, (50, 28))] + cold)
 
 
 def icon(bars_icon=False):

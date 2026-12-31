@@ -39,7 +39,7 @@ class App:
 APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, coolant and oil temperature, as dials or bars. Only reads', INFO),
         App('flap', 'Exhaust flap', 'Open, close, automatic. B38, B48, B58, N20, N54, N55, S55, N63, S63, N74', CONTROL, 'Flap'),
         App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'Drive'),
-        App('tune', 'Tuned engine', 'Change the map of an MHD, BM3 or MGFlasher tune that is already in the car', CONTROL, 'Tune'),
+        App('tune', 'Engine tuning', 'Change the map of an MHD, BM3 or MGFlasher tune that is already in the car', CONTROL, 'Tune'),
         App('filter', 'Diesel particulate filter', 'Soot, exhaust temperature, burn-offs. N47, N57, B37, B47, B57. Only reads', CONTROL, 'Filter'),
         App('snow', 'Snow and rain', "Falls over iDrive's pages. Off until you switch it on in its own page", SNOW))
 KEYS = tuple(app.key for app in APPS)
@@ -51,6 +51,7 @@ FILES = ['%s/%s' % (INFO, name % INFO) for name in ENTRY]
 FILES += [CONTROL + '/nbt-car-control'] + ['%s/%s' % (CONTROL, name % CONTROL) for name in ENTRY]
 FILES += [SNOW + '/nbt-snow-rain'] + ['%s/%s' % (SNOW, name % SNOW) for name in ENTRY]
 PAGES = '%s/%s.xml' % (CONTROL, CONTROL)
+BLOCK = re.compile(rb' *<pluginApp .*?</pluginApp>\r?\n', re.S)      # one entry with all that belongs to it
 PROGRAMS = tuple(name for name in FILES if name.endswith(('.so', '/nbt-car-control', '/nbt-snow-rain')))
 
 
@@ -92,14 +93,15 @@ def load_package(folder):
 
 
 def wanted(files, choice):
-    """{name: bytes} of what has to be on the head unit for this choice of keys. Four entries are in one plug-in: without the line of its
-    button in the page file an entry is not in the menu"""
+    """{name: bytes} of what has to be on the head unit for this choice of keys. Four entries are in one plug-in, each a <pluginApp> block of
+    the page file. The whole block has to go: a block without its button is still in iDrive's menu, only without a picture (issue 1)"""
     folders = {app.folder for app in APPS if app.key in choice}
     out = {name: data for name, data in files.items() if name.split('/')[0] in folders}
     if PAGES in out:
         for app in APPS:
             if app.entry and app.key not in choice:
-                out[PAGES] = re.sub(rb' *<entryButton [^\n]* text="Entry%s">[^\n]*\n' % app.entry.encode(), b'', out[PAGES])
+                button = b' text="Entry%s">' % app.entry.encode()
+                out[PAGES] = BLOCK.sub(lambda block: b'' if button in block.group() else block.group(), out[PAGES])
         assert entries(out[PAGES], old=False) == [app.key for app in APPS if app.entry and app.key in choice]
     return out
 

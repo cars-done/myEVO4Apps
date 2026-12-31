@@ -13,7 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 folder, dump, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
-ORIGIN, RIGHT = (50, 62), (1280, 853)    # where a page begins on the screen, and ends (full, split): assumed, not measured in a car
+# Read off a photo of a car (issue 1): beside the open button column the page begins at 575 on the screen, and nothing is seen from X = 660 on.
+# RIGHT: how far BMW's own pages with side buttons go (full, split screen); a picture may not go further
+ORIGIN, RIGHT = (575, 62), (656, 580)
 root = ET.parse(os.path.join(folder, "NbtCarInfo4.xml")).getroot()
 z = zipfile.ZipFile(os.path.join(folder, "NbtCarInfo4_ALL_Images.zip"))
 have = {int(n[:-4]): Image.open(io.BytesIO(z.read(n))).convert("RGBA") for n in z.namelist()}
@@ -27,6 +29,18 @@ events = {int(e.get("id")): e.get("target") for e in root.iter("focusEvent")}
 assert all(events[e] == "11" for e in range(500, 540)) and all(events[e] == "12" for e in range(540, 580))
 font = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fonts", "UbuntuSans.ttf"), 24)
 
+
+def frame(im, title, font):
+    """roughly what iDrive has around a page while its button column is open"""
+    d = ImageDraw.Draw(im)
+    for box, fill in (([0, 0, 400, 480], (18, 24, 24)), ([1255, 0, 1280, 480], (18, 24, 24)), ([490, 72, 562, 126], (190, 24, 34))):
+        d.rectangle(box, fill=fill)
+    d.ellipse([335, 210, 465, 340], fill=(60, 26, 28), outline=(170, 170, 170), width=5)
+    d.line([460, 60, 1255, 60], fill=(47, 54, 64))
+    d.text((480, 30), title, font=font, fill=(244, 246, 248), anchor="lm")
+    d.text((60, 240), "iDrive's menu", font=font, fill=(110, 118, 128), anchor="lm")
+
+
 cases, now = [], None
 for line in open(dump):
     if line.startswith("#"):
@@ -37,7 +51,7 @@ for line in open(dump):
         now[m] = i
 for name, page, shown in cases:
     state = next(s for s in root.iter("toolbarHmiState") if s.get("id") == page)
-    for split in (0, 1):
+    for split in (1, 0):                    # the split screen moves the page only: it is checked, not drawn
         im = Image.new("RGBA", (1280, 480), (8, 10, 13, 255))
         d = ImageDraw.Draw(im)
         for c in state.find("components"):
@@ -49,21 +63,15 @@ for name, page, shown in cases:
                 if a.get("conditionValue") == str(split):
                     x = int(a.get("value"))
             assert model in still or model in changing
+            assert int(c.get("id")) == model + 1         # the app counts on it (reveal)
             pic = still.get(model) or shown.get(model)
             assert pic, "%s %s: nothing was sent to place %d" % (name, page, model)
             pic = have[pic]
             if pic.size == (2, 2):
                 continue
             assert pic.size == size, (model, pic.size, size)
-            if x < -1000:
-                continue
-            assert 0 <= x and ORIGIN[0] + x + size[0] <= RIGHT[split] and 0 <= y and y + size[1] <= 480 - ORIGIN[1], (name, page, split, model, x, y, size)
+            assert 0 <= x and x + size[0] <= RIGHT[split] and 0 <= y and y + size[1] <= 480 - ORIGIN[1], (name, page, split, model, x, y, size)
             im.alpha_composite(pic, (ORIGIN[0] + x, ORIGIN[1] + y))
-        d = ImageDraw.Draw(im)
-        d.line([0, 60, RIGHT[split], 60], fill=(47, 54, 64))
-        d.text((60, 30), "Performance", font=font, fill=(244, 246, 248), anchor="lm")
-        if split:
-            d.rectangle([RIGHT[1], 0, 1280, 480], fill=(15, 18, 22))
-            d.text((1066, 240), "iDrive's split screen", font=font, fill=(158, 168, 180), anchor="mm")
-        im.convert("RGB").save(os.path.join(out, "%s-%s-%s.png" % ({"11": "dials", "12": "bars"}[page], name, "split" if split else "full")))
-print("%d pictures made" % (2 * len(cases)))
+    frame(im, "Performance", font)
+    im.convert("RGB").save(os.path.join(out, "%s-%s.png" % ({"11": "dials", "12": "bars"}[page], name)))
+print("%d pictures made" % len(cases))

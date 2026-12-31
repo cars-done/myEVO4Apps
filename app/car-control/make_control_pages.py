@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Makes everything of the entries Exhaust flap, xDrive, Tuned engine and Diesel particulate filter but their library and program: pages, texts, pictures, manifest, and the app's table.
+"""Makes everything of the entries Exhaust flap, xDrive, Engine tuning and Diesel particulate filter but their library and program: pages, texts, pictures, manifest, and the app's table.
 
     make_control_pages.py FOLDER      NbtCarControl4.xml, .manifest, _ALL_Texts.zip, _ALL_Images.zip, car_control_pages.h
 
@@ -18,9 +18,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
-from make_pages import (BLUE, DIM, INK, K, LANGS, LEFT, PANEL, RED, Book, Digits, Pic, SOFT, bar_drawer, gauge, image_xml, number, run, write_zip)  # noqa: E402
+from make_pages import (BLUE, DIM, INK, K, LANGS, LEFT, PANEL, RED, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, gauge, image_xml, number, run, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.2.1 beta"
+NAME, VERSION = "NbtCarControl4", "0.2.2 beta"
 EVENT_1, EVENT_N = 900, 40               # events for each connection test page (iDrive takes each about 11 times)
 APPS = ["Flap", "Drive", "Tune", "Filter"]   # each an entry; its page is hmiState 11 and on, its connection test 21 and on
 PAGES = APPS + ["Test" + app for app in APPS]
@@ -32,7 +32,7 @@ ENGINES = ["not known", "N52", "N54", "N55", "N20 / N26", "N13", "S55", "N63", "
 STEPS = ["-", "OK", "no answer", "not as expected"]
 steps = lambda what: ["%s: %s" % (what, s) for s in STEPS]
 TEXTS = [
-    ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Tuned engine"]),
+    ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Engine tuning"]),
     ("FilterTitle", ["Diesel particulate filter"]), ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]),
     ("Link", ["Starting...", "Looking for the car...", "No connection to the car", "The engine unit does not answer", "Engine not known: nothing can be changed",
               "Connected. Do the connection test first", "Connected. Connection test passed", "The helper program does not run"]),
@@ -83,13 +83,20 @@ assert len(enum("units.hpp", "kUnknownEngine", "kFamilies")) == len(ENGINES)
 ART_AT, BUTTON_WIDTH = (660, 12), 600       # where the large picture is on the page; no button's bar runs into it
 
 
-def art(book, page, name, at, wanted=()):
+def art(book, page, name, at, wanted=(), size=1.0, split=False):
     """The still picture art/NAME.png on a page, and over it a place for each wanted state: {k<Table>: name of the state}.
-    The app's table: the place, then the picture that belongs there while the state is so."""
+    The app's table: the place, then the picture that belongs there while the state is so. size: made smaller; split: there with split screen too."""
+    whole = Image.open(os.path.join(HERE, "art", name + ".png")).convert("RGBA")
+
     def put(im, x, y):
+        if size != 1:                        # as part of the whole, so that all are made smaller in the same grid
+            sheet = Image.new("RGBA", whole.size)
+            sheet.paste(im, (x, y))
+            im, x, y = sheet.resize([round(v * size) for v in whole.size], Image.LANCZOS), 0, 0
         box = im.getbbox()                  # only what is not empty
-        return im.crop(box), (at[0] - LEFT[0] + x + box[0], None), at[1] + y + box[1]
-    im, x, y = put(Image.open(os.path.join(HERE, "art", name + ".png")).convert("RGBA"), 0, 0)
+        left = at[0] - LEFT[0] + x + box[0]
+        return im.crop(box), (left, left if split else None), at[1] + y + box[1]
+    im, x, y = put(whole, 0, 0)
     book.still(page, x, y, im)
     for table, state in dict(wanted).items():
         file, = glob.glob(os.path.join(HERE, "art", "%s-%s@*.png" % (name, state)))
@@ -111,31 +118,31 @@ def list_art(book):
 
 
 def filter_page(book):
+    """as wide as the pages of Car Info: more is not seen beside the button at the side"""
     page = "Filter"
-    big, small = Digits(book, "kBig", 118, 600, 88, False), Digits(book, "kSmall", 30, 600, 100, False)
-    book.still(page, (0, 0), 6, Pic(704, 56).box(0, 0, 704, 56, 8, PANEL))
-    book.table("kFilterWord", [book.place(page, (0, 0), 6, (704, 56))] +
-               [book.pic(Pic(704, 56).box(0, 0, 704, 56, 8, PANEL).text(20, 28, w, 26, 600, INK, "lm")) for w in FILTER_WORDS])
-    left, right, wide = (40, 0), (470, 340), 364
-    art(book, page, "filter", (932, 74), {"kFilterGlow": "burning"})
-    x = lambda at, d: tuple(v + d for v in at)
-    book.still(page, left, 88, Pic(290, 32).text(0, 16, "Soot in the filter", 22, 500, INK, "lm"))
-    number(book, page, "kSootWhole", big, 186, run(left, big, 3))
-    dot = 3 * big.w - 4
-    book.still(page, x(left, dot), 186 - big.h / 2, Pic(36, big.h).text(18, big.h * .5 + 118 * .35, ".", 118, 600, INK, "ms", 88))
-    number(book, page, "kSootTenth", big, 186, run(x(left, dot + 34), big, 1))
-    book.still(page, x(left, dot + 34 + big.w + 6), 200, Pic(24, 40).text(0, 28, "g", 30, 500, SOFT, "ls"))
-    gauge(book, page, "kSootBar", 4, 8, [None], bar_drawer(9, 3, 14, 8), [(x(left, b * 72), 258) for b in range(4)], lambda b: (72, 14))
-    p = Pic(300, 24)
+    big, small = Digits(book, "kBig", 72, 600, 88, False), Digits(book, "kSmall", 28, 600, 96, False)
+    panel = lambda: Pic(WIDTH, 48).box(0, 0, WIDTH, 48, 8, PANEL)
+    book.table("kFilterWord", [book.place(page, 0, 4, (WIDTH, 48))] + [book.pic(panel().text(16, 24, w, 24, 600, INK, "lm")) for w in FILTER_WORDS])
+    book.still(page, 0, 64, Pic(190, 28).text(0, 14, "Soot in the filter", 20, 500, INK, "lm"))
+    number(book, page, "kSootWhole", big, 128, run(0, big, 3))
+    dot = 3 * big.w - 3
+    book.still(page, dot, 128 - big.h / 2, Pic(24, big.h).text(12, big.h * .5 + 72 * .35, ".", 72, 600, INK, "ms", 88))
+    number(book, page, "kSootTenth", big, 128, run(dot + 22, big, 1))
+    book.still(page, dot + 22 + big.w + 6, 124, Pic(24, 40).text(0, 28, "g", 26, 500, SOFT, "ls"))
+    step, x = 10, WIDTH - 330                # 32 steps in 4 blocks
+    gauge(book, page, "kSootBar", 4, 8, [None], bar_drawer(step, 3, 18, 8), [(x + b * step * 8, 108) for b in range(4)], lambda b: (step * 8, 18))
+    p = Pic(step * 32 + 20, 24)
     for i in range(5):
-        p.text(6 + i * 70, 12, str(i * 10), 17, 500, SOFT)
-    book.still(page, x(left, -6), 278, p)
+        p.text(10 + i * (step * 32 - 3) / 4, 12, str(i * 10), 17, 500, SOFT)
+    book.still(page, x - 10, 132, p)
+    wide = 346
     for i, (name, label, unit) in enumerate((("Exhaust", "Exhaust before filter", "\u00b0C"), ("Pressure", "Pressure drop", "mbar"), ("Since", "Since last burn-off", "km"),
                                              ("Average", "Average distance", "km"), ("Count", "Completed burn-offs", ""))):
-        y = 104 + i * 48
-        p = Pic(wide, 34).text(0, 17, label, 22, 500, INK, "lm")
-        book.still(page, right, y - 17, p.text(wide - 52, 17, unit, 20, 500, SOFT, "lm") if unit else p)
-        number(book, page, "k%sNumber" % name, small, y, run(x(right, wide - 60 - 5 * small.w), small, 5))
+        y = 192 + i * 40
+        p = Pic(wide, 34).text(0, 17, label, 20, 500, INK, "lm")
+        book.still(page, 0, y - 17, p.text(wide - 46, 17, unit, 18, 500, SOFT, "lm") if unit else p)
+        number(book, page, "k%sNumber" % name, small, y, run(wide - 52 - 5 * small.w, small, 5))
+    art(book, page, "filter", (LEFT[0] + wide + 6, 178), {"kFilterGlow": "burning"}, .74, True)
 
 
 def row_icon(name):

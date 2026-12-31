@@ -1,9 +1,9 @@
-MYEVO4APPS 0.2.1 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.2.2 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Six new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.2.1 beta was tested on a PC only.
-  Car Info and Diesel particulate filter only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Tuned engine can change something in the car.
+  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.2.2 beta was tested on a PC only.
+  Car Info and Diesel particulate filter only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
 
@@ -19,7 +19,7 @@ WHICH CARS
   Car Info         every NBT Evo with iDrive 4
   Exhaust flap     B38, B48, B58, N20, N54, N55, S55, N63, S63, N74. Not: diesels, N13, N52
   xDrive           engine lengthwise and automatic gearbox. Not: X1, 2 Series Active Tourer, MINI, manual gearboxes
-  Tuned engine     only with a tune of MHD, BM3 or MGFlasher in the car. BM3 only B38, B48, B58. Not: diesels, engines with two control units
+  Engine tuning    only with a tune of MHD, BM3 or MGFlasher in the car. BM3 only B38, B48, B58. Not: diesels, engines with two control units
   Diesel filter    N47, N57, B37, B47, B57. Only reads
   Snow and rain    every NBT Evo with iDrive 4
 
@@ -63,7 +63,7 @@ SNOW AND RAIN (only for the eyes, at any time, car standing)
 
 TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   1. ./car-apps.sh control-on, then restart the head unit.
-  2. "Vehicle information" has Exhaust flap, xDrive, Tuned engine and Diesel particulate filter. Open the first, engine running.
+  2. "Vehicle information" has Exhaust flap, xDrive, Engine tuning and Diesel particulate filter. Open the first, engine running.
      What does its first line say after 10 seconds? Take a photo of every app: is a picture on the right in its place, and does it
      cover any text?
   3. Press that first line: the connection test. Then Start. (In the filter app it is the button at the side.) Which engine? Take a photo of the result.
@@ -90,7 +90,7 @@ TEST 3: CHANGING SOMETHING
      public roads. If "Now" does not say all-wheel drive again: press it once more. Still not: engine off, lock the car, wait
      10 minutes, look again and tell us. Until then drive only on dry roads and with great care.
 
-  Tuned engine (only with that tune in the car)
+  Engine tuning (only with that tune in the car)
   6. Choose your tune. BM3: does "Map" show the right number before you press anything?
   7. Map 1, then another one. Does the tuner's own app show the same map? Then go back to your usual map.
   8. Max. cooling on and off: do you hear the fan?

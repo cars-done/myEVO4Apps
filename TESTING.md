@@ -1,6 +1,6 @@
 # What to try in a car
 
-**0.1 and 0.2 beta are car tested.** 0.2.1 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**0.1 and 0.2 beta are car tested.** 0.2.2 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -19,7 +19,7 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 | | Do this | Should happen |
 |---|---|---|
-| B1 | Engine running, open Exhaust flap, xDrive or Tuned engine and wait 10 seconds | The first line says that the car is connected |
+| B1 | Engine running, open Exhaust flap, xDrive or Engine tuning and wait 10 seconds | The first line says that the car is connected |
 | B2 | Open each app and take a photo | The picture on the right is in its place and covers no text |
 | B3 | Press the first line, in the filter app the button at the side: the connection test. Then Start. Take a photo of the result | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
 | B4 | Go back and open another of these apps | Its first line says that the test has passed |
@@ -58,7 +58,7 @@ Only if steps 5 to 7 of the connection test say OK. **Rear-wheel drive means les
 
 **Always go back to all-wheel drive before you drive on public roads.**
 
-**F. Tuned engine. It changes something in the car**
+**F. Engine tuning. It changes something in the car**
 
 Only with that tune in the car.
 

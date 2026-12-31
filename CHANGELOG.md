@@ -2,13 +2,22 @@
 
 | Version | State |
 |---|---|
-| 0.2.1 beta | Tested on a PC, not in a car yet |
+| 0.2.2 beta | Tested on a PC, not in a car yet |
+| 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
 
-## 0.2.1 beta
+## 0.2.2 beta
 
-Tested on a PC, not in a car yet.
+Tested on a PC, not in a car yet. From the first report of a car owner (issue 1):
+
+- **Car Info and Diesel particulate filter showed no values, not even dashes.** Every place is now made visible before it gets its picture, as BMW's own menus do it. This is the most likely cause; a car has to show it
+- **The same pages were shifted to the right and cut off.** They are drawn anew and fit beside the button at the side
+- **Apps that were not chosen were still in the menu, without an icon.** Now the installer leaves them out completely. To clean up, run the installer once more with your choice
+- Tuned engine is now called **Engine tuning**
+- "Save logs" also tells when a page was closed and how many pictures it was sent
+
+## 0.2.1 beta
 
 **New: the installer connects by itself.** Type the password and press Connect at any time: it finds the head unit's IP address on the cable and connects as soon as it is there. If the head unit does not
 answer any more, for example with the cable in another car, it searches again. An address that you typed is never changed, and a wrong password is never tried twice by itself.

@@ -180,8 +180,8 @@ class Quiet(headunit.Report):
 
 
 NAMES = (b'Flap', b'Drive', b'Tune', b'Filter')
-MENU = b'<pages>\n' + b''.join(b'  <entryButton id="%d" text="Entry%s"><p/></entryButton>\n  <button id="1%d" text="OpenTest%s"><p/></button>\n' % (
-    number, name, number, name) for number, name in enumerate(NAMES)) + b'</pages>\n'
+MENU = b'<pages>\n' + b''.join(b'  <pluginApp text="%s">\n    <entryButton id="%d" text="Entry%s"><p/></entryButton>\n    <button id="1%d" text="OpenTest%s"><p/></button>\n  </pluginApp>\n' % (
+    name, number, name, number, name) for number, name in enumerate(NAMES)) + b'</pages>\n'
 OLD_MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="Open%s"><p/></button>\n' % (number, name) for number, name in enumerate(
     (*NAMES, b'Test'))) + b'</page>\n'          # 0.1: one entry with rows
 
@@ -268,11 +268,12 @@ class Choice(Base):
             if menu:
                 texts = re.findall(rb'text="Entry(\w+)"', menu)
                 self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:5] if key in choice])
-                self.assertEqual(menu.count(b'OpenTest'), 4)
+                # nothing of the others stays: a block without its button would still be in the menu (issue 1)
+                self.assertEqual((menu.count(b'<pluginApp'), menu.count(b'</pluginApp>'), menu.count(b'OpenTest')), (len(texts),) * 3)
         self.assertEqual(headunit.wanted(self.package[1], KEYS), self.package[1])
 
     def test_real_pages(self):
-        """the same with the real menu, if it was built: only the entry's own button goes, and the file stays good XML"""
+        """the same with the real menu, if it was built: the whole block of an entry goes and nothing else, and the file stays good XML"""
         real = Path(app.PACKAGE)
         if not (real / 'package.json').exists():
             self.skipTest('run make_package.py first')
@@ -285,8 +286,9 @@ class Choice(Base):
             gone = {'Entry' + item.entry for item in headunit.APPS if item.entry and item.key not in choice}
             tree = xml.etree.ElementTree.fromstring(headunit.wanted(files, choice)[headunit.PAGES])
             self.assertEqual(buttons(tree), [text for text in buttons(whole) if text not in gone])
-            self.assertEqual(len(list(tree.iter())), len(list(whole.iter())) - len(gone) * 2)
-            self.assertEqual([len(app) for app in tree], [len(app) - (app.find('entryButton').get('text') in gone) for app in whole])
+            stay = [app for app in whole if app.find('entryButton').get('text') not in gone]
+            text = lambda app: xml.etree.ElementTree.tostring(app).strip()
+            self.assertEqual([text(app) for app in tree], [text(app) for app in stay])
 
     def test_choose_change_and_take_back(self):
         self.install('flap', 'info')
@@ -342,7 +344,7 @@ class Choice(Base):
         self.car.plugin('NbtCarControl4/on').unlink()
         state = self.look()
         self.assertEqual((state.on, state.hidden), ([], ['info', 'tune']))
-        self.assertIn('Switched on again: Car Info, Tuned engine', app.question(state, ['info', 'tune']))
+        self.assertIn('Switched on again: Car Info, Engine tuning', app.question(state, ['info', 'tune']))
         self.install('info', 'tune')
         self.assert_installed('info', 'tune')
 
@@ -704,7 +706,7 @@ class WindowTest(Base):
         self.no = ('Is the car parked?',)
         status, text = self.job('install')
         self.assertEqual((status, [title for title, _ in self.asked]), ('Done', ['Please check', 'Is the car parked?']), text)
-        self.assertIn('New: Car Info, Tuned engine', self.asked[0][1])
+        self.assertIn('New: Car Info, Engine tuning', self.asked[0][1])
         self.assert_installed('info', 'tune')
         self.assertEqual(self.car.calls(), [])                      # without a yes there is no restart
         self.assertEqual(self.shown()['tune'], (True, 'Installed'))

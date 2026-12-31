@@ -43,9 +43,17 @@
 namespace bmw {
 class IDispatcher;
 class Bundle;
-class Parcel {
+void bmw_free(void* data);
+class Parcel {                   // five words; its destructor is not in the framework, so it is written out here as in BMW's plug-ins
 public:
+    explicit Parcel(bool value);
+    ~Parcel() { if (m_data) bmw_free(m_data); }
     void readBool(bool& value) const;
+private:
+    Parcel(const Parcel&);
+    void operator=(const Parcel&);
+    void* m_data;
+    unsigned m_storage[7];
 };
 class Runnable;
 class IPluginApp;
@@ -85,6 +93,7 @@ public:
     void addHandler(unsigned actionId, const ActionDelegate& handler);
     void addHandler(unsigned id, unsigned kind, const ActionDelegate& handler);   // kind 1: FOCUS of a state
     void triggerEvent(unsigned eventId);
+    void setProperty(unsigned componentId, unsigned property, const Parcel& value);
     void updateModel(unsigned modelId, const TextID& text);
     void updateModel(unsigned modelId, const ImageID& image);
     void post(Runnable* runnable, unsigned delayMs);
@@ -276,12 +285,23 @@ void feedsTick() {
 // ---- the pictures ----
 unsigned short g_now[kLastModel - kFirstModel + 1];      // what iDrive shows in each place, 0 not known
 int g_left = 0;                                          // how many more this tick may send
+int g_sentHere = 0;                                      // pictures sent since the page was opened, for the log
+
+// A place that begins without a picture has to be made visible and enabled before it gets one, as BMW's own plug-in does each time.
+// Without it the car showed no changing picture at all (issue 1). The image's number is that of its model + 1 (make_pages.py, place).
+void reveal(int model) {
+    enum { kEnabled = 1, kVisible = 3 };
+    g_app->setProperty(model + 1, kVisible, bmw::Parcel(true));
+    g_app->setProperty(model + 1, kEnabled, bmw::Parcel(true));
+}
 
 void show(int model, int picture) {
     unsigned short& now = g_now[model - kFirstModel];
     if (now == picture || g_left <= 0) return;           // what is left over comes with the next tick
     --g_left;
+    if (!now) reveal(model);
     now = (unsigned short)picture;
+    ++g_sentHere;
     g_app->updateModel(model, bmw::ImageID(picture));
 }
 
@@ -305,7 +325,7 @@ void showGauge(const Gauge& g, int scale, int value, int start, int end, bool in
     }
 }
 
-void showNumber(const Number& c, int value, bool red, bool left = false) {
+void showNumber(const Number& c, int value, bool red) {
     int glyph[8], n = 0;
     if (value == kNone) glyph[n++] = kGlyphDash;
     else {
@@ -318,7 +338,7 @@ void showNumber(const Number& c, int value, bool red, bool left = false) {
         const int cells = row ? c.nEven : c.nOdd;
         const unsigned short* at = row ? c.even : c.odd;
         const bool mine = !c.nEven || (n % 2 == 0) == (row == 1);
-        const int first = c.nEven ? (cells - n) / 2 : left ? 0 : cells - n;
+        const int first = c.nEven ? (cells - n) / 2 : cells - n;
         for (int i = 0; i < cells; ++i) show(at[i], mine && i >= first && i - first < n ? pics[glyph[i - first]] : kBlank);
     }
 }
@@ -337,11 +357,11 @@ void drawPage() {
         show(kRpmFace[0], kRpmFace[1 + e]);
         show(kNmFace[0], kNmFace[1 + t]);
         showNumber(kSpeedNumber, g_speed, false);
+        showGauge(kSpeedBar, 0, g_speed, 0, 260, false);
         showNumber(kRpmNumber, rpm, fast);
         showGauge(kRpmRing, e, rpm, 0, kRpmEnd[e], fast);
         showNumber(kNmNumber, g_nm, false);
         showGauge(kNmRing, t, g_nm, 0, kNmEnd[t], false);
-        showNumber(kNmLine, g_nm, false);
         showNumber(kCoolantNumber, g_coolant, hotWater);
         showGauge(kCoolantBar, 0, g_coolant, kCoolantStart, kCoolantEnd, hotWater);
         showWord(kCoolantWord, g_coolant, kCoolantRed);
@@ -349,24 +369,18 @@ void drawPage() {
         showGauge(kOilBar, 0, g_oil, kOilStart, kOilEnd, hotOil);
         showWord(kOilWord, g_oil, kOilRed);
     } else {
-        show(kRpmScale0[0], kRpmScale0[1 + e]);
-        show(kRpmScale1[0], kRpmScale1[1 + e]);
+        show(kRpmScale[0], kRpmScale[1 + e]);
         showNumber(kRpmTop, rpm, fast);
-        showGauge(kRpmStrip0, e, rpm, 0, kRpmEnd[e], fast);
-        showGauge(kRpmStrip1, e, rpm, 0, kRpmEnd[e], fast);
-        showNumber(kSpeedTile, g_speed, false, true);
-        showGauge(kSpeedMini0, 0, g_speed, 0, 260, false);
-        showGauge(kSpeedMini1, 0, g_speed, 0, 260, false);
-        showNumber(kTorqueTile, g_nm, false, true);
-        showGauge(kTorqueMini0, 0, g_nm, 0, kNmEnd[t], false);
-        showGauge(kTorqueMini1, 0, g_nm, 0, kNmEnd[t], false);
-        showNumber(kCoolantTile, g_coolant, hotWater, true);
-        showGauge(kCoolantMini0, 0, g_coolant, kCoolantStart, kCoolantEnd, hotWater);
-        showGauge(kCoolantMini1, 0, g_coolant, kCoolantStart, kCoolantEnd, hotWater);
+        showGauge(kRpmStrip, e, rpm, 0, kRpmEnd[e], fast);
+        showNumber(kSpeedTile, g_speed, false);
+        showGauge(kSpeedMini, 0, g_speed, 0, 260, false);
+        showNumber(kTorqueTile, g_nm, false);
+        showGauge(kTorqueMini, 0, g_nm, 0, kNmEnd[t], false);
+        showNumber(kCoolantTile, g_coolant, hotWater);
+        showGauge(kCoolantMini, 0, g_coolant, kCoolantStart, kCoolantEnd, hotWater);
         showWord(kCoolantTileWord, g_coolant, kCoolantRed);
-        showNumber(kOilTile, g_oil, hotOil, true);
-        showGauge(kOilMini0, 0, g_oil, kOilStart, kOilEnd, hotOil);
-        showGauge(kOilMini1, 0, g_oil, kOilStart, kOilEnd, hotOil);
+        showNumber(kOilTile, g_oil, hotOil);
+        showGauge(kOilMini, 0, g_oil, kOilStart, kOilEnd, hotOil);
         showWord(kOilTileWord, g_oil, kOilRed);
     }
 }
@@ -425,11 +439,16 @@ void startTick() {
 void onFocus(int page, const bmw::Parcel& p) {
     bool on = false;
     p.readBool(on);
-    if (!on) { if (g_page == page) g_page = kNoPage; return; }   // the next page may have come before this one went
+    if (!on) {                                                   // the next page may have come before this one went
+        alog("page %d closed, %d pictures sent", page, g_page == page ? g_sentHere : 0);
+        if (g_page == page) g_page = kNoPage;
+        return;
+    }
     g_page = page;
     if (page == kMenu) showMenu();
     else {
         memset(g_now, 0, sizeof g_now);                          // everything is sent again
+        g_sentHere = 0;
         for (int f = 0; f < kFeeds; ++f) g_feed[f].unanswered = 0;
         if (!g_shownMs && !exists("proven") && put("showing")) g_shownMs = nowMs() | 1u;
     }

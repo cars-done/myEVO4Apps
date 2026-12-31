@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Required Notice: Copyright (c) 2026 nanaisu - NBT-AAD (https://github.com/Sq00ky/Supra-iDrive6-Android-Auto)
-// libNbtCarControl4.so - four entries under Vehicle information (iDrive 4, NBT Evo): Exhaust flap, xDrive, Tuned engine and Diesel
+// libNbtCarControl4.so - four entries under Vehicle information (iDrive 4, NBT Evo): Exhaust flap, xDrive, Engine tuning and Diesel
 // particulate filter. Each has the connection test behind it.
 //
 // It is one plug-in app like Car Info (../car-info/nbt_car_info_app.cpp says how), with four <pluginApp> blocks in its page file, as BMW's
@@ -8,9 +8,9 @@
 // nbt-car-control beside it, which this app starts when a page is opened (src/main.cpp). The two tell each other what they have to through
 // two files in RAM (src/shared.hpp).
 //
-// Pages (NbtCarControl4.xml, made by make_control_pages.py): 11 flap, 12 xDrive, 13 tuned engine, 14 filter (pictures): the entries' own ones,
+// Pages (NbtCarControl4.xml, made by make_control_pages.py): 11 flap, 12 xDrive, 13 engine tuning, 14 filter (pictures): the entries' own ones,
 // opened by iDrive. 21 to 24: the connection test, once for each entry. It is opened with a focusEvent from the tick; iDrive takes each about
-// 11 times until its next start, so there are 40 for each. An entry that the owner did not choose has no entryButton in the page file.
+// 11 times until its next start, so there are 40 for each. An entry that the owner did not choose has no block in the page file.
 //
 // Files in the app's own folder:
 //   on       put there by hand: without it there is no app
@@ -39,9 +39,17 @@
 namespace bmw {
 class IDispatcher;
 class Bundle;
-class Parcel {
+void bmw_free(void* data);
+class Parcel {                   // five words; its destructor is not in the framework, so it is written out here as in BMW's plug-ins
 public:
+    explicit Parcel(bool value);
+    ~Parcel() { if (m_data) bmw_free(m_data); }
     void readBool(bool& value) const;
+private:
+    Parcel(const Parcel&);
+    void operator=(const Parcel&);
+    void* m_data;
+    unsigned m_storage[7];
 };
 class Runnable;
 class IPluginApp;
@@ -80,6 +88,7 @@ public:
     void addHandler(unsigned actionId, const ActionDelegate& handler);
     void addHandler(unsigned id, unsigned kind, const ActionDelegate& handler);   // kind 1: FOCUS of a state
     void triggerEvent(unsigned eventId);
+    void setProperty(unsigned componentId, unsigned property, const Parcel& value);
     void updateModel(unsigned modelId, const TextID& text);
     void updateModel(unsigned modelId, const ImageID& image);
     void post(Runnable* runnable, unsigned delayMs);
@@ -252,6 +261,7 @@ bool command(int what, int value = 0) {
 // ---- texts and pictures: only what has changed is sent ----
 unsigned short g_now[kLastModel + 1];
 int g_left = 0;                       // how many more pictures this tick may send
+int g_sentHere = 0;                   // pictures sent since the page was opened, for the log
 
 void line(int model, int text) {
     if (g_now[model] == text) return;
@@ -259,10 +269,20 @@ void line(int model, int text) {
     g_app->updateModel(model, bmw::TextID(text));
 }
 int within(int v, int n) { return v < 0 || v >= n ? 0 : v; }
+// A place that begins without a picture has to be made visible and enabled before it gets one, as BMW's own plug-in does each time.
+// Without it the car showed no changing picture at all (issue 1). The image's number is that of its model + 1 (../car-info/make_pages.py, place).
+void reveal(int model) {
+    enum { kEnabled = 1, kVisible = 3 };
+    g_app->setProperty(model + 1, kVisible, bmw::Parcel(true));
+    g_app->setProperty(model + 1, kEnabled, bmw::Parcel(true));
+}
+
 void show(int model, int picture) {
     if (g_now[model] == picture || g_left <= 0) return;      // what is left over comes with the next tick
     --g_left;
+    if (!g_now[model]) reveal(model);
     g_now[model] = (unsigned short)picture;
+    ++g_sentHere;
     g_app->updateModel(model, bmw::ImageID(picture));
 }
 void showNumber(const Number& c, int value) {                // right-aligned; a dash for no value
@@ -397,6 +417,7 @@ void onFocus(int state, const bmw::Parcel& p) {
     bool on = false;
     p.readBool(on);
     if (!on) {                                                     // the next page may have come before this one went
+        alog("page %d closed, %d pictures sent", state, g_state == state ? g_sentHere : 0);
         if (g_state == state) { g_state = 0; g_page = kPageNone; }
         return;
     }
@@ -404,6 +425,7 @@ void onFocus(int state, const bmw::Parcel& p) {
     g_page = state >= kFirstTest ? (int)kPageTest : kPageFlap + state - kFirstState;
     g_confirmMs = 0;
     memset(g_now, 0, sizeof g_now);                                // everything is sent again
+    g_sentHere = 0;
     if (!g_shownMs && !exists("proven") && put("showing")) g_shownMs = nowMs() | 1u;
     alog("page %d", state);
     startTick();

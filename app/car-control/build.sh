@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Builds the entries exhaust flap, xDrive, tuned engine and diesel filter from Git Bash with a Windows QNX SDP 6.5:
+# Builds the entries exhaust flap, xDrive, engine tuning and diesel filter from Git Bash with a Windows QNX SDP 6.5:
 #   CARLIBS=<folder with copies of the unit's own libraries> sh build.sh OUTPUT-FOLDER
 # OUTPUT-FOLDER/NbtCarControl4 is then the plug-in folder for the unit. CARLIBS: as for ../car-info/build.sh, and libm.so.2 (/lib).
 set -e

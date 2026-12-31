@@ -1,6 +1,6 @@
 # The Windows installer
 
-Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2.1 beta, tested with a pretend head unit only. 0.1 and 0.2 beta are car tested.
+Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2.2 beta, tested with a pretend head unit only. 0.1 and 0.2 beta are car tested.
 
 | File | What |
 |---|---|
@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 1. It checks that this is an NBT Evo with iDrive 4 and that there is room. If not, it stops and has changed nothing
 2. It says what will be new, updated or removed, and asks. Without a yes nothing is changed
-3. Every app has its own entry. Exhaust flap, xDrive, tuned engine and diesel filter are one plug-in: from its page file go the buttons (`entryButton`) of those that were not chosen
+3. Every app has its own entry. Exhaust flap, xDrive, engine tuning and diesel filter are one plug-in: from its page file goes the whole part (`pluginApp`) of each one that was not chosen
 4. It copies the new files next to the old ones and reads each one back. Only when all are right it switches over by renaming, `.manifest` last. Then it reads everything once more
 5. It removes the folders of which nothing was chosen, and asks before it restarts the head unit with BMW's own `OnOffDSICommander ecureset`
 

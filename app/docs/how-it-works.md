@@ -1,13 +1,13 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.1 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.2 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
 
 ```
 iDrive menu: Car Info                          --> reads values that iDrive itself has
-iDrive menu: flap, xDrive, tuned engine, filter --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
+iDrive menu: flap, xDrive, engine tuning, filter --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
 iDrive menu: Snow and rain                     --> two small files in RAM --> nbt-snow-rain --> a see-through window on top of iDrive
 ```
 
@@ -23,12 +23,14 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
 
 - iDrive reads `Plugins/<Name>/<Name>.manifest` when it starts. A new or changed entry needs a restart of the head unit.
 - A plug-in can have several apps, each a `<pluginApp>` block with its own entry in its page file: BMW's own `SecurityMenu` has nine. The four that talk with the car are one plug-in, so that
-  there is only one that starts the program and hands over presses **(open)**. An app without its `<entryButton>` is not in the menu: that is how the installer leaves one out.
+  there is only one that starts the program and hands over presses **(open)**. The installer leaves an app out by taking its whole block away: without only the `<entryButton>` it was still in the menu, with no icon (seen in a car).
 - An app can have exactly one top page, and a page belongs to one app. So each of the four has a connection test page of its own; all four show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
 - The app framework is the one of 2015. The slots of its virtual table are compared with the framework's own functions at load. On other software there is then no entry, instead of a wrong call
   inside iDrive.
 - iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
 - The pages are pictures and rows of text, made on the PC. The app only says which picture or text belongs in which place, and only for what has changed.
+- A place without a picture of its own is made visible and enabled before it gets its first one, as BMW's own plug-in does **(open)**.
+- A page with a button at the side is moved to the right by iDrive. What is seen of it ends at X = 660 (seen in a car), so these pages are 560 wide.
 
 **Guards.** Files in the entry's own folder:
 

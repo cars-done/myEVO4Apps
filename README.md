@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.2.1 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.2.2 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -38,11 +38,11 @@ The installer lets you choose which ones go into your car, and takes them out ag
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/drive.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>xDrive</b><br>All-wheel or rear-wheel drive. Only in P, with the car standing.<br><sub>Can change something in the car. Rear-wheel drive means less grip</sub></td>
-<td valign="top"><img src="docs/images/icons/tune.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Tuned engine</b><br>Changes the map of an MHD, BM3 or MGFlasher tune that is already in the car.<br><sub>Can change something in the car. It brings no tune of its own</sub></td>
+<td valign="top"><img src="docs/images/icons/tune.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Engine tuning</b><br>Changes the map of an MHD, BM3 or MGFlasher tune that is already in the car.<br><sub>Can change something in the car. It brings no tune of its own</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now.<br><sub>Only reads</sub></td>
-<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each of the four apps that talk with the car: flap, xDrive, tuned engine and filter. Passed once, it counts for all of them. The last test counts: if a later one fails, it has to pass again</sub></td>
+<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each of the four apps that talk with the car: flap, xDrive, engine tuning and filter. Passed once, it counts for all of them. The last test counts: if a later one fails, it has to pass again</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/snow.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Snow and rain</b><br>Snow or rain falls over iDrive's pages, with an on/off switch. Three strengths, or automatic by the wipers and the outside temperature.<br><sub>Only for the eyes. Off until you switch it on. Hidden in reverse gear, with the parking view and cameras, and while driving</sub></td>
@@ -54,7 +54,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 ![Car Info with dials](app/package/pictures/car-info-dials.png)
 
-![Exhaust flap, connection test, xDrive, tuned engine and diesel particulate filter](app/package/pictures/car-control.png)
+![Exhaust flap, connection test, xDrive, engine tuning and diesel particulate filter](app/package/pictures/car-control.png)
 
 ![Snow and rain: its page with snow, and with rain](app/package/pictures/snow-and-rain.png)
 
@@ -74,7 +74,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | **Car Info** | every NBT Evo with iDrive 4 | |
 | **Exhaust flap** | B38, B48, B58, N20, N54, N55, S55, N63, S63, N74 | diesels, N13, N52 |
 | **xDrive** | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
-| **Tuned engine** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
+| **Engine tuning** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
 | **Diesel particulate filter** | N47, N57, B37, B47, B57 | petrol engines |
 | **Snow and rain** | every NBT Evo with iDrive 4 | |
 
@@ -109,17 +109,17 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 |---|---|
 | see dials or bars | **Car Info** > **Performance**. Press the controller there to change between the two |
 | have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
-| know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Tuned engine**, or the button at the side of **Diesel particulate filter**. Then **Start**. About 10 seconds, only reads |
+| know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Engine tuning**, or the button at the side of **Diesel particulate filter**. Then **Start**. About 10 seconds, only reads |
 | hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
 | give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine is off for 5 seconds, also by automatic start-stop. Then press **Open** or **Close** again |
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
-| change the map | **Tuned engine**: first choose your tune, then the map |
+| change the map | **Engine tuning**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
 | have snow or rain on the screen | **Snow and rain**: the switch at the top. It stays on until you switch it off, also after a restart |
 | choose what falls | **Snow and rain** > **Weather**: snow, rain or automatic. **Strength** and **Over the menu text** are below it |
 | see it while driving too | **Snow and rain** > **While driving**: shown. For the passenger. It is hidden from 5 km/h if you change nothing |
 
-**Do not use the flap, xDrive or tuned engine pages while you drive yourself.** Go back to all-wheel drive before you drive on public roads.
+**Do not use the flap, xDrive or engine tuning pages while you drive yourself.** Go back to all-wheel drive before you drive on public roads.
 
 <a name="safety"></a>
 ## <img src="docs/images/icons/safe.svg" width="28" align="top" alt=""> How it is kept safe
@@ -131,7 +131,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 - **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
 - **One list** in the source holds everything that can be sent: [what is sent to the car](app/docs/what-is-sent.md)
 - Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
-- An app that takes iDrive down at its start switches itself off. Flap, xDrive, tuned engine and filter are one file for iDrive, so they go off together
+- An app that takes iDrive down at its start switches itself off. Flap, xDrive, engine tuning and filter are one file for iDrive, so they go off together
 - **Snow and rain is gone at once** in reverse gear, with the parking view, the side cameras or night vision, and it never lies over Android Auto or CarPlay. If the head unit goes down three times in a row within its first minute, it switches itself off
 - **Nothing of BMW's is changed on the head unit.** There are three new folders in iDrive's data, and the installer takes them out again
 

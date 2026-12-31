@@ -24,7 +24,7 @@ export CARLIBS="$(cygpath -m "$PWD/unit-libs")"
 sh app/car-info/build.sh app/car-info/out
 sh app/car-control/build.sh app/car-control/out
 sh app/snow-rain/build.sh app/snow-rain/out
-python app/package/make_zip.py                          # app/package/out/myEVO4Apps-0.2.1-beta-test.zip
+python app/package/make_zip.py                          # app/package/out/myEVO4Apps-0.2.2-beta-test.zip
 ```
 
 `out` is ignored by Git.

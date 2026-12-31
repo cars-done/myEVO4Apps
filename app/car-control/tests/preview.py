@@ -13,7 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 folder, dump, out = sys.argv[1:4]
 os.makedirs(out, exist_ok=True)
-ORIGIN, RIGHT = (50, 62), (1280, 853)
+# pages of rows: assumed, not measured in a car. The page with a button at the side: see ../../car-info/tests/preview.py
+ROWS = (50, 62), (1230, 803)
+SIDE = (575, 62), (656, 580)
 NAME = "NbtCarControl4"
 apps = ET.parse(os.path.join(folder, NAME + ".xml")).getroot().findall("pluginApp")
 z = zipfile.ZipFile(os.path.join(folder, NAME + "_ALL_Images.zip"))
@@ -66,7 +68,9 @@ assert cases.pop() is None
 for name, page, shown, pics in cases:
     state = next(s for s in states if s.get("id") == page)
     title = texts[models[int(state.get("textModel"))].get("textId")]
-    for split in ((0, 1) if pics else (0,)):
+    side = state.tag == "toolbarHmiState"
+    ORIGIN, RIGHT = SIDE if side else ROWS
+    for split in ((1, 0) if pics else (0,)):
         im = Image.new("RGBA", (1280, 480), (8, 10, 13, 255))
         y = 96
         for c in state.find("components"):
@@ -100,12 +104,19 @@ for name, page, shown, pics in cases:
             if pic.size == (2, 2):
                 continue
             assert pic.size == size, (model, pic.size, size)
-            assert 0 <= x and ORIGIN[0] + x + size[0] <= RIGHT[split] and 0 <= top and top + size[1] <= 480 - ORIGIN[1], (name, split, model, x, top, size)
+            assert model + 1 == int(c.get("id"))              # the app counts on it (reveal)
+            assert 0 <= x and x + size[0] <= RIGHT[split] and 0 <= top and top + size[1] <= 480 - ORIGIN[1], (name, split, model, x, top, size)
             im.alpha_composite(pic, (ORIGIN[0] + x, ORIGIN[1] + top))
         d = ImageDraw.Draw(im)
-        d.line([0, 60, RIGHT[split], 60], fill=(47, 54, 64))
-        d.text((60, 30), title, font=font(24), fill=(244, 246, 248), anchor="lm")
+        if side:                                              # roughly what iDrive has around it; the split screen moves the page only
+            for box, fill in (([0, 0, 400, 480], (18, 24, 24)), ([1255, 0, 1280, 480], (18, 24, 24)), ([490, 72, 562, 126], (190, 24, 34))):
+                d.rectangle(box, fill=fill)
+            d.ellipse([335, 210, 465, 340], fill=(60, 26, 28), outline=(170, 170, 170), width=5)
+        d.line([460 if side else 0, 60, 1255 if side else 1280 if not split else 853, 60], fill=(47, 54, 64))
+        d.text((480 if side else 60, 30), title, font=font(24), fill=(244, 246, 248), anchor="lm")
+        if side and split:
+            continue
         if split:
-            d.rectangle([RIGHT[1], 0, 1280, 480], fill=(15, 18, 22))
+            d.rectangle([853, 0, 1280, 480], fill=(15, 18, 22))
         im.convert("RGB").save(os.path.join(out, name + ("-split" if split else "") + ".png"))
 print("preview: %d pages OK" % len(cases))

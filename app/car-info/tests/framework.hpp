@@ -51,6 +51,7 @@ const size_t kPluginAppStorage = 0x400;
 std::map<unsigned, ActionDelegate> g_action, g_focus;
 std::map<unsigned, unsigned> g_text, g_image;
 std::map<unsigned, bool> g_bool;
+std::map<unsigned, int> g_shown;         // component: 1 made visible, 2 enabled, 3 both
 std::map<std::string, CdsDelegate> g_cds;
 std::map<std::string, int> g_gets;
 std::vector<unsigned> g_events;
@@ -71,7 +72,9 @@ public:
     void addHandler(unsigned id, unsigned kind, const ActionDelegate& d) { assert(kind == 1); g_focus[id] = d; }
     void triggerEvent(unsigned id) { g_events.push_back(id); }
     void updateModel(unsigned id, const TextID& t) { g_text[id] = t.id; }
-    void updateModel(unsigned id, const ImageID& i) { g_image[id] = i.id; ++g_sent; }
+    // iDrive shows a changing picture only in a place that was made visible first (issue 1)
+    void updateModel(unsigned id, const ImageID& i) { assert(g_shown[id + 1] == 3); g_image[id] = i.id; ++g_sent; }
+    void setProperty(unsigned id, unsigned property, const Parcel& p) { assert(p.value && (property == 1 || property == 3)); g_shown[id] |= property == 3 ? 1 : 2; }
     void updateModel(unsigned id, bool v) { g_bool[id] = v; }
     void post(Runnable* r, unsigned) { assert(!g_posted); g_posted = r; }    // never two ticks at once
     void cdsAddPropertyChangedEventHandler(BasicString<char>& p, unsigned, const CdsDelegate& d) { assert(!g_cds.count(p.m_data)); g_cds[p.m_data] = d; }

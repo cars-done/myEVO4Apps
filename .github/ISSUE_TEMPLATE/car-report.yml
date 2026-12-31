@@ -21,7 +21,7 @@ body:
     validations: {required: true}
   - type: input
     id: version
-    attributes: {label: Version of this project, placeholder: "0.2.1 beta"}
+    attributes: {label: Version of this project, placeholder: "0.2.2 beta"}
     validations: {required: true}
   - type: checkboxes
     id: tried
@@ -32,7 +32,7 @@ body:
         - label: Connection test
         - label: Exhaust flap
         - label: xDrive
-        - label: Tuned engine
+        - label: Engine tuning
         - label: Diesel particulate filter
         - label: Snow and rain
   - type: dropdown
