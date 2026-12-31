@@ -237,6 +237,39 @@ static void values() {
         c.did.erase(0x4CF0); r.go(70000); CHECK(r.v(sBoost) == kUnknown && r.v(sBoostWant) == kUnknown);      // without the air outside there is no boost
     }
     { Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); c.did[0x46F0] = hex("FF"); Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); c.did[0x46F0] = hex("00"); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); }
+    for (int n = 0; n < 8; ++n) {   // issue 3: every correction is 0. Then the learned ones count, if there are any; with four and with six cylinders, by list and plainly
+        const bool six = n & 1, newest = n & 2, some = n & 4;
+        const uint32_t index = newest ? 0x0F1FE8 : 0x0F1F90;
+        Car c = passed(index); c.plain = newest; engineValues(c, index);
+        for (int i = 0; i < 6; ++i) c.did[0x5570 + i] = newest ? be16(32767) : hex("7F FF");
+        static const double kLearned[] = {.31, 0, -.27, 1.05, .4, -.4};
+        for (int i = 0; i < 6; ++i) {
+            const double x = some && (i < 4 || six) ? kLearned[i] : 0;
+            c.did[0x5598 + i] = newest ? be16((x + 327.67) * 100) : be16((x + 50) * 65535 / 100);
+        }
+        Run r(c, kPageInjection); r.go(40000);
+        for (int i = 0; i < 6; ++i) {
+            const int x = some ? (int)(kLearned[i] * 100 + (kLearned[i] < 0 ? -.5 : .5)) : 0;
+            CHECK(r.v(sCylinder100 + i) == (i < 4 || (some && six) ? x : (int)kUnknown));
+        }
+        CHECK(r.v(sRail) == 812);
+        c.did[0x5571] = newest ? be16(32767 + 90) : be16((.9 + 100) * 65535 / 200); r.go(30000);      // as soon as there is one of the usual kind, those count again
+        CHECK(r.v(sCylinder100) == 0 && r.v(sCylinder100 + 1) == 90);
+    }
+    {   // the alternator's load: the better value where the unit has it, and 0 is none while the alternator gives current
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); c.did[0x425A] = hex("00 00"); Run r(c, kPageBattery); r.go(8000);
+        CHECK(r.v(sAlternator) == 46 && r.v(sLoad) == kUnknown);
+        c.did[0x5356] = be16(57 / .005); r.go(40000); CHECK(r.v(sLoad) == 57);
+        c.did[0x5356] = hex("00 00"); r.go(8000); CHECK(r.v(sLoad) == kUnknown);
+        c.did[0x4290] = hex("00"); r.go(8000); CHECK(r.v(sLoad) == 0);                       // engine off
+        c.did[0x5356] = hex("FF F0"); c.did[0x425A] = be16(38 / .0030518); r.go(8000); CHECK(r.v(sLoad) == 38);
+        c.did[0x4286] = be16((-27 + 200) / .08); r.go(3000); CHECK(r.v(sAmpere10) == 270);   // charging, as in the log of issue 3
+    }
+    {   // rail pressure has to move on that page too, whatever else is asked for
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); for (int i = 0; i < 6; ++i) c.did[0x5570 + i] = hex("7F FF"), c.did[0x5598 + i] = hex("7F FF");
+        Run r(c, kPageInjection); r.go(10000);
+        for (int i = 0; i < 20; ++i) { c.did[0x4748] = be16((400 + 50 * i) / .04577707); r.go(1500); CHECK(r.v(sRail) == 400 + 50 * i); }
+    }
     {   // no answer: every value goes, and comes back
         Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); Run r(c, kPageBattery); r.go(4000); CHECK(r.v(sVolt10) == 143);
         c.silentAfter = 0; r.go(5000); CHECK(r.v(sVolt10) == kUnknown && r.v(sAlternator) == kUnknown); c.silentAfter = -1; r.go(6000); CHECK(r.v(sVolt10) == 143);

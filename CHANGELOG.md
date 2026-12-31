@@ -2,16 +2,29 @@
 
 | Version | State |
 |---|---|
-| 0.3 beta | Tested on a PC, not in a car yet |
-| 0.2.3 beta | Tested on a PC, not in a car yet |
+| 0.3.1 beta | Tested on a PC only so far |
+| 0.3 beta | Tested in a car, with the faults that 0.3.1 is for ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). In a second car the apps for diesels are not in the menu, cause not known yet ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
+| 0.2.3 beta | No report on this version itself. Its fix for the missing values works in 0.3 ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)) |
 | 0.2.2 beta | One report from a car: page width and menu are right, values still missing ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
 
+## 0.3.1 beta
+
+Corrects what the first car with 0.3 showed ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). Not in a car yet.
+
+- **Every line of the connection test can be reached.** iDrive scrolls only as far as something can be selected, and below **Start** nothing could. The same for the last lines of Car Info and Snow and rain
+- **Injection is shown completely.** The page had more parts than iDrive draws, so it left out the last ones. Now each page has fewer, and the build stops if one has too many
+- **Cylinders 5 and 6 are only there with six cylinders**, instead of a point without a number
+- **Battery: a minus now means that the battery is being discharged.** It was the other way round
+- **Correction for each cylinder**: if the engine unit keeps all of them at 0, the app now also asks for the values that the engine has learned. Only a car can show whether they are the right ones
+- **Load of the alternator**: a better value where the engine unit has it. A 0 while the alternator gives current is shown as a dash
+- **Larger text and numbers** on Turbo, Injection, Battery, Gearbox oil and Diesel particulate filter
+
 ## 0.3 beta
 
-Tested on a PC, not in a car yet.
+Tested in a car: the four new apps and Car Info show their values there ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)).
 
 - **Four new apps for diesels** (N47, N57, B37, B47, B57), asked for in [discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2). They only read, and each has its own entry:
   - **Turbo**: boost and its target, turbo speed, air mass, intake air, air after the intercooler
@@ -23,7 +36,7 @@ Tested on a PC, not in a car yet.
 
 ## 0.2.3 beta
 
-Tested on a PC, not in a car yet.
+Its fix works in a car, seen with 0.3 ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)).
 
 - **Car Info and Diesel particulate filter showed no values, not even dashes, also with 0.2.2.** Found with the logs of issue 1: the app sent its pictures, but to a kind of place in which iDrive drops them. Now it is the kind that BMW's own menus use
 - The same for the pictures that show the state in Exhaust flap and Engine tuning, and for the map number

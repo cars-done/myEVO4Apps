@@ -469,9 +469,11 @@ void choose(bool& what, const char* file) {
 bool onEngine(void*, const bmw::Parcel&) { choose(g_diesel, "engine.diesel"); return true; }
 bool onTorque(void*, const bmw::Parcel&) { choose(g_nm900, "torque.900"); return true; }
 
+bool nothing(void*, const bmw::Parcel&) { return true; }              // a line of text that is a button, so that iDrive scrolls to it
+
 bool appOnInit(void* self) {
     static const struct { unsigned id, kind; bool (*fn)(void*, const bmw::Parcel&); } kHandlers[] = {
-        {31, 0, &openDials}, {32, 0, &openBars}, {33, 0, &onEngine}, {34, 0, &onTorque}, {35, 0, &openBars}, {36, 0, &openDials},
+        {31, 0, &openDials}, {32, 0, &openBars}, {33, 0, &onEngine}, {34, 0, &onTorque}, {35, 0, &openBars}, {36, 0, &openDials}, {37, 0, &nothing},
         {kMenu, kHandlerFocus, &onMenuFocus}, {kDials, kHandlerFocus, &onDialsFocus}, {kBars, kHandlerFocus, &onBarsFocus}};
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(self);
     for (size_t i = 0; i < sizeof kHandlers / sizeof *kHandlers; ++i) {

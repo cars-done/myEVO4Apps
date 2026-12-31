@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import BLUE, INK, K, LANGS, Book, Pic, write_zip  # noqa: E402
 
-NAME, VERSION = "NbtSnowRain4", "0.3 beta"
+NAME, VERSION = "NbtSnowRain4", "0.3.1 beta"
 TEXTS = [
     ("Title", ["Snow and rain"]),
     ("Switch", ["Snow and rain on the screen"]),
@@ -27,7 +27,7 @@ TEXTS = [
     ("Driving", ["While driving: hidden", "While driving: shown"]),
     ("Pace", ["Pictures per second: -"] + ["Pictures per second: %d" % i for i in range(1, 31)]),
     ("Version", ["Version: " + VERSION])]
-ROWS = [("c", "Switch"), ("l", "Now"), ("-",), ("b", "Weather"), ("b", "Amount"), ("b", "Text"), ("b", "Driving"), ("-",), ("l", "Pace"), ("l", "Version")]
+ROWS = [("c", "Switch"), ("l", "Now"), ("-",), ("b", "Weather"), ("b", "Amount"), ("b", "Text"), ("b", "Driving"), ("-",), ("i", "Pace"), ("i", "Version")]
 STATE = 11
 
 
@@ -80,7 +80,7 @@ def main(out):
             models.append('      <raBoolModel id="%d"/>' % tick)
             consts.append("k%sTick = %d" % (name, tick))
             comps.append('          <checkbox action="%d" id="%d" model="%d" text="%s" textModel="%d"/>' % (a, c, tick, name, m))
-        elif kind == "b":
+        elif kind in "bi":
             comps.append('          <button action="%d" id="%d" model="%d" text="%s"/>' % (a, c, m, name))
         else:
             comps.append('          <label id="%d" model="%d" text="%s"><properties><property id="2" value="false"/></properties></label>' % (c, m, name))

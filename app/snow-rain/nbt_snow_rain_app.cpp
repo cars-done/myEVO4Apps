@@ -388,10 +388,11 @@ void choices() {
         drop("trying");
     }
 }
+bool nothing(void*, const bmw::Parcel&) { return true; }              // a line of text that is a button, so that iDrive scrolls to it
 bool appOnInit(void* self) {
     static const struct { unsigned id, kind; bool (*fn)(void*, const bmw::Parcel&); } kHandlers[] = {
         {kSwitchAction, 0, &onSwitch}, {kWeatherAction, 0, &onWeather}, {kAmountAction, 0, &onAmount}, {kTextAction, 0, &onText},
-        {kDrivingAction, 0, &onDriving}, {kPageState, kHandlerFocus, &onFocus}};
+        {kDrivingAction, 0, &onDriving}, {kPaceAction, 0, &nothing}, {kVersionAction, 0, &nothing}, {kPageState, kHandlerFocus, &onFocus}};
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(self);
     for (size_t i = 0; i < sizeof kHandlers / sizeof *kHandlers; ++i) {
         bmw::ActionDelegate d;

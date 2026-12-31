@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.3 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** 0.1 to 0.3 beta are car tested ([reports from owners](#reports)), 0.3.1 beta not yet, and there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -73,7 +73,8 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 | Head unit | Works? | |
 |---|:---:|---|
-| **NBT Evo with iDrive 4** | ![not tried yet](https://img.shields.io/badge/made%20for%20it%2C%20not%20tried%20yet-d29922?style=flat-square) | Your report would be the first |
+| **NBT Evo with iDrive 4** | ![works](https://img.shields.io/badge/works-2ea44f?style=flat-square) | Software `NBTevo_E16382A` |
+| NBT Evo with iDrive 4, other software | ![no report yet](https://img.shields.io/badge/no%20report%20yet-6e7781?style=flat-square) | It is made for it too. Your report would be the first for your software |
 | NBT Evo with iDrive 5 or 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | The installer stops there and changes nothing |
 | Original NBT, EntryNav2, CIC | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
 
@@ -87,6 +88,16 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | **Snow and rain** | every NBT Evo with iDrive 4 | |
 
 **You also need SSH access to the head unit as root.** This project does not open it for you. Some programs open it only until the head unit restarts. Then open it again each time you need the installer, also for **Save logs**.
+
+<a name="reports"></a>
+### Reports from owners
+
+| Car | Software | Cluster | What was tried |
+|---|---|---|---|
+| BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not seen in a car yet. The correction for each cylinder stayed at 0.00, cause not known yet ([report](../../issues/3)) |
+| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3: Car Info works and shows its values. The five apps for diesels were installed but are not in the menu, cause not known yet. With 0.2.2 the filter was there ([report](../../issues/1)) |
+
+[![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
 
 <a name="install"></a>
 ## <img src="docs/images/icons/install.svg" width="28" align="top" alt=""> Install
@@ -125,7 +136,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | see how full the diesel filter is | **Diesel particulate filter** |
 | see boost, or the air after the intercooler, of a diesel | **Turbo**. Boost is shown above the air pressure outside |
 | see rail pressure, or whether one cylinder needs more fuel than the others | **Injection**, engine warm and idling. Cylinders are in firing order, so 2 is the second one that fires |
-| know whether battery and alternator are fine | **Battery**. A minus means that current flows out of the battery |
+| know whether battery and alternator are fine | **Battery**. A minus means that the battery is being discharged |
 | have snow or rain on the screen | **Snow and rain**: the switch at the top. It stays on until you switch it off, also after a restart |
 | choose what falls | **Snow and rain** > **Weather**: snow, rain or automatic. **Strength** and **Over the menu text** are below it |
 | see it while driving too | **Snow and rain** > **While driving**: shown. For the passenger. It is hidden from 5 km/h if you change nothing |
@@ -151,14 +162,14 @@ It can still go wrong. Do not use the apps that change something if you cannot d
 <a name="not-known"></a>
 ### What is not known yet
 
-0.1 and 0.2 beta are car tested. For these points we have no detailed report yet, and your car may differ:
+For these points we have no report yet, or only [from one or two cars](#reports), and yours may differ:
 
 1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries appear under Vehicle information with every software
-3. Which values arrive in Car Info, and how quickly
+3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
-6. Whether the values of the apps for diesels are right. They are asked for one after the other, so the numbers change about once a second, not faster
+6. Whether the values of the apps for diesels are right with every engine. In one B47 most of them look right, see [the reports](#reports). They are asked for one after the other, so the numbers change about once a second, not faster
 7. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
 
 <a name="troubleshooting"></a>

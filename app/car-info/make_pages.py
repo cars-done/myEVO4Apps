@@ -22,7 +22,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.3 beta"
+NAME, VERSION = "NbtCarInfo4", "0.3.1 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)
@@ -344,7 +344,7 @@ def page_xml(book, menu_icon, icons):
            '  <pluginApp applicationType="VehicleInformation" applicationWeight="202" text="Car Info">', "    <comment/>",
            '    <entryButton action="5" id="1" model="3" imageModel="4">', "      <properties/>", "    </entryButton>",
            "    <actions>", '      <hmiAction id="5" target="10"/>']
-    out += ['      <raAction id="%d"/>' % a for a in (31, 32, 33, 34, 35, 36)]
+    out += ['      <raAction id="%d"/>' % a for a in (31, 32, 33, 34, 35, 36, 37)]
     out += ["    </actions>", "    <models>"]
     out += [text(m, t) for m, t in ((3, 1), (40, 2), (41, 3), (42, 4), (43, 5), (44, 10), (45, 12), (46, 14))]
     out += ['      <imageIdModel id="%d" imageId="%d"/>' % (m, i) for m, i in ((4, menu_icon), (6, icons[1]), (7, icons[0]))]
@@ -355,7 +355,7 @@ def page_xml(book, menu_icon, icons):
             '          <button action="31" id="61" model="40" text="Dials"/>', '          <button action="32" id="62" model="41" text="Bars"/>',
             '          <separator id="63"/>', '          <button action="33" id="64" model="44" text="Engine"/>',
             '          <button action="34" id="65" model="45" text="Torque scale"/>', '          <separator id="66"/>',
-            '          <label id="67" model="46" text="Version"><properties><property id="2" value="false"/></properties></label>',
+            '          <button action="37" id="67" model="46" text="Version"/>',         # a button that does nothing: iDrive scrolls only to what can be selected
             "        </components>", "      </hmiState>"]
     for page, state, action, comp, other in (("dials", 11, 35, 70, 6), ("bars", 12, 36, 71, 7)):
         out += ['      <toolbarHmiState id="%d" parentId="10" text="Performance" textModel="42">' % state, "        <components>"]

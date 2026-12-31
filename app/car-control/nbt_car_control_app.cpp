@@ -303,7 +303,8 @@ void showNumber(const Number& c, int value) {
     }
 }
 
-void showDecimal(const Number& whole, const Number& part, int value) {      // value: times 10 for one cell behind the point, times 100 for two
+// value: times 10 for one cell behind the point, times 100 for two. Without a value there are dashes, or nothing
+void showDecimal(const Number& whole, const Number& part, int value, bool dashes = true) {
     int scale = 1;
     for (int i = 0; i < part.nOdd; ++i) scale *= 10;
     int size = value < 0 ? -value : value, front[8], n = 0;
@@ -312,10 +313,10 @@ void showDecimal(const Number& whole, const Number& part, int value) {      // v
         snprintf(s, sizeof s, "%s%d", value < 0 ? "-" : "", size / scale);
         for (const char* p = s; *p && n < 8; ++p) front[n++] = *p == '-' ? (int)kGlyphMinus : *p - '0';
     }
-    const bool dash = !n || n > whole.nOdd;
+    const bool dash = !n || n > whole.nOdd, none = !n && !dashes;
     if (dash) { front[0] = kGlyphDash; n = 1; }
-    for (int i = 0; i < whole.nOdd; ++i) show(whole.odd[i], i >= whole.nOdd - n ? whole.glyphs[0][front[i - (whole.nOdd - n)]] : kBlank);
-    for (int i = part.nOdd - 1; i >= 0; --i, size /= 10) show(part.odd[i], part.glyphs[0][dash ? (int)kGlyphDash : size % 10]);
+    for (int i = 0; i < whole.nOdd; ++i) show(whole.odd[i], !none && i >= whole.nOdd - n ? whole.glyphs[0][front[i - (whole.nOdd - n)]] : kBlank);
+    for (int i = part.nOdd - 1; i >= 0; --i, size /= 10) show(part.odd[i], none ? (int)kBlank : part.glyphs[0][dash ? (int)kGlyphDash : size % 10]);
 }
 void showGauge(const Gauge& g, int value, int from, int to) {
     const int steps = g.blocks * g.per;
@@ -374,7 +375,8 @@ void drawInjection() {
     showDecimal(kQuantity, kQuantityPart, value(sQuantity10));
     static const Number* const kCylinders[6][2] = {{&kCylinder1, &kCylinder1Part}, {&kCylinder2, &kCylinder2Part}, {&kCylinder3, &kCylinder3Part},
                                                    {&kCylinder4, &kCylinder4Part}, {&kCylinder5, &kCylinder5Part}, {&kCylinder6, &kCylinder6Part}};
-    for (int i = 0; i < 6; ++i) showDecimal(*kCylinders[i][0], *kCylinders[i][1], value(sCylinder100 + i));
+    for (int i = 0; i < 6; ++i) showDecimal(*kCylinders[i][0], *kCylinders[i][1], value(sCylinder100 + i), i < 4);
+    lay(kLastCylinders, value(sCylinder100 + 4) != kUnknown);
 }
 void drawBattery() {
     drawWord(kBatteryWord, sVolt10, sAlternator);
@@ -505,6 +507,7 @@ void onFocus(int state, const bmw::Parcel& p) {
 template <int state> bool focus(void*, const bmw::Parcel& p) { onFocus(state, p); return true; }
 template <int entry> bool openTest(void*, const bmw::Parcel&) { g_open = entry; startTick(); return true; }
 template <int what, int value> bool press(void*, const bmw::Parcel&) { command(what, value); draw(); return true; }
+bool nothing(void*, const bmw::Parcel&) { return true; }              // a line of text that is a button, so that iDrive scrolls to it
 void keep(const char* file, bool yes) { if (yes) put(file); else drop(file); }
 bool onFlapType(void*, const bmw::Parcel&) {
     if (g_status.v[sFlap] != kCarDecides) return true;             // not while one is held
@@ -572,6 +575,12 @@ bool appOnInit(void* self) {
         d.stub = kHandlers[i].fn;
         if (kHandlers[i].kind) app->addHandler(kHandlers[i].id, kHandlers[i].kind, d);
         else app->addHandler(kHandlers[i].id, d);
+    }
+    for (size_t i = 0; i < sizeof kIdleActions / sizeof *kIdleActions; ++i) {
+        bmw::ActionDelegate d;
+        d.object = self;
+        d.stub = &nothing;
+        app->addHandler(kIdleActions[i], d);
     }
     const bool ok = reinterpret_cast<OnInitFn>(g_base[2 + kSlotOnInit])(self);
     g_wish.seq = (int)(nowMs() & 0xFFFFFF) + 1;                    // not a number the program knows from an iDrive before this one

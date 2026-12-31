@@ -90,12 +90,13 @@ private:
     int lastSince_, drops_;                  // regeneration: see filterTick
     bool burning_, blocked_;
     uint32_t hotMs_, doneMs_;
-    enum { kValues = 22 };
+    enum { kValues = 29 };
     uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the diesel's values: when each was asked for last, the page's last turn, no answer since
     bool refused_[kValues], brief_;                        // brief_: only what gets no answer goes into the log
     uint32_t toldMs_[kValues + 1];                        // for brief(): each value, and the filter's round
     unsigned char toldTimes_[kValues + 1];
-    int valuesPage_, boostNow_, boostWant_, outside_, cylinder_[6];
+    int valuesPage_, boostNow_, boostWant_, outside_, cylinder_[6], learned_[6], excited_, load_;
+    bool six_;                                            // a six-cylinder engine: its fifth or sixth has had a correction
 };
 }  // namespace control
 #endif

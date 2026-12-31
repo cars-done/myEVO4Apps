@@ -19,7 +19,7 @@ If something is broken, use the form [**Bug report**](../../issues/new?template=
 
 | What | Why |
 |---|---|
-| The connection test | Nobody knows yet whether iDrive 4 lets a program reach the car's control units. A photo of the result answers it, also if it fails |
+| The connection test | It passes with `NBTevo_E16382A`. Nobody knows yet about other software. A photo of the result answers it, also if it fails |
 | Vacuum flaps: N54, N55, N20, N63, S63, N74 | "Open" and "Close" may be the wrong way round |
 | MHD, BM3, MGFlasher | Not tried from a head unit. MGFlasher is the least certain |
 | Diesels: N47, N57, B37, B47, B57 | Whether the values of the five apps for diesels are right, and which show a dash |

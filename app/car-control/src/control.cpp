@@ -29,7 +29,7 @@ bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why =
 Control::Control(Link& link, World& world)
     : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
       driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0),
-      valuesMs_(0), quietMs_(0), valuesPage_(kPageNone) {
+      valuesMs_(0), quietMs_(0), valuesPage_(kPageNone), six_(false) {
     memset(&flap_, 0, sizeof flap_);
     memset(toldMs_, 0, sizeof toldMs_);
     memset(toldTimes_, 0, sizeof toldTimes_);
@@ -584,12 +584,12 @@ void Control::valuesForget() {
     memset(askedMs_, 0, sizeof askedMs_);
     memset(refused_, 0, sizeof refused_);
     quietMs_ = 0;
-    boostNow_ = boostWant_ = outside_ = kUnknown;
-    for (int i = 0; i < 6; ++i) cylinder_[i] = kUnknown;
+    boostNow_ = boostWant_ = outside_ = excited_ = load_ = kUnknown;
+    for (int i = 0; i < 6; ++i) cylinder_[i] = learned_[i] = kUnknown;
     for (int i = sBoost; i <= sGearboxOil; ++i) st_.v[i] = kUnknown;
 }
 void Control::valuesTick(int page) {
-    enum { kOutside = -1, kNow = -2, kWanted = -3 };       // fields that are not shown as they are
+    enum { kOutside = -1, kNow = -2, kWanted = -3, kExcited = -4, kRawLoad = -5, kLearned = -20 };       // fields that are not shown as they are; kLearned and the five after it
     static const struct { int page, field; unsigned id; int bytes; double per, plus; uint32_t every; } k[kValues] = {
         {kPageTurbo, kOutside, 0x4CF0, 2, .03051804, 0, 60000}, {kPageTurbo, kNow, 0x4841, 2, .15259022, 0, 400}, {kPageTurbo, kWanted, 0x42C8, 2, .09155413, 0, 800},
         {kPageTurbo, sTurboRpm, 0x4D67, 2, 3.81475547, 0, 1200}, {kPageTurbo, sAirMass, 0x47DC, 2, .1, 0, 1200}, {kPageTurbo, sIntake, 0x4846, 2, .1, -273.14, 5000},
@@ -598,19 +598,33 @@ void Control::valuesTick(int page) {
         {kPageInjection, sCylinder100, 0x5570, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 1, 0x5571, 2, .30518044, -10000, 2500},
         {kPageInjection, sCylinder100 + 2, 0x5572, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 3, 0x5573, 2, .30518044, -10000, 2500},
         {kPageInjection, sCylinder100 + 4, 0x5574, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 5, 0x5575, 2, .30518044, -10000, 2500},
-        {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 1000}, {kPageBattery, sAmpere10, 0x4286, 2, .8, -2000, 1000}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
-        {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 1500}, {kPageBattery, sLoad, 0x425A, 2, .0030518, 0, 1500},
+        {kPageInjection, kLearned, 0x5598, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 1, 0x5599, 2, .15259022, -5000, 4000},
+        {kPageInjection, kLearned + 2, 0x559A, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 3, 0x559B, 2, .15259022, -5000, 4000},
+        {kPageInjection, kLearned + 4, 0x559C, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 5, 0x559D, 2, .15259022, -5000, 4000},
+        {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 1000}, {kPageBattery, sAmpere10, 0x4286, 2, -.8, 2000, 1000}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
+        {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 1500}, {kPageBattery, kExcited, 0x5356, 2, .005, 0, 1500}, {kPageBattery, kRawLoad, 0x425A, 2, .0030518, 0, 1500},
         {kPageGearbox, sGearboxOil, 0x46F0, 1, 1, -40, 2000}};
     const uint32_t now = world_.now();
     if (page != valuesPage_ || now - valuesMs_ > (uint32_t)kFreshMs) valuesForget();      // what was shown long ago is not now
     valuesPage_ = page;
     valuesMs_ = mark(now);
     if (quietMs_ && now - quietMs_ < 1500) return;
+    // The car of issue 3 kept every correction at 0: then the learned ones are asked for too, and shown if there are any. What says nothing is asked for less often
+    bool told = true, some = false;
+    for (int i = 0; i < kValues; ++i)
+        if (k[i].field >= sCylinder100 && k[i].field <= sCylinderLast) {
+            told = told && askedMs_[i];
+            some = some || (cylinder_[k[i].field - sCylinder100] != kUnknown && cylinder_[k[i].field - sCylinder100]);
+        }
     int next = -1;
     double most = 1;
     for (int i = 0; i < kValues && most < 1e9; ++i) {
         if (k[i].page != page) continue;
-        const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / (refused_[i] ? 30000 : k[i].every) : 1e9;
+        const int f = k[i].field, cylinder = f >= sCylinder100 && f <= sCylinderLast ? f - sCylinder100 : f >= kLearned && f < kLearned + 6 ? f - kLearned : -1;
+        if (cylinder >= 0 && f < 0 && (!told || some)) continue;
+        if (f == kRawLoad && excited_ != kUnknown) continue;       // the other one is the better
+        const uint32_t every = refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && f >= 0 && told && !some ? 10000 : k[i].every;
+        const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / every : 1e9;
         if (late >= most) { most = late; next = i; }
     }
     if (next < 0) return;
@@ -619,7 +633,7 @@ void Control::valuesTick(int page) {
     double per = k[next].per, plus = k[next].plus;
     if (field == kNow && isEarlyDde7(engine_->index)) per = .09155413;
     if (engine_->family == kDde8 && field == sQuantity10) { per = .1; plus = -3276.7; }
-    if (engine_->family == kDde8 && field >= sCylinder100 && field <= sCylinderLast) { per = 1; plus = -32767; }
+    if (engine_->family == kDde8 && ((field >= sCylinder100 && field <= sCylinderLast) || (field >= kLearned && field < kLearned + 6))) { per = 1; plus = -32767; }
     const uint32_t before = silentMs_;
     unsigned raw = 0;
     brief_ = brief(toldMs_[next], toldTimes_[next]);
@@ -640,13 +654,25 @@ void Control::valuesTick(int page) {
     if (field == kOutside) outside_ = value;
     else if (field == kNow) boostNow_ = value;
     else if (field == kWanted) boostWant_ = value;
+    else if (field == kExcited) excited_ = value > 100 ? (int)kUnknown : value;
+    else if (field == kRawLoad) load_ = value;
     else if (field >= sCylinder100 && field <= sCylinderLast) cylinder_[field - sCylinder100] = value;
+    else if (field >= kLearned && field < kLearned + 6) learned_[field - kLearned] = value;
     else st_.v[field] = value;
     st_.v[sBoost] = boostNow_ == kUnknown || outside_ == kUnknown ? kUnknown : boostNow_ - outside_;
     st_.v[sBoostWant] = boostWant_ == kUnknown || outside_ == kUnknown ? kUnknown : boostWant_ - outside_;
     // The same unit is on engines with four and with six cylinders. On four the last two stay 0 or are refused: they are shown only once there is something
-    const bool six = (cylinder_[4] != kUnknown && cylinder_[4]) || (cylinder_[5] != kUnknown && cylinder_[5]);
-    for (int i = 0; i < 6; ++i) st_.v[sCylinder100 + i] = i < 4 || six ? cylinder_[i] : (int)kUnknown;
+    bool plain = false, learned = false;
+    for (int i = 0; i < 6; ++i) {
+        plain = plain || (cylinder_[i] != kUnknown && cylinder_[i]);
+        learned = learned || (learned_[i] != kUnknown && learned_[i]);
+    }
+    const int* c = !plain && learned ? learned_ : cylinder_;
+    six_ = six_ || (c[4] != kUnknown && c[4]) || (c[5] != kUnknown && c[5]);
+    for (int i = 0; i < 6; ++i) st_.v[sCylinder100 + i] = i < 4 || six_ ? c[i] : (int)kUnknown;
+    // An alternator that gives current is not without load: 0 is no value then (issue 3)
+    const int load = excited_ != kUnknown ? excited_ : load_;
+    st_.v[sLoad] = !load && st_.v[sAlternator] > 5 ? (int)kUnknown : load;
 }
 
 // ---- the page's wishes ----

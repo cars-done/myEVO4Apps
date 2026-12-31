@@ -30,7 +30,7 @@ assert all(e.get("action") in actions for t in ("button", "checkbox", "entryButt
 assert all(m.get("textId") in texts for m in models.values() if m.tag == "textIdModel")
 assert all(int(m.get("imageId")) in have for m in models.values() if m.tag == "imageIdModel")
 code = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "nbt_snow_rain_app.cpp"), encoding="utf-8").read()
-assert code.count("Action, 0, &on") == len(actions) - 1
+assert code.count("Action, 0, &on") + code.count("Action, 0, &nothing") == len(actions) - 1
 font = lambda n: ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../car-info/fonts/UbuntuSans.ttf"), n)
 manifest = ET.parse(os.path.join(folder, NAME + ".manifest")).getroot()
 assert manifest.find(".//id").text == "218"

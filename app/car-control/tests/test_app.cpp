@@ -215,8 +215,10 @@ int main() {
         run(40); dump("injection", sInjectionPage);
         CHECK(reads(kInjectionDial) == "812" && reads(kRailWant) == "820" && reads(kQuantity, &kQuantityPart) == "18.4" && litOf(kInjectionRing) == 16);
         CHECK(reads(kCylinder1, &kCylinder1Part) == "0.25" && reads(kCylinder2, &kCylinder2Part) == "-0.12" && reads(kCylinder3, &kCylinder3Part) == "0.00" &&
-              reads(kCylinder4, &kCylinder4Part) == "-1.40" && reads(kCylinder5, &kCylinder5Part) == "-.--" && reads(kCylinder6, &kCylinder6Part) == "-.--");
+              reads(kCylinder4, &kCylinder4Part) == "-1.40" && reads(kCylinder5, &kCylinder5Part) == "." && reads(kCylinder6, &kCylinder6Part) == "." && !lies(kLastCylinders));
         c.did[0x4748] = be16(1650 / .04577707); run(20); CHECK(reads(kInjectionDial) == "1650");
+        engineValues(c, 0x0F1F90, true); run(150); dump("injection-six", sInjectionPage);
+        CHECK(reads(kCylinder5, &kCylinder5Part) == "0.50" && reads(kCylinder6, &kCylinder6Part) == "-0.50" && lies(kLastCylinders));
         go(sInjectionPage, sBatteryPage); run(20); dump("battery", sBatteryPage);
         CHECK(reads(kBatteryDial, &kBatteryDialPart) == "14.3" && reads(kAmpere, &kAmperePart) == "-12.5" && reads(kBatteryTemp) == "19" && reads(kAlternator) == "46" && reads(kLoad) == "38");
         go(sBatteryPage, sGearboxPage); run(10); dump("gearbox", sGearboxPage);

@@ -1,6 +1,6 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.3 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. It is car tested, also 0.3 beta ([reports from owners](../../README.md#reports)). For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
@@ -27,6 +27,9 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 - An app can have exactly one top page, and a page belongs to one app. So each of the eight has a connection test page of its own; all show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
 - The app framework is the one of 2015. The slots of its virtual table are compared with the framework's own functions at load. On other software there is then no entry, instead of a wrong call
   inside iDrive.
+- iDrive draws only about 60 parts on a page and leaves out the rest without a word: part 58 was there in a car, part 62 not. So all that never changes on a page is one picture, and
+  `make_control_pages.py` stops at more than 58.
+- iDrive scrolls only as far as something can be selected, and a `<label>` cannot be. So a line of text below the last button is a `<button>` that does nothing.
 - iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
 - The pages are pictures and rows of text, made on the PC. The app only says which picture or text belongs in which place, and only for what has changed.
 - A place for a changing picture is an `imageIdModel` with an empty picture at first: it takes a picture by its number (`ImageID`). A `raImageModel` takes only a picture's data. iDrive drops a number there, so up to 0.2.2 beta no value was seen.
@@ -55,7 +58,10 @@ They come from iDrive's own data service. **(open)**: whether engine speed and t
 - Older diesels refuse the plain question and want a reading list, which takes about 0.2 s for each value (seen in a car).
 - Boost is the pressure before the engine minus the air pressure outside. Without one of the two there is a dash.
 - The scale of a value can differ from unit to unit (`valuesTick` in `control.cpp`): boost on the older DDE 7, quantity and correction on the DDE 8. **(open)**: whether every scale is right in a car.
-- One unit is built into engines with four and with six cylinders. Cylinders 5 and 6 show a dash until one of them has a correction.
+- One unit is built into engines with four and with six cylinders. Cylinders 5 and 6 are hidden until one of them has a correction.
+- In one car every correction was 0. Then the learned ones (`5598` to `559D`) are asked for too, and shown if there are any **(open)**.
+- The current of the battery is turned around: the unit counts what flows out as plus (seen in a car).
+- The load of the alternator is `5356` where the unit has it, else `425A`. The second one was 0 in a car whose alternator gave current, so a 0 is then a dash.
 - A value that the unit refuses is a dash, and is asked for again after 30 s.
 
 ## The way to the control units

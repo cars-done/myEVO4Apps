@@ -1,6 +1,6 @@
 # What to try in a car
 
-**0.1 and 0.2 beta are car tested.** 0.3 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**0.1 to 0.3 beta are car tested, 0.3.1 beta not yet:** [reports from owners](README.md#reports). There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -21,7 +21,7 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 |---|---|---|
 | B1 | Engine running, open Exhaust flap, xDrive or Engine tuning and wait 10 seconds | The first line says that the car is connected |
 | B2 | Open each app and take a photo | The picture on the right is in its place and covers no text |
-| B3 | Press the first line, in the apps for diesels the button at the side: the connection test. Then Start. Take a photo of the result | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
+| B3 | Press the first line, in the apps for diesels the button at the side: the connection test. Then Start. Take a photo of the result, then turn the knob to the last line | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
 | B4 | Go back and open another of these apps | Its first line says that the test has passed |
 | B5 | Save the logs before the next restart | The zip has `nbt-car-control.log` |
 
@@ -34,8 +34,8 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 | C1 | A diesel, engine running, open Diesel particulate filter | Soot, exhaust temperature, pressure and distances make sense. Compare with another app if you have one |
 | C2 | Look at it again while the car burns off soot (the passenger, on a drive) | "Soot is being burned off now", and the filter glows |
 | C3 | Turbo, engine idling, then the passenger on a drive | Boost is near 0 at idle and close to its target under load. The air temperatures make sense |
-| C4 | Injection, engine warm and idling | Rail pressure is close to its target. With four cylinders 5 and 6 show dashes |
-| C5 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. The current changes when you switch on the heated rear window |
+| C4 | Injection, engine warm and idling | Rail pressure is close to its target. 5 and 6 are only there with six cylinders. **Is every correction 0.00? Then please send the logs** |
+| C5 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. Engine off, the current has a minus. It changes when you switch on the heated rear window |
 | C6 | Gearbox oil, after a drive | A sensible temperature, or a dash. Tell us which gearbox you have |
 
 **D. Exhaust flap. It changes something in the car**

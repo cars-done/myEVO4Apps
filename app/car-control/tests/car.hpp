@@ -146,7 +146,7 @@ static void engineValues(Car& c, uint32_t index, bool six = false) {
         const double x = i < 0 ? 18.4 : cylinders[i];
         c.did[i < 0 ? 0x45D4 : 0x5570 + i] = newest ? be16((x + 327.67) * 100) : be16((x + 100) * 65535 / 200);
     }
-    c.did[0x428D] = be16((14.3 - 6) / .00025); c.did[0x4286] = be16((-12.5 + 200) / .08); c.did[0x428C] = be16((19 + 50) / .00923705);
+    c.did[0x428D] = be16((14.3 - 6) / .00025); c.did[0x4286] = be16((12.5 + 200) / .08); c.did[0x428C] = be16((19 + 50) / .00923705);
     c.did[0x4290] = hex("2E"); c.did[0x425A] = be16(38 / .0030518); c.did[0x46F0] = hex("7C");
 }
 static Car passed(uint32_t index) { Car k(index); k.saved = true; k.savedIndex = index; k.savedWay = kByMost; return k; }

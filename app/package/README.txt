@@ -1,8 +1,8 @@
-MYEVO4APPS 0.3 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.3.1 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Ten new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.3 beta was tested on a PC only.
+  This is a beta. 0.1 to 0.3 beta are car tested, but not with every engine, tune and software. 0.3.1 beta was tested on a PC only.
   Car Info and the apps for diesels (filter, Turbo, Injection, Battery, Gearbox oil) only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
@@ -70,8 +70,8 @@ TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   4. Diesel: open "Diesel particulate filter", "Turbo", "Injection", "Battery" and "Gearbox oil". Do the values make sense? Which show a dash?
   5. Save the logs (see below) before the next restart.
 
-  IF THE RESULT IS NOT "PASSED", STOP HERE and send photo and logs. That helps just as much: whether iDrive 4 reaches the
-  control units at all is the biggest open question. Also if it has passed: best send this first and wait for an answer before test 3.
+  IF THE RESULT IS NOT "PASSED", STOP HERE and send photo and logs. That helps just as much: whether your software
+  reaches the control units is the biggest open question. Also if it has passed: best send this first and wait for an answer before test 3.
 
 TEST 3: CHANGING SOMETHING
   Only after "passed", and only what your car has. Outdoors, standing, gear in P, parking brake on, engine running.

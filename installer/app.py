@@ -36,7 +36,7 @@ CONTACT = (('WhatsApp', 'https://wa.me/359895653175', '#25d366'), ('Viber', 'vib
 
 PARKED = ('Restart the head unit%s?\n\nThe screen goes dark for about a minute, and there are no parking sensors and no reversing camera until it '
           'is back.\n\nOnly say Yes if the car is parked, with the gear in P.')
-UNPROVEN = 'This is a beta. 0.1 and 0.2 beta are car tested, 0.3 beta so far only on a PC. You can remove the apps again.'
+UNPROVEN = 'This is a beta. 0.1 to 0.3 beta are car tested, 0.3.1 beta so far only on a PC. You can remove the apps again.'
 CAREFUL = ('%s can change something in the car. Until the connection test has passed in your car, these apps only read. Do not use them if you '
            'cannot do without the car, or if you cannot read and clear its fault memory. Never use them while you drive yourself.')
 WELCOME = '''Before you start:
