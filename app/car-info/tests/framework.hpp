@@ -72,7 +72,7 @@ public:
     void addHandler(unsigned id, unsigned kind, const ActionDelegate& d) { assert(kind == 1); g_focus[id] = d; }
     void triggerEvent(unsigned id) { g_events.push_back(id); }
     void updateModel(unsigned id, const TextID& t) { g_text[id] = t.id; }
-    // iDrive shows a changing picture only in a place that was made visible first (issue 1)
+    // a place is made visible and enabled before its first picture, as in BMW's plug-in
     void updateModel(unsigned id, const ImageID& i) { assert(g_shown[id + 1] == 3); g_image[id] = i.id; ++g_sent; }
     void setProperty(unsigned id, unsigned property, const Parcel& p) { assert(p.value && (property == 1 || property == 3)); g_shown[id] |= property == 3 ? 1 : 2; }
     void updateModel(unsigned id, bool v) { g_bool[id] = v; }

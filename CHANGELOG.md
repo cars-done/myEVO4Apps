@@ -2,16 +2,24 @@
 
 | Version | State |
 |---|---|
-| 0.2.2 beta | Tested on a PC, not in a car yet |
+| 0.2.3 beta | Tested on a PC, not in a car yet |
+| 0.2.2 beta | One report from a car: page width and menu are right, values still missing ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
 
+## 0.2.3 beta
+
+Tested on a PC, not in a car yet.
+
+- **Car Info and Diesel particulate filter showed no values, not even dashes, also with 0.2.2.** Found with the logs of issue 1: the app sent its pictures, but to a kind of place in which iDrive drops them. Now it is the kind that BMW's own menus use
+- The same for the pictures that show the state in Exhaust flap and Engine tuning, and for the map number
+
 ## 0.2.2 beta
 
-Tested on a PC, not in a car yet. From the first report of a car owner (issue 1):
+From the first report of a car owner (issue 1):
 
-- **Car Info and Diesel particulate filter showed no values, not even dashes.** Every place is now made visible before it gets its picture, as BMW's own menus do it. This is the most likely cause; a car has to show it
+- **Car Info and Diesel particulate filter showed no values, not even dashes.** Every place is now made visible before it gets its picture. This was not the cause: see 0.2.3
 - **The same pages were shifted to the right and cut off.** They are drawn anew and fit beside the button at the side
 - **Apps that were not chosen were still in the menu, without an icon.** Now the installer leaves them out completely. To clean up, run the installer once more with your choice
 - Tuned engine is now called **Engine tuning**

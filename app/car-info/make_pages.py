@@ -22,7 +22,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.2.2 beta"
+NAME, VERSION = "NbtCarInfo4", "0.2.3 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)
@@ -101,10 +101,11 @@ class Book:
 
     def place(self, page, x, y, size, still=None):
         """A picture's place. x: one number, or (full width, split screen), None = not there. still: a picture that never changes.
-        The image's number is that of its model + 1: the apps count on it."""
+        The image's number is that of its model + 1: the apps count on it.
+        A changing place is an imageIdModel too, empty at first: only that kind takes a picture by its number (ImageID), and so BMW's own
+        page does it. A raImageModel takes nothing but the picture's data; iDrive drops a number without a word (issue 1)."""
         model, comp = self.number(), self.number()
-        self.models.append('<imageIdModel id="%d" imageId="%d"/>' % (model, still) if still else
-                           '<raImageModel id="%d"/>' % model)
+        self.models.append('<imageIdModel id="%d" imageId="%d"/>' % (model, still or self.blank))
         x0, x1 = [AWAY if v is None else round(v) + LEFT[i] for i, v in enumerate(x if isinstance(x, tuple) else (x, x))]
         self.places[page].append((comp, model, x0, x1, round(y), size))
         return model

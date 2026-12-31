@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.2.2 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.2.3 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get

@@ -98,9 +98,13 @@ for name, page, shown, pics in cases:
                     x = int(a.get("value"))
             if x == -1400:                                   # not in this layout
                 continue
-            pic = models[model].get("imageId") if models[model].tag == "imageIdModel" else pics.get(model)
-            assert pic, "%s: nothing was sent to place %d" % (name, model)
-            pic = have[int(pic)]
+            assert models[model].tag == "imageIdModel", "iDrive takes no picture by its number in a raImageModel (issue 1)"
+            pic = have[int(models[model].get("imageId"))]
+            if pic.size == (2, 2):                           # empty at first: the app has to send one
+                assert model in pics, "%s: nothing was sent to place %d" % (name, model)
+                pic = have[pics[model]]
+            else:
+                assert model not in pics, "%s: a picture was sent to the fixed place %d" % (name, model)
             if pic.size == (2, 2):
                 continue
             assert pic.size == size, (model, pic.size, size)

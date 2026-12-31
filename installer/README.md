@@ -1,6 +1,6 @@
 # The Windows installer
 
-Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2.2 beta, tested with a pretend head unit only. 0.1 and 0.2 beta are car tested.
+Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2.3 beta, tested with a pretend head unit only. 0.1 and 0.2 beta are car tested.
 
 | File | What |
 |---|---|

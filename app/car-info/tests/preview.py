@@ -20,7 +20,10 @@ root = ET.parse(os.path.join(folder, "NbtCarInfo4.xml")).getroot()
 z = zipfile.ZipFile(os.path.join(folder, "NbtCarInfo4_ALL_Images.zip"))
 have = {int(n[:-4]): Image.open(io.BytesIO(z.read(n))).convert("RGBA") for n in z.namelist()}
 still = {int(m.get("id")): int(m.get("imageId")) for m in root.iter("imageIdModel")}
-changing = {int(m.get("id")) for m in root.iter("raImageModel")}
+assert not list(root.iter("raImageModel")), "iDrive takes no picture by its number there (issue 1)"
+empty = min(i for i in have if have[i].size == (2, 2))
+changing = {m for m, i in still.items() if i == empty}
+still = {m: i for m, i in still.items() if i != empty}
 ids = [int(e.get("id")) for p in ("models", "events", "actions") for e in root.find("pluginApp/" + p)]
 ids += [int(e.get("id")) for s in root.iter("hmiStates") for e in s.iter() if e.tag in ("image", "button", "label", "separator", "hmiState", "toolbarHmiState")]
 assert len(ids) == len(set(ids)), "a number is used twice"
@@ -50,6 +53,7 @@ for line in open(dump):
         m, i = map(int, line.split())
         now[m] = i
 for name, page, shown in cases:
+    assert shown and set(shown) <= changing, "a picture was sent to something that is no changing place"
     state = next(s for s in root.iter("toolbarHmiState") if s.get("id") == page)
     for split in (1, 0):                    # the split screen moves the page only: it is checked, not drawn
         im = Image.new("RGBA", (1280, 480), (8, 10, 13, 255))

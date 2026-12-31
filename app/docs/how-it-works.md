@@ -1,6 +1,6 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.2 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.3 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
@@ -29,7 +29,8 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
   inside iDrive.
 - iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
 - The pages are pictures and rows of text, made on the PC. The app only says which picture or text belongs in which place, and only for what has changed.
-- A place without a picture of its own is made visible and enabled before it gets its first one, as BMW's own plug-in does **(open)**.
+- A place for a changing picture is an `imageIdModel` with an empty picture at first: it takes a picture by its number (`ImageID`). A `raImageModel` takes only a picture's data. iDrive drops a number there, so up to 0.2.2 beta no value was seen.
+- Such a place is made visible and enabled before it gets its first picture, as BMW's own plug-in does.
 - A page with a button at the side is moved to the right by iDrive. What is seen of it ends at X = 660 (seen in a car), so these pages are 560 wide.
 
 **Guards.** Files in the entry's own folder:

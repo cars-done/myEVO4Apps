@@ -1,6 +1,6 @@
 # What to try in a car
 
-**0.1 and 0.2 beta are car tested.** 0.2.2 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**0.1 and 0.2 beta are car tested.** 0.2.3 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.

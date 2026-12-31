@@ -269,8 +269,8 @@ void line(int model, int text) {
     g_app->updateModel(model, bmw::TextID(text));
 }
 int within(int v, int n) { return v < 0 || v >= n ? 0 : v; }
-// A place that begins without a picture has to be made visible and enabled before it gets one, as BMW's own plug-in does each time.
-// Without it the car showed no changing picture at all (issue 1). The image's number is that of its model + 1 (../car-info/make_pages.py, place).
+// A place is made visible and enabled before it gets its first picture, as BMW's own plug-in does each time.
+// The image's number is that of its model + 1 (../car-info/make_pages.py, place).
 void reveal(int model) {
     enum { kEnabled = 1, kVisible = 3 };
     g_app->setProperty(model + 1, kVisible, bmw::Parcel(true));
