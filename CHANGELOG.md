@@ -2,8 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.3.2 beta | Tested on a PC only so far |
-| 0.3.1 beta | Tested on a PC only so far. With six or more of the eight apps that talk with the car, they may be missing in the menu: 0.3.2 is for that |
+| 0.3.2 beta | Car tested: all installed apps are in the menu and work ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)). A second car probably has it too, and all that was tried works there ([issue 4](https://github.com/cars-done/myEVO4Apps/issues/4)) |
+| 0.3.1 beta | No report on this version itself. With six or more of the eight apps that talk with the car, they may be missing in the menu: 0.3.2 is for that |
 | 0.3 beta | Tested in a car, with the faults that 0.3.1 is for ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). In a second car the five apps for diesels were not in the menu, because together they are too large for iDrive ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2.3 beta | No report on this version itself. Its fix for the missing values works in 0.3 ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)) |
 | 0.2.2 beta | One report from a car: page width and menu are right, values still missing ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
@@ -13,11 +13,11 @@
 
 ## 0.3.2 beta
 
-- **Apps that were installed, but not in the menu** ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)). iDrive refuses a plug-in whose page file has more than 120000 bytes, and does not say so. The eight apps that talk with the car share one: with 0.3 five apps for diesels together were too many, with 0.3.1 some choices of six or more. Now all eight fit, and the build stops if they do not
+- **Apps that were installed, but not in the menu** ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)). iDrive refuses a plug-in whose page file has more than 120000 bytes, and does not say so. The eight apps that talk with the car share one: with 0.3 five apps for diesels together were too many, with 0.3.1 some choices of six or more. Now all eight fit, and the build stops if they do not. Seen in a car: they are in the menu
 
 ## 0.3.1 beta
 
-Corrects what the first car with 0.3 showed ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). Not in a car yet.
+Corrects what the first car with 0.3 showed ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). All of it is in 0.3.2 too. That car has not confirmed the corrections yet.
 
 - **Every line of the connection test can be reached.** iDrive scrolls only as far as something can be selected, and below **Start** nothing could. The same for the last lines of Car Info and Snow and rain
 - **Injection is shown completely.** The page had more parts than iDrive draws, so it left out the last ones. Now each page has fewer, and the build stops if one has too many

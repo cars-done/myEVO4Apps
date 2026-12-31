@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** 0.1 to 0.3 beta are car tested ([reports from owners](#reports)), 0.3.1 and 0.3.2 beta not yet, and there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested, also 0.3.2 beta ([reports from owners](#reports)), but there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -94,8 +94,9 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 | Car | Software | Cluster | What was tried |
 |---|---|---|---|
-| BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not seen in a car yet. The correction for each cylinder stayed at 0.00, cause not known yet ([report](../../issues/3)) |
-| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3: Car Info works and shows its values. The five apps for diesels were installed but not in the menu: together they were too large for iDrive. Corrected in 0.3.2, not seen in a car yet ([report](../../issues/1)) |
+| BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not confirmed in this car yet. The correction for each cylinder stayed at 0.00, cause not known yet. After a drive of 1.5 hours, version not said: all five apps look good, but the load of the alternator stays at 0 ([report](../../issues/3)) |
+| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../issues/1)) |
+| BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../issues/4)) |
 
 [![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
 
@@ -162,7 +163,7 @@ It can still go wrong. Do not use the apps that change something if you cannot d
 <a name="not-known"></a>
 ### What is not known yet
 
-For these points we have no report yet, or only [from one or two cars](#reports), and yours may differ:
+For these points we have no report yet, or only [from a few cars](#reports), and yours may differ:
 
 1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries appear under Vehicle information with every software
