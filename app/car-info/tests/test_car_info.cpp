@@ -135,6 +135,10 @@ int main() {
     values(1120, 0, -12, 38, 41); run(5); dump("cold", 12);
     values(6994, 9, -120, -12, 151); run(5); dump("odd", 12);
     assert(g_most <= 24);
+    // --- iDrive never answers a question, but changes come soon after one: a steady value stays all the same ---
+    for (int i = 0; i < 30; ++i) { values(800 + i * 10, 50 + i % 2, 20 + i, 60 + i, 60 + i); run(i % 3 ? 14 : 23); }
+    values(800, 0, 20, 90, 90);
+    run(300); assert(g_speed == 0 && g_coolant == 90 && g_oil == 90 && g_rpm == 800);
     // --- a value that goes quiet: kept until iDrive has shown that it answers, then a dash ---
     values(800, 0, 20, 90, 90);
     run(60); assert(g_nm == 20);

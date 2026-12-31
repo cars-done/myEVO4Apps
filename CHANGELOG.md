@@ -2,8 +2,27 @@
 
 | Version | State |
 |---|---|
-| 0.2 beta | Tested on a PC, not in a car yet |
-| 0.1 beta | Tested on a PC, not in a car yet |
+| 0.2.1 beta | Tested on a PC, not in a car yet |
+| 0.2 beta | Car tested |
+| 0.1 beta | Car tested |
+
+## 0.2.1 beta
+
+Tested on a PC, not in a car yet.
+
+**New: the installer connects by itself.** Type the password and press Connect at any time: it finds the head unit's IP address on the cable and connects as soon as it is there. If the head unit does not
+answer any more, for example with the cable in another car, it searches again. An address that you typed is never changed, and a wrong password is never tried twice by itself.
+
+Faults found by reading the whole source again:
+
+- **Exhaust flap with an MHD tune:** if the engine said "not now", the command was sent again several times a second. Now every 5 seconds, as with the others
+- **Exhaust flap with an MHD tune:** if the connection broke or the program crashed, the flap could stay as it was, although the page said that the car decides. Now it is given back as soon as the car can be reached, and until then the page shows how it is held
+- **"Close" is let go above 4000 rpm in every case**, also if a control unit has just said "not now"
+- **Connection test:** if it failed after it had passed before, the old result could come back. Now the last test counts
+- Car Info: a steady value could turn into a dash
+- Installation by hand: a folder of the same name that is not from this project is left alone
+- The installer: after Snow and rain alone it no longer speaks of the connection test, and it shows beside an app that it has switched itself off
+- The two programs leave nothing behind in the head unit's list of processes when they end
 
 ## 0.2 beta
 

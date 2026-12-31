@@ -3,7 +3,8 @@
 //   nbt-car-control FOLDER      FOLDER: the entry's own one. test.passed there: the connection test passed, with this engine unit.
 //                               gateway there (one line, an address such as 160.48.199.16): ask by Ethernet if it does not go by MOST.
 // It ends 10 s after the last page was left, unless it holds the exhaust flap. When it ends or is killed the car has the flap back: at once,
-// or after 20 s by itself. Output, by the menu entry: /dev/shmem/nbt-car-control.log. No VIN is ever asked for.
+// or after 20 s by itself. MHD's own flap command does not lapse: the file flap.back tells the next program to take it back.
+// Output, by the menu entry: /dev/shmem/nbt-car-control.log. No VIN is ever asked for.
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
@@ -229,7 +230,10 @@ private:
 
 class CarWorld : public World {
 public:
-    explicit CarWorld(const char* folder) : lines_(0) { snprintf(passed_, sizeof passed_, "%s/test.passed", folder); }
+    explicit CarWorld(const char* folder) : lines_(0) {
+        snprintf(passed_, sizeof passed_, "%s/test.passed", folder);
+        snprintf(owed_, sizeof owed_, "%s/flap.back", folder);
+    }
     uint32_t now() { return nowMs(); }
     void sleep(unsigned ms) { sleepMs(ms); }
     void publish(const Status& s) { Status t = s; t.ms = nowMs(); put(t); }
@@ -250,9 +254,24 @@ public:
         fprintf(f, "1 %06X %d\n", (unsigned)index, way);
         fclose(f);
     }
+    void passedForget() { unlink(passed_); }
+    int flapOwed() {
+        FILE* f = fopen(owed_, "r");
+        if (!f) return kCarDecides;
+        const int c = fgetc(f);
+        fclose(f);
+        return c == '0' + kHeldOpen ? kHeldOpen : kHeldClosed;      // the file alone says that there is something to take back
+    }
+    void flapOwe(int state) {
+        if (state == kCarDecides) { unlink(owed_); return; }
+        FILE* f = fopen(owed_, "w");
+        if (!f) return;
+        fprintf(f, "%d\n", state);
+        fclose(f);
+    }
 
 private:
-    char passed_[256];
+    char passed_[256], owed_[256];
     int lines_;
 };
 
@@ -286,7 +305,7 @@ int main(int argc, char** argv) {
     uint32_t seenMs = nowMs();
     Want w;
     while (!g_stop) {
-        alarm(60);                             // a send that never comes back ends the program: the flap is then free after 20 s
+        alarm(60);                             // a send that never comes back ends the program: the flap is then free after 20 s, MHD's with the next one
         get(w);
         if (w.page != kPageNone && fresh(w.ms, nowMs())) seenMs = nowMs();
         if (!c.holding() && nowMs() - seenMs > 10000) break;

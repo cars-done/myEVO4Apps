@@ -1,6 +1,6 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. **Nothing here has run in a car yet.** Points marked **(open)** are the ones that only a car can answer. If you
+For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.1 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
@@ -39,7 +39,8 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
 | `crashed` | One of these two was still there at the next start: iDrive went down with it. No entry until the file is deleted. Installing again does that |
 | `proven` | iDrive has lived with a page for 5 seconds |
 | `falling`, `trying` | `NbtSnowRain4` only: the switch is on; how often in a row the head unit went down in the first minute of snow. At 3 the switch goes off |
-| `test.passed` | The connection test has passed, with which engine unit and which way |
+| `test.passed` | The connection test has passed, with which engine unit and which way. A new test deletes it first, so the last test counts |
+| `flap.back` | `NbtCarControl4` only: MHD's flap command (1 open, 2 closed) was sent and not taken back yet. The program does that as soon as it reaches the car |
 
 ## Values in Car Info
 
@@ -55,7 +56,8 @@ They come from iDrive's own data service. **(open)**: whether engine speed and t
 **A press** gets a number and a time. The program carries it out once, if it is not older than 3 seconds. While one runs, no other one is taken.
 
 **The exhaust flap** is the only thing that is held. The engine forgets the command after 20 s, so it is repeated every 12 s. If the program ends in any way, the car has its flap back after 20 s at
-the latest.
+the latest. MHD's own flap command probably does not lapse **(open)**, so it is sent once, and the program tries to take it back until the car confirms it: every 5 s, for 2 minutes, or longer
+while a page is shown, and again when the next page is opened, also after a crash.
 
 ## Snow and rain
 

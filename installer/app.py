@@ -25,6 +25,7 @@ from headunit import APPS, CHANGES, KEYS, Problem, titles
 
 NAME = 'myEVO4Apps Installer'
 HOST = finder.USUAL[0]                      # until the head unit is found, and if it is not
+REST = 2                                    # seconds without a key: the password is complete
 HERE = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))      # _MEIPASS: inside the exe
 PACKAGE = HERE / 'package' if hasattr(sys, '_MEIPASS') else HERE / 'out' / 'package'
 KEPT = []                                   # the window, to the very end: tkinter dies if another thread clears it away
@@ -35,7 +36,7 @@ CONTACT = (('WhatsApp', 'https://wa.me/359895653175', '#25d366'), ('Viber', 'vib
 
 PARKED = ('Restart the head unit%s?\n\nThe screen goes dark for about a minute, and there are no parking sensors and no reversing camera until it '
           'is back.\n\nOnly say Yes if the car is parked, with the gear in P.')
-UNPROVEN = 'Nobody has run these apps in a car yet: they were only tested on a PC. You can remove them again.'
+UNPROVEN = 'This is a beta. 0.1 and 0.2 beta are car tested, 0.2.1 beta so far only on a PC. You can remove the apps again.'
 CAREFUL = ('%s can change something in the car. Until the connection test has passed in your car, these apps only read. Do not use them if you '
            'cannot do without the car, or if you cannot read and clear its fault memory. Never use them while you drive yourself.')
 WELCOME = '''Before you start:
@@ -43,8 +44,8 @@ WELCOME = '''Before you start:
   -  Connect the laptop to the car with an ENET cable.
   -  SSH has to be open on the head unit. This installer does not open it.
 
-The installer looks for the head unit and fills in its IP address. Type the root password and press Connect. Then switch on the apps you \
-want and press Install / Update.'''
+The installer finds the head unit's IP address by itself. Type the root password and press Enter or Connect, at any time: it connects as \
+soon as the head unit is found. Then switch on the apps you want and press Install / Update.'''
 ABOUT = '''%s %s
 
 New menu entries for the BMW NBT Evo with iDrive 4. Free, for noncommercial use.
@@ -81,7 +82,8 @@ def question(state, choice):
     there = state.on + state.hidden
     lines = (('New', [key for key in choice if key not in there]), ('Updated', [key for key in choice if key in there and key not in state.same]),
              ('Switched on again', [key for key in choice if key in state.hidden and key in state.same]),
-             ('Stays as it is', [key for key in choice if key in state.on and key in state.same]),
+             ('Gets a new try', [key for key in choice if key in state.on and key in state.same and key in state.crashed]),
+             ('Stays as it is', [key for key in choice if key in state.on and key in state.same and key not in state.crashed]),
              ('REMOVED', [key for key in there if key not in choice]))
     text = '\n'.join('%s: %s' % (what, titles(keys)) for what, keys in lines if keys) + '\n\n' + UNPROVEN
     risky = [key for key in choice if key in CHANGES]
@@ -217,6 +219,9 @@ class Window(headunit.Report):
         self.halt = threading.Event()       # set: the search for the head unit that has it stops
         self.known = False                  # a head unit was found
         self.filled = HOST                  # the address that we put in, not the person
+        self.waiting = False                # Connect was pressed before it was found: then it connects by itself
+        self.tried = None                   # (address, password) of the last try: the same is never tried again by itself
+        self.typed = 0                      # when the password was last changed
         self.connected = False              # we have seen what is on the head unit
         width = min(self.px(880), root.winfo_screenwidth() - 40)
         height = min(self.px(930), root.winfo_screenheight() - 90)
@@ -281,6 +286,9 @@ class Window(headunit.Report):
         self.hint.grid(row=2, column=0, columnspan=3, sticky='ew', pady=(px(4), 0))
         self.password = self.entry(entries, 'Root password', 1, show='\u2022')
         self.password.bind('<Return>', lambda _: self.start('connect'))
+        self.word = tk.StringVar(root)
+        self.word.trace_add('write', lambda *_: setattr(self, 'typed', time.monotonic()))
+        self.password.configure(textvariable=self.word)
         self.password.focus_set()
         self.buttons = [self.button(entries, 'Connect', 'connect', self.CARD, self.BLUE, '#e8ecf2')]
         self.buttons[0].grid(row=1, column=2, sticky='nsew', padx=(px(12), 0), pady=(px(3), 0))
@@ -448,6 +456,7 @@ class Window(headunit.Report):
                 halt.wait(3)
         except Exception as error:          # the address can still be typed
             tell('The search does not work on this PC (%s). Please type the address' % type(error).__name__)
+            self.inbox.put(lambda: halt.is_set() or self.not_found())
 
     def found(self, text, address):
         self.known = bool(address)
@@ -458,6 +467,21 @@ class Window(headunit.Report):
             self.host.insert(0, address)
             self.filled = address
         self.hint.configure(text=text, fg=self.GREEN if address else self.SOFT)
+        if address and self.password.get() and (address, self.password.get()) != self.tried and (self.waiting or time.monotonic() - self.typed > REST):
+            self.start('connect')           # it only reads. Not while the person is still typing: then Enter does it
+
+    def not_found(self):
+        self.known = None                   # there is no search: Connect takes the address as it stands
+        if self.waiting:
+            self.start('connect')
+
+    def wait(self, host):
+        """Connect was pressed, but the address is only our guess and nothing was found there yet"""
+        self.waiting = True
+        self.show(None, 'Looking for the head unit. It connects by itself')
+        self.write('The installer connects as soon as it has found the head unit. To try %s now, press Connect once more.' % host)
+        if self.halt.is_set():
+            self.search()
 
     def start(self, job):
         choice = [key for key in KEYS if self.chosen[key].get()]
@@ -480,6 +504,10 @@ class Window(headunit.Report):
             target = self.files.asksaveasfilename(parent=self.root, initialfile=log_name(), defaultextension='.zip', filetypes=[('Zip file', '*.zip')])
             if not target:
                 return
+        if job == 'connect' and self.known is False and host == self.filled and not self.waiting:
+            self.wait(host)
+            return
+        self.waiting, self.tried = False, (host, password)
         self.busy = True
         self.halt.set()
         if not self.known:
@@ -506,7 +534,7 @@ class Window(headunit.Report):
                                 'It is installed' if job == 'install' else 'The apps are removed', problem)) from problem
                         if job == 'install':
                             self.log('Then: Vehicle information in the menu of iDrive.' + (
-                                ' Start with the connection test: the first line of each page, or the button at the side of the filter page.' if set(choice) - {'info'} else ''))
+                                ' Start with the connection test: the first line of each page, or the button at the side of the filter page.' if set(choice) - {'info', 'snow'} else ''))
                     else:
                         self.log('The menu changes after the next restart of the head unit. Restart it the way you normally do, never with /sbin/shutdown.')
             self.inbox.put(lambda: self.finish(True, 'Done'))
@@ -523,7 +551,7 @@ class Window(headunit.Report):
         there = state.on + state.hidden
         for key in KEYS:
             text, colour = (('Not installed', self.SOFT) if key not in there else ('Switched off', self.SOFT) if key in state.hidden else
-                            ('Installed', self.GREEN) if key in state.same else ('Another version', self.BLUE))
+                            ('Switched itself off', self.RED) if key in state.crashed else ('Installed', self.GREEN) if key in state.same else ('Another version', self.BLUE))
             self.states[key].configure(text=text, fg=colour)
             if choose and there and self.chosen[key].get() != (key in there):
                 self.chosen[key].set(key in there)
@@ -534,8 +562,8 @@ class Window(headunit.Report):
         self.show(1 if good else 0, 'Done' if good else 'Stopped')
         self.write(text, 'good' if good else 'bad')
         self.free(True)
-        if not good and not self.known:
-            self.search()
+        if not good and self.known is not None and (not self.known or self.host.get().strip() == self.filled):
+            self.search()                   # another car may be on the cable by now, with another address
 
     def contact(self, name, link):
         if not can_open(link):
@@ -560,9 +588,13 @@ class Window(headunit.Report):
 
 # ----------------------------------------------------------------------------------------------------------------------------------
 def find():
-    """the head unit's address for the command line: a quick look on the cable, else the usual one"""
+    """the head unit's address for the command line: a quick look on the cable, then all its addresses, else the usual one"""
     for cable in finder.cables():
-        address, text = finder.choose(finder.near(cable))
+        found = finder.near(cable)
+        if not finder.head_units(found):
+            print('Searching all addresses on the cable, about a minute')
+            found += finder.everywhere(cable)
+        address, text = finder.choose(found)
         if text:
             print(text)
         if address:

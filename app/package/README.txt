@@ -1,8 +1,8 @@
-MYEVO4APPS 0.2 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.2.1 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Six new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  Nobody has run these programs in a car yet. You are among the first. So far they were only tested on a PC.
+  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.2.1 beta was tested on a PC only.
   Car Info and Diesel particulate filter only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Tuned engine can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
@@ -10,7 +10,8 @@ PLEASE READ THIS FIRST
   Built in for safety:
   - All but Car Info and Snow and rain are hidden until you switch them on. Snow and rain has a switch on its page: off at first.
   - They only read until the connection test has passed in your car.
-  - Each press is carried out once. The flap goes back to the car when the engine stops or the program ends.
+  - Each press is carried out once. The flap goes back to the car when the engine stops or the program ends. With an MHD tune, if the
+    connection broke: as soon as one of the four apps is opened and reaches the car.
   - An app that takes iDrive down at its start switches itself off (the four that talk with the car together).
   - Nothing is coded or flashed, no fault is deleted, no VIN is asked for.
 

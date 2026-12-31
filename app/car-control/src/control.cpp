@@ -18,14 +18,24 @@ unsigned be(const Bytes& d, size_t at, size_t n) {
     while (n--) v = v << 8 | d[at++];
     return v;
 }
-// Flap: the units forget a command after 20 s. "Close" is given back where the exhaust gas needs the way.
-enum { kAgainMs = 12000, kHighRpm = 4000, kLowRpm = 3500, kRunningRpm = 400, kOffMs = 5000, kNotNowMs = 5000, kNotNowMaxMs = 60000 };
+// Flap: the units forget a command after 20 s, but MHD's own seems to stay. "Close" is given back where the exhaust gas needs the way.
+enum { kAgainMs = 12000, kLapseMs = 20000, kHighRpm = 4000, kLowRpm = 3500, kRunningRpm = 400, kOffMs = 5000, kNotNowMs = 5000, kNotNowMaxMs = 60000,
+       kLetMs = 1000, kOweMs = 5000, kOweMaxMs = 120000 };
+enum { kMhdFlap = 2 };                                    // Flap::type besides kVacuum and kElectric
+// The units may still do what they were told: no answer, not sent, or not now. A refusal means that there is nothing to take back.
+bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why == kNotNow; }
 }  // namespace
 
 Control::Control(Link& link, World& world)
     : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
       driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0) {
     memset(&flap_, 0, sizeof flap_);
+    st_.v[sFlap] = world_.flapOwed();
+    if (st_.v[sFlap] != kCarDecides) {                     // the program before this one ended without giving MHD's flap back
+        flap_.type = kMhdFlap;
+        flap_.touched = flap_.owed = true;
+        flap_.owedFrom = world_.now();
+    }
 }
 
 bool Control::due(uint32_t& last, unsigned ms) {
@@ -140,8 +150,9 @@ void Control::identify() {
     if (st_.v[sPassed]) st_.v[sTest] = kPassed;
 }
 
-// The connection test only reads. It has to pass once in a car before anything may be changed there.
+// The connection test only reads. It has to pass once in a car before anything may be changed there, and the last test counts.
 void Control::test() {
+    world_.passedForget();
     for (int i = sStepEngine; i <= sStepGearbox; ++i) st_.v[i] = kNotTried;
     st_.v[sTest] = kTesting;
     st_.v[sPassed] = 0;
@@ -218,7 +229,7 @@ int Control::mayPress() {
 // ---- exhaust flap ----
 Bytes Control::flapQuestion(int want, int type) const {
     const bool open = want == kHeldOpen;
-    if (type == 2) return bytes(3, 0x2F, 2, want == kCarDecides ? 0 : open ? 1 : 2);                    // MHD's own
+    if (type == kMhdFlap) return bytes(3, 0x2F, 2, want == kCarDecides ? 0 : open ? 1 : 2);                    // MHD's own
     const bool electric = engine_->flap == kFlapPercent || engine_->flap == kFlapS55 || (engine_->flap == kFlapBoth && type == kElectric);
     if (want == kCarDecides) return electric ? bytes(4, 0x2F, 0x60, 0xFD, 0) : bytes(4, 0x2F, 0x60, 0xC1, 0);
     if (engine_->flap == kFlapPercent) return open ? bytes(6, 0x2F, 0x60, 0xFD, 3, 0x03, 0xE8) : bytes(6, 0x2F, 0x60, 0xFD, 3, 0x23, 0x28);
@@ -229,26 +240,45 @@ Bytes Control::flapQuestion(int want, int type) const {
     return b;
 }
 int Control::flapSend(int want) {
+    if (!engine_ && flap_.type != kMhdFlap) return kNoConnection;
     int why = whyOf(ask(kEngineUnit, flapQuestion(want, flap_.type), kCommandMs));
-    if (engine_->second && flap_.type != 2 && (why == kDone || want == kCarDecides)) {
+    if (flap_.type != kMhdFlap && engine_->second && (why == kDone || want == kCarDecides)) {
         const int other = whyOf(ask(kEngineUnit2, flapQuestion(want, flap_.type), kCommandMs));
-        if (why == kDone) why = other;
+        if (why == kDone || (want == kCarDecides && mayStay(other))) why = other;      // given back only if neither may still hold it
     }
     return why;
 }
 void Control::flapBack(int why) {
-    if (flap_.touched) {
-        if (flapSend(kCarDecides) == kNoAnswer) flapSend(kCarDecides);      // else the units let go after 20 s
+    const Flap was = flap_;
+    int back = kDone;
+    if (was.touched) {
+        back = flapSend(kCarDecides);
+        if (back == kNoAnswer) back = flapSend(kCarDecides);      // else the units let go after 20 s
     }
-    const int type = flap_.type;
     memset(&flap_, 0, sizeof flap_);
-    flap_.type = type;
+    flap_.type = was.type;
+    if (was.type == kMhdFlap && was.touched) {
+        if (mayStay(back)) {                               // it does not lapse, so flapTick tries again. The page still shows what is held
+            flap_.touched = flap_.owed = true;
+            flap_.owedMs = mark(world_.now());
+            flap_.owedFrom = was.owed ? was.owedFrom : flap_.owedMs;
+            if (!was.owed && was.want != kCarDecides && why == kNoAnswer && !was.high && !was.waitMs) st_.v[sFlap] = was.want;      // the command may have arrived
+            st_.v[sFlapWhy] = back;
+            return;
+        }
+        world_.flapOwe(kCarDecides);
+    }
     st_.v[sFlap] = kCarDecides;
     st_.v[sFlapWhy] = why;
 }
 void Control::flapTick() {
-    if (flap_.want == kCarDecides) return;
     const uint32_t now = world_.now();
+    if (flap_.want == kCarDecides) {
+        const bool late = flap_.owed && now - flap_.owedFrom >= kOweMaxMs;
+        if (flap_.owed && engine_ && (!flap_.owedMs || now - flap_.owedMs >= kOweMs)) flapBack(kDone);
+        flap_.late = flap_.owed && late;
+        return;
+    }
     if (!flap_.rpmMs || now - flap_.rpmMs >= (flap_.want == kHeldClosed ? 400u : 1500u)) {
         flap_.rpmMs = mark(now);
         const int turns = rpm();
@@ -265,31 +295,38 @@ void Control::flapTick() {
         }
         flap_.offMs = 0;
         if (flap_.want == kHeldClosed && !flap_.high && turns > kHighRpm) {
-            if (flap_.held) flapSend(kCarDecides);
             flap_.high = true;
             flap_.held = false;
-            st_.v[sFlap] = kCarDecides;
+            flap_.letting = flap_.touched;                 // also after a "not now": one of the units may still hold an earlier command
+            flap_.letMs = 0;
             st_.v[sFlapWhy] = kPaused;
         } else if (flap_.high && turns < kLowRpm) {
-            flap_.high = false;
-            flap_.sentMs = 0;
+            flap_.high = flap_.letting = false;
+            flap_.sentMs = flap_.waitMs = 0;
         }
+        if (flap_.letting && (!flap_.letMs || now - flap_.letMs >= kLetMs)) {
+            flap_.letMs = mark(now);
+            flap_.letting = mayStay(flapSend(kCarDecides)) && (flap_.type == kMhdFlap || now - flap_.sentMs < kLapseMs);
+        }
+        if (flap_.high && !flap_.letting) st_.v[sFlap] = kCarDecides;
     }
     if (flap_.high || flap_.offMs || flap_.tries) return;
     const unsigned pause = flap_.waitMs ? (unsigned)kNotNowMs : (unsigned)kAgainMs;
-    if (flap_.sentMs && (flap_.type == 2 ? flap_.held : world_.now() - flap_.sentMs < pause)) return;    // MHD's own does not lapse
+    if (flap_.sentMs && ((flap_.type == kMhdFlap && flap_.held) || world_.now() - flap_.sentMs < pause)) return;    // MHD's own does not lapse
     flap_.sentMs = mark(world_.now());
+    if (flap_.type == kMhdFlap && !flap_.touched) world_.flapOwe(flap_.want);      // before it is sent: a crash must not lose it
     flap_.touched = true;
     const int why = flapSend(flap_.want);
     if (why == kDone) {
         flap_.held = true;
         flap_.waitMs = 0;
+        if (flap_.type == kMhdFlap && st_.v[sFlap] != flap_.want) world_.flapOwe(flap_.want);
         st_.v[sFlap] = flap_.want;
         st_.v[sFlapWhy] = kDone;
     } else if (why == kNotNow) {                           // the engine wants the flap itself just now
         if (!flap_.waitMs) flap_.waitMs = mark(world_.now());
         flap_.held = false;
-        st_.v[sFlap] = kCarDecides;
+        if (flap_.type != kMhdFlap) st_.v[sFlap] = kCarDecides;      // MHD's command before this one still counts
         st_.v[sFlapWhy] = kNotNow;
         if (world_.now() - flap_.waitMs >= kNotNowMaxMs) flapBack(kNotNow);
     } else {
@@ -540,14 +577,15 @@ void Control::press(const Want& w) {
             const bool mhd = w.tune == kMhd && engine_ && !engine_->second && !isDiesel(engine_->family) && engine_->family >= kN55;
             if (may != kFine) { st_.v[sFlapWhy] = may; break; }
             if (engine_->flap == kNoFlap && !mhd) { st_.v[sFlapWhy] = kNotThisCar; break; }
-            const int type = mhd ? 2 : w.flapType == kElectric ? kElectric : kVacuum;
-            if (flap_.want != kCarDecides && flap_.type != type) flapBack(kFine);      // the other kind is let go first
+            const int type = mhd ? (int)kMhdFlap : w.flapType == kElectric ? kElectric : kVacuum;
+            if ((flap_.want != kCarDecides || flap_.owed) && flap_.type != type) flapBack(kFine);      // the other kind is let go first
+            if (flap_.owed && flap_.type != type) break;   // it could not be: flapBack has said why
             const bool touched = flap_.touched;
             memset(&flap_, 0, sizeof flap_);
             flap_.type = type;
             flap_.want = w.command == kFlapOpen ? kHeldOpen : kHeldClosed;
             flap_.touched = touched;
-            st_.v[sFlap] = kCarDecides;
+            if (type != kMhdFlap) st_.v[sFlap] = kCarDecides;
             st_.v[sFlapWhy] = kWorking;
             break;
         }
@@ -599,5 +637,5 @@ void Control::tick(const Want& w) {
         if (w.page == kPageFilter && isDiesel(engine_->family)) filterTick();
     }
 }
-void Control::stop() { if (holding()) flapBack(kFine); }
+void Control::stop() { if (holding() || flap_.owed) flapBack(kFine); }
 }  // namespace control

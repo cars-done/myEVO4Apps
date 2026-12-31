@@ -249,11 +249,11 @@ def free_space(unit, disk=DISK):
 
 
 class State:
-    """What is on the head unit now. on: the keys of the apps that iDrive shows after its next start; same: those that are
-    as in the package; notes: sentences"""
+    """What is on the head unit now. on: the keys of the apps that are switched on; crashed: those that have switched themselves off, so
+    that iDrive does not show them; hidden: switched off by hand; same: those that are as in the package; notes: sentences"""
 
     def __init__(self):
-        self.on, self.same, self.notes, self.hidden = [], [], [], []
+        self.on, self.same, self.notes, self.hidden, self.crashed = [], [], [], [], []
 
 
 def look(unit, files):
@@ -271,6 +271,7 @@ def look(unit, files):
         else:
             state.on += keys
         if there('crashed'):
+            state.crashed += keys
             state.notes.append(title + ': switched itself off, because iDrive went down with it. Please save the logs and send them to us. '
                                'Install / Update gives it a new try.')
         if there('test.passed'):
@@ -451,6 +452,6 @@ def save_logs(unit, report, target):
         archive.writestr('overview.txt', without_private('\n'.join(lines).encode('utf-8')))
     report.log('Saved %d logs: %s' % (saved, target))
     if not saved:
-        report.log('There are none until one of the pages was opened, and none after a restart of the head unit.')
+        report.log('Each app begins its log when iDrive starts with it. A restart of the head unit empties the logs.')
     report.log('Passwords, addresses and the VIN are taken out as far as the installer knows them. Look through the logs before you post '
                'them.')

@@ -722,6 +722,30 @@ class WindowTest(Base):
         self.assertEqual(self.shown()['tune'][1], 'Not installed')
         self.assertEqual(set(self.ours()), {'.installed-by-nbt-aad', 'NbtAad4/aa.sh'})
 
+    def test_words_after_installing(self):
+        """the connection test is named only where there is one"""
+        self.car.plugin('NbtAad4').mkdir(parents=True)
+        self.car.plugin('NbtAad4/aa.sh').write_text('')
+        self.window.password.insert(0, PASSWORD)
+        self.job('connect')
+        self.window.switches['snow'].invoke()
+        text = self.job('install')[1]
+        self.assertIn('Vehicle information', text)
+        self.assertNotIn('connection test', text)
+        self.window.switches['flap'].invoke()
+        self.assertIn('Start with the connection test', self.job('install')[1])
+
+    def test_switched_itself_off(self):
+        self.install('info', 'snow')
+        self.car.plugin('NbtSnowRain4/crashed').write_text('1\n')
+        self.window.password.insert(0, PASSWORD)
+        self.no = ('Is the car parked?',)
+        self.job('connect')
+        self.assertEqual((self.shown()['snow'], self.shown()['info']), ((True, 'Switched itself off'), (True, 'Installed')))
+        self.job('install')
+        self.assertIn('Gets a new try: Snow and rain\nStays as it is: Car Info', self.asked[0][1])
+        self.assertEqual(self.shown()['snow'], (True, 'Installed'))
+
     def test_connect_sets_the_switches(self):
         self.install('drive', 'filter')
         self.window.password.insert(0, PASSWORD)
@@ -755,6 +779,98 @@ class WindowTest(Base):
             window.host.delete(0, 'end')
             window.search()
             self.until(lambda: window.host.get() == '169.254.8.8')
+
+    def found_at(self, address):
+        """the search finds a head unit there"""
+        for name, value in (('cables', lambda: [('169.254.1.1', 7)]), ('near', lambda cable, stopped: [(address, QNX)] if address else []),
+                            ('everywhere', lambda *_: [])):
+            patch = mock.patch.object(finder, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def guess(self, address='127.0.0.1'):
+        """the address in the window is the installer's guess, not typed"""
+        self.window.filled = address
+
+    def test_connects_by_itself(self):
+        """Connect is pressed first, the head unit is found later"""
+        window = self.window
+        self.guess()
+        window.password.insert(0, PASSWORD)
+        window.start('connect')
+        self.assertTrue(window.waiting and not window.busy)
+        self.assertIn('by itself', window.status['text'])
+        self.found_at('127.0.0.1')
+        self.until(lambda: window.connected and not window.busy)
+        self.assertEqual((window.status['text'], window.host.get(), window.waiting), ('Done', '127.0.0.1', False))
+
+    def test_connects_with_a_password_that_is_there(self):
+        window = self.window
+        self.guess()
+        window.password.insert(0, PASSWORD)
+        window.typed -= 60
+        self.found_at('127.0.0.1')
+        window.search()
+        self.until(lambda: window.connected and not window.busy)
+
+    def test_not_while_typing_and_a_wrong_password_only_once(self):
+        window = self.window
+        self.guess()
+        starts, real = [], window.start
+        window.start = lambda job: (starts.append(job), real(job))
+        window.password.insert(0, 'wro')
+        window.typed += 60                                          # as if a key had just been pressed
+        self.found_at('127.0.0.1')
+        window.search()
+        self.until(lambda: window.known)
+        self.assertEqual(starts, [])
+        window.password.insert('end', 'ng')
+        window.typed = 0
+        window.search()
+        self.until(lambda: starts and not window.busy)
+        self.until(lambda: window.known and 'found at' in window.hint['text'])
+        for _ in range(60):
+            window.root.update()
+            time.sleep(0.01)
+        self.assertEqual(starts, ['connect'])
+        self.assertIn('did not accept the password', window.text.get('1.0', 'end'))
+
+    def test_another_car_on_the_cable(self):
+        """what we filled in does not answer any more: the search begins again and finds the other address"""
+        window = self.window
+        window.host.delete(0, 'end')
+        window.host.insert(0, '127.0.0.9')
+        self.guess('127.0.0.9')
+        window.known = True
+        window.password.insert(0, PASSWORD)
+        window.typed -= 60
+        here = headunit.HeadUnit
+
+        def only_one(host, password, port=0):
+            if host != '127.0.0.1':
+                raise headunit.Problem('No connection')
+            return here(host, password)
+        self.found_at('127.0.0.1')
+        with mock.patch.object(headunit, 'HeadUnit', only_one):
+            window.start('connect')
+            self.until(lambda: window.connected and not window.busy)
+        self.assertEqual(window.host.get(), '127.0.0.1')
+
+    def test_connect_pressed_twice(self):
+        """the usual address can be tried at once; and it is, if this PC cannot search"""
+        window = self.window
+        self.guess()
+        window.password.insert(0, PASSWORD)
+        window.start('connect')
+        self.assertFalse(window.busy)
+        window.start('connect')
+        self.assertTrue(window.busy)
+        self.until(lambda: not window.busy)
+        self.assertTrue(window.connected)
+        window.connected, window.known, window.tried = False, False, None
+        with mock.patch.object(finder, 'cables', mock.Mock(side_effect=OSError)):
+            window.start('connect')
+            self.until(lambda: window.connected and not window.busy)
 
     def test_switches_rest_while_a_job_runs(self):
         switch = self.window.switches['info']

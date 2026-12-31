@@ -105,6 +105,13 @@ int main(int, char** argv) {
         CHECK(!logged("F190") && !logged("FAILED"));
         p = start(argv[1]);                             // a new one knows that the test was passed
         CHECK(until(sPassed, 1, 60));
+        // MHD's own flap command does not lapse: after a crash the next program takes it back
+        g_want.tune = kMhd;
+        CHECK(press(kFlapClose) && until(sFlap, kHeldClosed, 20) && logged("CMD 12:2F0202") == 1 && access("flap.back", F_OK) == 0);
+        kill(p, SIGKILL); waitpid(p, NULL, 0);
+        p = start(argv[1]);
+        CHECK(until(sPassed, 1, 60)); page(20);
+        CHECK(logged("CMD 12:2F0200") == 1 && access("flap.back", F_OK) != 0 && g_status.v[sFlap] == kCarDecides);
         g_want.page = kPageNone; page(1);
         CHECK(!ended(p, 60) && ended(p, 60));           // and ends by itself 10 s after the last page
     } else {

@@ -8,7 +8,7 @@ if [ $# = 0 ]; then
     for p in 1 2 3; do bash "$0" $p > "$t/$p" 2>&1 & J="$J $!"; done
     bad=0; for j in $J; do wait $j || bad=1; done; cat "$t"/[123]; exit $bad
 fi
-(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.2-beta-test.zip") || exit 1
+(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.2.1-beta-test.zip") || exit 1
 cd "$t"/myEVO4Apps-* || exit 1; chmod +x car-apps.sh       # the zip says so too, but Python does not set it
 [ -z "$SCRIPT" ] || cp "$SCRIPT" car-apps.sh
 mkdir "$t/pc"
@@ -73,6 +73,9 @@ run info-on; ok "info-on" '[ ! -e "$I/off" ] && says "Car Info: on"'
 run control-off; ok "control-off" '[ ! -e "$C/on" ] && says hidden'
 
 fi; if [ $1 = 3 ]; then
+fresh; mkdir -p "$C"; echo mine > "$C/theirs.txt"; before=$(tree); run install
+ok "a folder of somebody else" '[ $status = 1 ] && says "not from this project" && [ "$before" = "$(tree)" ] && [ ! -e "$I" ]'
+run remove; ok "and remove leaves it" '[ $status = 0 ] && says "left alone" && [ -e "$C/theirs.txt" ]'
 fresh; run install
 before=$(tree); : > "$CAR/bad-copy"; run install; rm "$CAR/bad-copy"
 ok "a bad copy: the old files stay" '[ $status = 1 ] && says "not copied correctly" && [ "$before" = "$(tree)" ]'

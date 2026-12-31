@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **0.2 beta: nobody has run this in a car yet.** It is built and tested on a PC only. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** 0.1 and 0.2 beta are car tested, 0.2.1 beta so far only on a PC. There are no reports for every engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -42,7 +42,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now.<br><sub>Only reads</sub></td>
-<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each of the four apps that talk with the car: flap, xDrive, tuned engine and filter. Passed once, it counts for all of them</sub></td>
+<td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each of the four apps that talk with the car: flap, xDrive, tuned engine and filter. Passed once, it counts for all of them. The last test counts: if a later one fails, it has to pass again</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/snow.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Snow and rain</b><br>Snow or rain falls over iDrive's pages, with an on/off switch. Three strengths, or automatic by the wipers and the outside temperature.<br><sub>Only for the eyes. Off until you switch it on. Hidden in reverse gear, with the parking view and cameras, and while driving</sub></td>
@@ -89,7 +89,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 1. Download `myEVO4Apps-Installer` from the [Releases](../../releases) page and start it. It is not signed, so Windows warns: *More info*, then *Run anyway*.
 2. Park the car, gear in P, ignition on, with a battery charger if you have one. Connect the ENET cable.
-3. Wait until the installer has found the head unit's IP address (`169.254.199.99` is the usual one), type the root password and press **Connect**.
+3. Type the root password and press Enter or **Connect**, at any time. The installer finds the head unit's IP address on the cable by itself and connects as soon as it is there.
 4. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
 5. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
 6. Open **Vehicle information** and choose an app. In all but Car Info and Snow and rain, start with the **connection test**.
@@ -111,7 +111,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
 | know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Tuned engine**, or the button at the side of **Diesel particulate filter**. Then **Start**. About 10 seconds, only reads |
 | hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
-| give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine stops |
+| give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine is off for 5 seconds, also by automatic start-stop. Then press **Open** or **Close** again |
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
 | change the map | **Tuned engine**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
@@ -127,6 +127,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 - **First the test.** The apps only read until the connection test has passed in that car
 - **Nothing without a press.** Each press is carried out once, within 3 seconds, or not at all. Only an exhaust flap that you opened or closed is asked for again every 12 seconds, until you choose Automatic
 - **The flap goes back to the car** when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
+- **With an MHD tune** the flap command probably does not end by itself. If the connection breaks or the program is stopped by force, the flap stays as it is until the car can be reached again: open one of the four apps, and it is given back
 - **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
 - **One list** in the source holds everything that can be sent: [what is sent to the car](app/docs/what-is-sent.md)
 - Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
@@ -139,22 +140,24 @@ It can still go wrong. Do not use the apps that change something if you cannot d
 <a name="not-known"></a>
 ### What is not known yet
 
-1. **Whether iDrive 4 lets a program reach the car's control units at all.** If not, only Car Info and Snow and rain work. The most useful thing you can send is a photo of the connection test, also if it fails
-2. Whether the entries really appear under Vehicle information
+0.1 and 0.2 beta are car tested. For these points we have no detailed report yet, and your car may differ:
+
+1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
+2. Whether the entries appear under Vehicle information with every software
 3. Which values arrive in Car Info, and how quickly
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
 6. Whether the diesel filter's values are right
-7. Whether Snow and rain works over iDrive's own pages at all, how smooth it is, and whether the reversing camera stays free of it. **Try reverse gear first.** Automatic is the least certain
+7. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
 
 <a name="troubleshooting"></a>
 ## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting
 
 | What happens | What to try |
 |---|---|
-| **The installer finds no head unit** | Cable, ignition. Is SSH open? If you know the IP address, type it |
+| **The installer finds no head unit** | Cable, ignition. Is SSH open? The full search takes about a minute. If you know the IP address, type it |
 | **No menu entry after the restart** | **Save logs**, then **Connect**: the installer says if an app has switched itself off. **Install / Update** gives it a new try |
-| **"Save logs" finds nothing** | The logs are empty after a restart, and until one of the pages was opened |
+| **"Save logs" finds nothing** | A restart empties the logs. Each app begins its log when iDrive starts with it, so with no log at all iDrive has not started our apps. Please tell us |
 | **A dash instead of a value** | The car did not send it. Please tell us which one, with your engine |
 | **A press changes nothing** | Has the connection test passed? After an update it has to pass again |
 | **The connection test does not pass** | Stop there, and send us a photo of it and the logs. That helps a lot |

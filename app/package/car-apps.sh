@@ -73,8 +73,10 @@ install() {
     sha256sum -c --quiet SHA256SUMS || stop "This package is damaged. Unpack the zip again. Nothing was changed."
     check
     for n in $ALL; do
-        ask "[ -d $OMAP$P ] || { mkdir $OMAP$P && echo nbt-aad > $OMAP$P/$MARK; }; [ -d $OMAP$P/$n ] || mkdir $OMAP$P/$n"
-        ask "echo nbt-aad > $OMAP$P/$n/$MARK"
+        if there $P/$n && ! there $P/$n/$MARK; then stop "The folder $n is there already, but it is not from this project. Nothing was changed."; fi
+    done
+    for n in $ALL; do
+        ask "[ -d $OMAP$P ] || { mkdir $OMAP$P && echo nbt-aad > $OMAP$P/$MARK; }; [ -d $OMAP$P/$n ] || { mkdir $OMAP$P/$n && echo nbt-aad > $OMAP$P/$n/$MARK; }"
         for f in $(files $n); do
             put $n "$f" "$n/$f" && continue
             for g in $(files $n); do ask "rm -f $OMAP$P/$n/$g.new" || true; done

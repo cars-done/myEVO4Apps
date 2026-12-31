@@ -8,7 +8,7 @@ There are two ways: **A, the Windows installer**, or **B, by hand**, with the zi
 - **Root access over SSH** has to be open on the head unit. This project does not open it for you.
 - A laptop and an **ENET cable** (Ethernet to the car's OBD socket).
 - Park the car, gear in P, ignition on, with a battery charger if you have one.
-- Know who can restore the head unit if something goes wrong. This is a beta, and nobody has run it in a car yet.
+- Know who can restore the head unit if something goes wrong. This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine and software. 0.2.1 beta was tested on a PC only.
 
 Nothing of BMW's is changed. Everything goes into three new folders in iDrive's writable data: `/var/opt/hmi/data/rw/Plugins/NbtCarInfo4`, `.../NbtCarControl4` and `.../NbtSnowRain4`.
 
@@ -19,13 +19,14 @@ Nothing of BMW's is changed. Everything goes into three new folders in iDrive's 
 1. Download the installer from the [Releases](../../releases) page. Compare its SHA-256 with the one on that page:
 
    ```powershell
-   Get-FileHash .\myEVO4Apps-Installer-0.2-beta.exe
+   Get-FileHash .\myEVO4Apps-Installer-0.2.1-beta.exe
    ```
 
 2. Start it. It is not signed, so Windows warns you: *More info*, then *Run anyway*.
 3. Connect the laptop to the car with the ENET cable.
-4. The installer looks for the head unit on the cable and fills in its IP address; `169.254.199.99` is the usual one. You can also type the address: then it is not changed any more. Type the
-   head unit's root password and press **Connect**. That only reads, and shows what is installed.
+4. Type the head unit's root password and press Enter or **Connect**. You need not wait: the installer looks for the head unit on the cable, fills in its IP address (`169.254.199.99` is the usual one)
+   and connects as soon as it has found it. That only reads, and shows what is installed. The full search takes about a minute. If the head unit does not answer any more, for example because the
+   cable is in another car now, it searches again. You can also type the address: then it is not changed any more.
 5. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
 6. The installer copies the files next to the old ones, reads every one back, and only then switches over.
 7. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
@@ -36,7 +37,7 @@ An update works the same way. Your choices in the car are kept; after an update 
 
 ## B. By hand
 
-For people who are at home on a command line. Take `myEVO4Apps-0.2-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
+For people who are at home on a command line. Take `myEVO4Apps-0.2.1-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
 in **Git Bash**.
 
 **1. Connect.** Log in once and leave this window open. `ADDRESS` is the head unit's IP address:
@@ -91,4 +92,4 @@ The table is in the [README](README.md#troubleshooting).
 
 **By hand:** `./car-apps.sh logs`
 
-There are no logs until one of the pages was opened. **Look through them before you post them.** How to report: [CONTRIBUTING.md](CONTRIBUTING.md).
+Each app begins its log when iDrive starts with it. **Look through them before you post them.** How to report: [CONTRIBUTING.md](CONTRIBUTING.md).

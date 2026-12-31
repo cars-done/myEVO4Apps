@@ -15,6 +15,9 @@ public:
     virtual void log(const char* line) = 0;
     virtual bool passedLoad(uint32_t& index, int& way) = 0;      // the connection test passed: with which engine unit, which way
     virtual void passedSave(uint32_t index, int way) = 0;
+    virtual void passedForget() = 0;                             // a new test begins: what an earlier one said no longer counts
+    virtual int flapOwed() = 0;                                  // MHD's flap command that was sent and not taken back yet, also by a program before this one: a FlapState
+    virtual void flapOwe(int state) = 0;                         // kCarDecides: nothing any more
 };
 
 class Control {
@@ -22,14 +25,17 @@ public:
     Control(Link& link, World& world);
     void tick(const Want& w);                // every 100 ms; w.ms tells how old the page's wish is
     void stop();                             // gives the flap back
-    bool holding() const { return flap_.want != kCarDecides; }
+    bool holding() const { return flap_.want != kCarDecides || (flap_.owed && !flap_.late); }      // the program has to stay
     const Status& status() const { return st_; }
 
 private:
     struct Flap {
         int want, type, tries;
         bool touched, held, high;            // the units may have a command of ours; they have accepted it; given back for the engine speed
+        bool letting;                        // high, and the units have not confirmed yet that they let go
+        bool owed, late;                     // MHD's own command could not be taken back yet; for so long that the program need not stay for it
         uint32_t sentMs, rpmMs, offMs, waitMs;   // the last command, the last look at the engine, engine off since, "not now" since
+        uint32_t letMs, owedMs, owedFrom;    // the last try to let go; the last and the first try to take MHD's back
     };
     Reply ask(uint8_t unit, const Bytes& q, unsigned ms);
     Reply read(uint8_t unit, unsigned id);

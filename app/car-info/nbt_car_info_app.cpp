@@ -16,7 +16,8 @@
 //   engine.temperature {"temperature":{"engine":%d,"oil":%d}}
 // They are asked for when a page is opened for the first time. Only changes are reported, at most every 200 ms (temperatures 1 s).
 // So a value that has been quiet for 2 s is asked for once more while a page is shown. Whether iDrive 4 answers such a
-// question was never seen in a car: only if it does (3 answers), a value that stays away for 8 s becomes a dash.
+// question was never seen in a car: only if it does (3 answers), a value that stays away for 8 s becomes a dash. A change that comes
+// by itself soon after a question is not an answer: an answer brings the same value again, and no question before it was in vain.
 //
 // Guards, so that this app can never keep iDrive from starting (files in the app's own folder):
 //   off      put there by hand: no app
@@ -198,12 +199,13 @@ struct Feed {                 // one CDS property
     const char* name;
     unsigned intervalMs;
     uint32_t heardMs, askedMs;    // the last value, the last question (0: none)
-    int unanswered, answers;      // questions in a row without an answer; answers in all
+    int unanswered, answers;      // questions in a row without an answer; answers since one was in vain
     int logged;
+    char last[160];               // the last text
 };
 enum { kFeedRpm, kFeedSpeed, kFeedNm, kFeedTemp, kFeeds };
-Feed g_feed[kFeeds] = {{"engine.RPMSpeed", 200, 0, 0, 0, 0, 0}, {"driving.speedActual", 200, 0, 0, 0, 0, 0},
-                       {"engine.torque", 200, 0, 0, 0, 0, 0}, {"engine.temperature", 1000, 0, 0, 0, 0, 0}};
+Feed g_feed[kFeeds] = {{"engine.RPMSpeed", 200, 0, 0, 0, 0, 0, ""}, {"driving.speedActual", 200, 0, 0, 0, 0, 0, ""},
+                       {"engine.torque", 200, 0, 0, 0, 0, 0, ""}, {"engine.temperature", 1000, 0, 0, 0, 0, 0, ""}};
 int g_rpm = kNone, g_speed = kNone, g_nm = kNone, g_coolant = kNone, g_oil = kNone;
 
 // The number behind "key": in text; kNone if there is none, or if it cannot be true.
@@ -226,7 +228,9 @@ void heard(int f, const bmw::BasicString<unsigned short>& value) {
     while (p && p[n] && n < sizeof text - 1) { text[n] = p[n] < 0x80 ? (char)p[n] : '?'; ++n; }
     text[n] = 0;
     Feed& d = g_feed[f];
-    if (d.askedMs && !since(d.askedMs, kAnswerMs)) ++d.answers;
+    if (d.unanswered) d.answers = 0;                      // it came by itself, after questions in vain: iDrive does not answer
+    else if (d.askedMs && !since(d.askedMs, kAnswerMs) && !strcmp(text, d.last)) ++d.answers;
+    memcpy(d.last, text, n + 1);
     d.askedMs = 0;
     d.unanswered = 0;
     d.heardMs = nowMs() | 1u;

@@ -1,11 +1,11 @@
 # The Windows installer
 
-Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2 beta, tested with a pretend head unit only.
+Puts the chosen apps on an NBT Evo with iDrive 4, over the ENET cable, and takes them away again. Version 0.2.1 beta, tested with a pretend head unit only. 0.1 and 0.2 beta are car tested.
 
 | File | What |
 |---|---|
 | `app.py` | The window, and the command line |
-| `finder.py` | Finds the head unit's IP address on the cable |
+| `finder.py` | Finds the head unit's IP address on the cable. `app.py` connects as soon as it is found and the password is there |
 | `headunit.py` | Everything that happens on the head unit. `APPS` is the list of apps that can be chosen |
 | `make_package.py` | Collects the built entries into `out/package` |
 | `make_icons.py` | Draws the pictures beside the apps. Only needed after a change |

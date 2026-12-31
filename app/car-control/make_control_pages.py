@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (BLUE, DIM, INK, K, LANGS, LEFT, PANEL, RED, Book, Digits, Pic, SOFT, bar_drawer, gauge, image_xml, number, run, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.2 beta"
+NAME, VERSION = "NbtCarControl4", "0.2.1 beta"
 EVENT_1, EVENT_N = 900, 40               # events for each connection test page (iDrive takes each about 11 times)
 APPS = ["Flap", "Drive", "Tune", "Filter"]   # each an entry; its page is hmiState 11 and on, its connection test 21 and on
 PAGES = APPS + ["Test" + app for app in APPS]

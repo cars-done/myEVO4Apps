@@ -19,7 +19,8 @@ Unit 12 is the engine, 29 the brakes (DSC), 19 the transfer case, 18 the gearbox
 | Diesel filter | only `22`, or on older diesels a reading list (`2C`, `22 F303`) | |
 
 The engine forgets a flap command after 20 s, so it is repeated every 12 s. "Closed" is let go above 4000 rpm and taken again below 3500. Without the engine running, without
-answers, or when the program ends or is killed, the car has its flap back.
+answers, or when the program ends or is killed, the car has its flap back. MHD's own flap command probably does not lapse: if it could not be taken back (`2F 02 00`), that is sent again when the car can be
+reached, also by the next start of the program. If the engine says "not now", a flap command is asked again every 5 s, for a minute at most.
 
 After switching xDrive the brake unit may store faults (480684, 48097D). What it does after the next start of the car is not known yet: look at the page.
 

@@ -206,7 +206,7 @@ void startProgram() {
     int fdmap[3] = {in, out >= 0 ? out : in, out >= 0 ? out : in};
     struct inheritance inh;
     memset(&inh, 0, sizeof inh);
-    inh.flags = SPAWN_SETGROUP | SPAWN_SETSIGDEF;
+    inh.flags = SPAWN_SETGROUP | SPAWN_SETSIGDEF | SPAWN_NOZOMBIE;      // iDrive does not wait for its end, so nothing of it may stay
     inh.pgroup = SPAWN_NEWPGROUP;     // not in iDrive's process group
     sigfillset(&inh.sigdefault);
     // iDrive's environment with the search path of our Android Auto script: the layer library asks for others of /opt/sys/lib by name

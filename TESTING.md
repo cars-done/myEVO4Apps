@@ -1,6 +1,6 @@
 # What to try in a car
 
-**No step has a report from a car yet.** Everything was built and tested on a PC. Reports are welcome, good and bad.
+**0.1 and 0.2 beta are car tested.** 0.2.1 beta was tested on a PC only. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -93,8 +93,9 @@ Car standing. If anything looks wrong, switch it off on its page.
 | | Do this | Should happen |
 |---|---|---|
 | H1 | Start it, plug in the ENET cable, ignition on | It finds the head unit's IP address by itself |
-| H2 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
-| H3 | Remove all, restart | All entries are gone, and iDrive is as before |
+| H2 | Start it again without the cable, type the password, press Connect, then plug in the cable | It connects by itself as soon as it has found the head unit |
+| H3 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
+| H4 | Remove all, restart | All entries are gone, and iDrive is as before |
 
 Afterwards read the car's fault memory. In a report, name:
 

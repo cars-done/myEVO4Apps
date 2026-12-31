@@ -84,6 +84,10 @@ static void connection() {
     { Car k(0x0F1D22); k.general = false; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved && r.v(sStepSpeed) == kStepWrong); }
     { Car k(0x0F1D22); k.general = false; k.did[0x4807] = hex("0C 80"); k.did[0x4AB1] = hex("00 00"); Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kPassed); }
     { Car k(0x0F1D22); k.wayNow = kNoWay; Run r(k, kPageTest); r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved); r.press(kFlapOpen); CHECK(r.v(sFlapWhy) == kNoConnection); }
+    // passed once, but a later test fails: that one counts, also when the car answers again and for the next program
+    { Car k = passed(0x0F1D22); Run r(k, kPageTest); CHECK(r.v(sPassed)); k.silentAfter = 0; r.press(kTest); CHECK(r.v(sTest) == kFailed && !k.saved); k.silentAfter = -1; r.go(8000);
+      CHECK(r.v(sIndex) == 0x0F1D22 && r.v(sTest) == kFailed && !r.v(sPassed)); r.press(kFlapOpen); CHECK(k.commands.empty() && r.v(sFlapWhy) == kTestFirst); }
+    { Car k = passed(0x0F1D22); Run r(k, kPageTest); k.wrongEcho = 3; r.press(kTest); CHECK(r.v(sTest) == kFailed); Run n(k); CHECK(!n.v(sPassed)); n.press(kTest); CHECK(n.v(sPassed) && k.saved); }
     { Car k = passed(0x0F1D22); k.savedIndex = 0x0F13F0; Run r(k); CHECK(!r.v(sPassed)); }           // the unit was put into another car
     { Car k = passed(0x0F1D22); k.wayNow = kByEthernet; Run r(k); CHECK(!r.v(sPassed)); }
     { Car k = passed(0x0F1D22); Run r(k); CHECK(r.v(sPassed)); r.press(kFlapClose); r.go(500); k.wayNow = kConnecting; r.go(300); k.wayNow = kByMost; r.go(300); CHECK(r.v(sPassed)); }
@@ -120,7 +124,36 @@ static void flap() {
     { Car c = passed(0x0F1740); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(2000); CHECK(c.commands.empty() && r.v(sFlapWhy) == kNotThisCar); }
     { Car c = passed(0x0F1A10); c.others[kEngineUnit2] = 0x0F1A10; Run r(c, kPageFlap); r.press(kFlapOpen); r.go(1000); CHECK(r.v(sFlap) == kHeldOpen && c.count("13:2F60C103FF000AFF") == 1); r.press(kFlapAuto); CHECK(c.count("13:2F60C100") == 1); }
     { Car c = passed(0x0F1A10); Run r(c, kPageFlap); r.press(kFlapOpen); r.go(3000); CHECK(r.v(sFlap) == kCarDecides && !r.c.holding() && c.count("12:2F60C100") >= 1); }     // only one bank takes it
-    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(30000); CHECK(c.count("12:2F0202") == 1 && c.commands.size() == 1); r.press(kFlapAuto); CHECK(c.commands.back() == "12:2F0200"); }
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(30000); CHECK(c.count("12:2F0202") == 1 && c.commands.size() == 1 && c.owed); r.press(kFlapAuto); CHECK(c.commands.back() == "12:2F0200" && !c.owed); }
+    // above 4000 rpm it is given back whatever the units said last: only the second one refused, or the last command was refused
+    { Car c = passed(0x0F1A10); c.others[kEngineUnit2] = 0x0F1A10; c.secondNotNow = 1; Run r(c, kPageFlap); r.press(kFlapClose); r.go(1000); CHECK(c.commands.size() == 2); c.turns = 5000; r.go(600);
+      CHECK(c.commands.size() == 4 && c.count("12:2F60C100") == 1 && c.count("13:2F60C100") == 1 && r.v(sFlap) == kCarDecides && r.v(sFlapWhy) == kPaused); r.go(8000); CHECK(c.commands.size() == 4); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapClose); r.go(11500); c.nrc = 0x22; r.go(1500); c.turns = 5000; r.go(3000); int n = c.count("12:2F60FD00"); CHECK(n >= 2 && n <= 4);
+      c.nrc = 0; r.go(2000); CHECK(c.count("12:2F60FD00") == n + 1 && r.v(sFlap) == kCarDecides); c.turns = 3000; r.go(1000); CHECK(r.v(sFlap) == kHeldClosed); }
+    { Car c = passed(0x0F1D22); Run r(c, kPageFlap); r.press(kFlapClose); r.go(1000); c.nrc = 0x22; c.turns = 5000; r.go(1000); CHECK(r.v(sFlap) == kHeldClosed); r.go(30000); CHECK(r.v(sFlap) == kCarDecides);      // forgotten after 20 s
+      const int n = c.count("12:2F60FD00"); CHECK(n <= 21); r.go(20000); CHECK(c.count("12:2F60FD00") == n); }
+    // MHD's own: "not now" is asked again every 5 s, not all the time
+    { Car c = passed(0x0F13F0); c.nrc = 0x22; Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(50000); CHECK(c.count("12:2F0202") >= 9 && c.count("12:2F0202") <= 11 && r.v(sFlapWhy) == kNotNow);
+      r.press(kFlapAuto); c.nrc = 0; r.go(6000); CHECK(c.commands.back() == "12:2F0200" && !c.owed && !r.c.holding()); }
+    // it does not lapse: what could not be given back stays on the page and is given back as soon as the car answers
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(1000); c.wayNow = kNoWay; r.go(15000);
+      CHECK(r.v(sFlap) == kHeldClosed && r.v(sFlapWhy) == kNoConnection && r.c.holding() && c.owed && !c.count("12:2F0200"));
+      c.wayNow = kByMost; r.go(6000); CHECK(r.v(sFlap) == kCarDecides && !r.c.holding() && !c.owed && c.count("12:2F0200") == 1); r.go(20000); CHECK(c.commands.size() == 2); }
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(1000); c.wayNow = kNoWay; r.go(15000); r.w.page = kPageNone; r.go(130000); CHECK(!r.c.holding() && c.owed);      // the program may end ...
+      c.wayNow = kByMost; Run n(c, kPageMain); n.go(1000); CHECK(c.commands.back() == "12:2F0200" && c.count("12:2F0200") == 1 && !c.owed && !n.c.holding()); }                                      // ... and the next one does it
+    // the page never says "the car decides" while MHD's command may still count: after a new start, and from open to closed
+    { Car c = passed(0x0F13F0); c.owed = kHeldOpen; c.wayNow = kNoWay; Run r(c, kPageFlap); r.go(9000); CHECK(r.v(sFlap) == kHeldOpen); c.wayNow = kByMost; r.go(6000); CHECK(r.v(sFlap) == kCarDecides && !c.owed); }
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapOpen); r.go(1000); CHECK(r.v(sFlap) == kHeldOpen && c.owed == kHeldOpen); c.nrc = 0x22; r.press(kFlapClose); r.go(20000);
+      CHECK(r.v(sFlap) == kHeldOpen && r.v(sFlapWhy) == kNotNow && c.owed == kHeldOpen); c.nrc = 0; r.go(6000); CHECK(r.v(sFlap) == kHeldClosed && c.owed == kHeldClosed); }
+    // the first command had no answer: it may have arrived
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.go(500); c.silentAfter = 1; r.press(kFlapClose); r.go(3000); CHECK(c.count("12:2F0202") == 1 && r.v(sFlap) == kHeldClosed && r.v(sFlapWhy) == kNoAnswer);
+      c.silentAfter = -1; r.go(8000); CHECK(r.v(sFlap) == kCarDecides && !c.owed && c.commands.back() == "12:2F0200"); }
+    // a second engine unit that says "not now" to the giving back is asked again, whatever the first one said
+    { Car c = passed(0x0F1A10); c.others[kEngineUnit2] = 0x0F1A10; Run r(c, kPageFlap); r.press(kFlapClose); r.go(1000); c.nrc = 0x31; c.secondNotNow = 2; c.turns = 5000; r.go(5000); CHECK(c.count("13:2F60C100") >= 4);
+      CHECK(r.v(sFlap) == kHeldClosed); }
+    { Car c = passed(0x0F13F0); c.owed = kHeldClosed; c.nrc = 0x31; Run r(c, kPageMain); r.go(20000); CHECK(c.commands.size() == 1 && !c.owed); }                                                      // refused: there is nothing to give back
+    { Car c = passed(0x0F13F0); Run r(c, kPageFlap); r.w.tune = kMhd; r.press(kFlapClose); r.go(1000); c.wayNow = kNoWay; r.go(15000); r.w.tune = kNoTune; r.press(kFlapOpen); c.wayNow = kByMost; r.go(8000);
+      CHECK(c.commands.size() == 2 && c.commands.back() == "12:2F0200" && !c.owed); }                                                                                                        // no other kind on top of it
 }
 static void drive() {
     { Car c = xdrive(); Run r(c, kPageDrive); CHECK(r.v(sDrive) == kDriveAll); r.press(kRearWheels); CHECK(r.v(sDriveWhy) == kDone && c.commands.size() == 1 && c.commands[0] == "29:2EDBE100"); r.go(3000);

@@ -26,6 +26,8 @@ static std::string text(uint8_t unit, const Bytes& q) {
 
 struct Car : Link, World {
     uint32_t t, index;
+    int owed;                                            // the file flap.back
+    int secondNotNow;                                    // the second engine unit says "not now": 1 gives the flap back, 2 does not do that either
     int turns, kmh, wayNow, silentAfter, nrc;            // nrc: answer to every command; silentAfter: questions until nobody answers
     bool general, plain, writesWork, saved, obeyDrive, loseWriteAnswer;
     uint32_t savedIndex;
@@ -37,7 +39,7 @@ struct Car : Link, World {
     int bm3Map;
     uint32_t bm3At;
     Status last;
-    explicit Car(uint32_t i) : t(1000), index(i), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
+    explicit Car(uint32_t i) : t(1000), index(i), owed(kCarDecides), secondNotNow(0), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
         writesWork(true), saved(false), obeyDrive(true), loseWriteAnswer(false), savedIndex(0), savedWay(0), awd(1), qualifier(0x20), caseState(2),
         caseFlags(0), park(1), wrongEcho(0), bm3Map(-1), bm3At(0) {}
     uint32_t now() { return t; }
@@ -46,6 +48,9 @@ struct Car : Link, World {
     void log(const char*) {}
     bool passedLoad(uint32_t& i, int& w) { i = savedIndex; w = savedWay; return saved; }
     void passedSave(uint32_t i, int w) { saved = true; savedIndex = i; savedWay = w; }
+    void passedForget() { saved = false; }
+    int flapOwed() { return owed; }
+    void flapOwe(int state) { owed = state; }
     int way() { return wayNow; }
     Reply no(int code) { return Reply(Reply::kRefusal, code); }
     Reply yes(const Bytes& b) { Reply r(Reply::kOk); r.d = b; return r; }
@@ -68,7 +73,7 @@ struct Car : Link, World {
         if (silentAfter == 0) { t += 1000; return Reply(); }
         if (silentAfter > 0) --silentAfter;
         const unsigned id = q.size() > 2 ? q[1] << 8 | q[2] : 0;
-        if (command && nrc) return no(nrc);
+        if (command && nrc && !(unit == kEngineUnit2 && secondNotNow)) return no(nrc);
         if (unit != kEngineUnit) {
             if (!others.count(unit)) { t += 1000; return Reply(); }
             if (id == 0xF150) return indexOf(others[unit]);
@@ -82,6 +87,7 @@ struct Car : Link, World {
             if (unit == kTransferCase && id == 0x4002) { Bytes v(4, 0); v[2] = qualifier; return value(id, v); }
             if (unit == kTransferCase && id == 0x4004) { Bytes v(2, 0); v[0] = caseState; v[1] = caseFlags; return value(id, v); }
             if (unit == kGearbox && id == 0xDA27) { Bytes v(6, 0); v[1] = park; return value(id, v); }
+            if (unit == kEngineUnit2 && q[0] == 0x2F && (secondNotNow == 2 || (secondNotNow && !isGiveBack(q)))) return no(0x22);
             if (unit == kEngineUnit2 && q[0] == 0x2F) { Bytes b(q.begin(), q.begin() + 4); b[0] = 0x6F; return yes(b); }
             return no(0x31);
         }

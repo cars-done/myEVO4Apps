@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Makes the test package for car owners from the built entries: out/myEVO4Apps-0.2-beta-test.zip
+"""Makes the test package for car owners from the built entries: out/myEVO4Apps-0.2.1-beta-test.zip
 Build them first (../car-info/build.sh, ../car-control/build.sh, ../snow-rain/build.sh)."""
 import hashlib
 import re
@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-NAME = 'myEVO4Apps-0.2-beta-test'
+NAME = 'myEVO4Apps-0.2.1-beta-test'
 MARKER = '.installed-by-nbt-aad'
 ENTRY = ('lib%s.so', '%s.xml', '%s.manifest', '%s_ALL_Texts.zip', '%s_ALL_Images.zip')
 PICTURES = ('car-control.png', 'snow-and-rain.png', 'car-info-dials.png', 'car-info-bars.png')      # example values
