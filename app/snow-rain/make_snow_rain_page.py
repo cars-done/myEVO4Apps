@@ -11,9 +11,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
-from make_pages import BLUE, INK, K, LANGS, Book, Pic, write_zip  # noqa: E402
+from make_pages import BLUE, INK, K, LANGS, Book, Pic, fits, write_zip  # noqa: E402
 
-NAME, VERSION = "NbtSnowRain4", "0.3.1 beta"
+NAME, VERSION = "NbtSnowRain4", "0.3.2 beta"
 TEXTS = [
     ("Title", ["Snow and rain"]),
     ("Switch", ["Snow and rain on the screen"]),
@@ -91,7 +91,7 @@ def main(out):
     x += ["    </models>", "    <events/>", "    <hmiStates>", '      <hmiState id="%d" text="SnowRain" textModel="3">' % STATE, "        <components>"] + comps
     x += ["        </components>", "      </hmiState>", "    </hmiStates>", "  </pluginApp>", "</pluginApps>", ""]
     write = lambda f, t: open(os.path.join(out, f), "w", encoding="utf-8", newline="\n").write(t)
-    write(NAME + ".xml", "\n".join(x))
+    write(NAME + ".xml", fits("\n".join(x)))
     manifest = open(os.path.join(HERE, "..", "car-info", "NbtCarInfo4.manifest"), encoding="utf-8").read()
     assert manifest.count("<id>214</id>") == 1
     write(NAME + ".manifest", manifest.replace("NbtCarInfo4", NAME).replace("<id>214</id>", "<id>218</id>"))

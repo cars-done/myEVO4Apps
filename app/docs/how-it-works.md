@@ -27,10 +27,12 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 - An app can have exactly one top page, and a page belongs to one app. So each of the eight has a connection test page of its own; all show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
 - The app framework is the one of 2015. The slots of its virtual table are compared with the framework's own functions at load. On other software there is then no entry, instead of a wrong call
   inside iDrive.
+- iDrive refuses a plug-in whose page file has more than 120000 bytes: `onError 7` in the log, nothing in the menu (seen in a car). The eight apps that talk with the car share one file. `fits` in `make_pages.py`
+  stops the build at 118000 for all eight together, so every choice of them fits.
 - iDrive draws only about 60 parts on a page and leaves out the rest without a word: part 58 was there in a car, part 62 not. So all that never changes on a page is one picture, and
   `make_control_pages.py` stops at more than 58.
 - iDrive scrolls only as far as something can be selected, and a `<label>` cannot be. So a line of text below the last button is a `<button>` that does nothing.
-- iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
+- iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page of Car Info, and 10 for each connection test page.
 - The pages are pictures and rows of text, made on the PC. The app only says which picture or text belongs in which place, and only for what has changed.
 - A place for a changing picture is an `imageIdModel` with an empty picture at first: it takes a picture by its number (`ImageID`). A `raImageModel` takes only a picture's data. iDrive drops a number there, so up to 0.2.2 beta no value was seen.
 - Such a place is made visible and enabled before it gets its first picture, as BMW's own plug-in does.

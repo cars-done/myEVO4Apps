@@ -194,13 +194,15 @@ int main() {
         c.did[0x467E] = hex("00 00 00 00"); c.did[0x44EF] = hex("05 00"); c.did[0x44BE] = hex("00 00"); run(20); 
         c.silentAfter = 0; run(20); CHECK(!lies(kFilterGlow)); dump("nothing", sFilterPage);
         CHECK(c.commands.empty());
-        // a page may be opened 400 times until iDrive's next start, then no more events
+        // a page may be opened 100 times until iDrive's next start, then no more events
         c.silentAfter = -1;
         test(sFilterPage, kOpenTestFilterAction); CHECK(text(kEngineFilterRow) > (unsigned)kTEngine); go(sFilterTest, sFilterPage);
-        for (int i = 0; i < 420; ++i) { press(kOpenTestFilterAction); run(1); }
+        for (int i = 0; i < 120; ++i) { press(kOpenTestFilterAction); run(1); }
         std::map<unsigned, int> uses;
         for (size_t i = 0; i < bmw::g_events.size(); ++i) ++uses[bmw::g_events[i]];
         for (std::map<unsigned, int>::iterator i = uses.begin(); i != uses.end(); ++i) CHECK(i->second <= 10 && i->first >= kEvent1 && i->first < kEvent1 + 8 * kEventN);
+        for (unsigned i = 0; i < kEventN; ++i) CHECK(uses[kEvent1 + (sFilterTest - kFirstTest) * kEventN + i] == 10);       // all of this page's are used
+        CHECK(kEventN * 10 >= 100);
         end(sFilterPage);
     }
     {   // the diesel's other pages, on the unit of issue 1: it wants its values asked for by list

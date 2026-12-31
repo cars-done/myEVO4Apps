@@ -19,11 +19,11 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
-from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, gauge, glass, image_xml, number,
+from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, fits, gauge, glass, image_xml, number,
                         run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.3.1 beta"
-EVENT_1, EVENT_N = 1400, 40              # events for each connection test page (iDrive takes each about 11 times)
+NAME, VERSION = "NbtCarControl4", "0.3.2 beta"
+EVENT_1, EVENT_N = 1400, 10              # events for each connection test page: iDrive takes each about 11 times, so it opens 100 times until the next start
 VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # diesels only: pictures, no rows
 APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on
 PAGES = APPS + ["Test" + app for app in APPS]
@@ -351,8 +351,8 @@ def main(out):
                     models.append('      <imageIdModel id="%d" imageId="%d"/>' % (next_id, icons["Test"]))
                     more = ' imageModel="%d"' % next_id
                     next_id += 1
-                comps.append('          <button action="%d" id="%d"%s model="%d" text="%s"><properties><property id="9" value="%d"/></properties></button>' %
-                             (a, c, more, m, name, BUTTON_WIDTH))
+                width = "" if page.startswith("Test") else '<properties><property id="9" value="%d"/></properties>' % BUTTON_WIDTH      # beside a picture
+                comps.append('          <button action="%d" id="%d"%s model="%d" text="%s"%s' % (a, c, more, m, name, ">%s</button>" % width if width else "/>"))
             else:
                 comps.append('          <label id="%d" model="%d" text="%s"><properties><property id="2" value="false"/></properties></label>' % (c, m, name))
     x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!-- Made by make_control_pages.py: change it there. -->", "<pluginApps>"]
@@ -393,7 +393,8 @@ def main(out):
         assert len(places) <= MOST, (page, len(places))
     x += ["</pluginApps>", ""]
     write = lambda f, s: open(os.path.join(out, f), "w", encoding="utf-8", newline="\n").write(s)
-    write(NAME + ".xml", "\n".join(x))
+    # all eight apps have to fit, then every choice of them does. Without the spaces before each line, which are a tenth of it
+    write(NAME + ".xml", fits("\n".join(line.strip() for line in x)))
     manifest = open(os.path.join(HERE, "..", "car-info", "NbtCarInfo4.manifest"), encoding="utf-8").read()
     assert manifest.count("<id>214</id>") == 1
     write(NAME + ".manifest", manifest.replace("NbtCarInfo4", NAME).replace("<id>214</id>", "<id>216</id>"))
@@ -413,7 +414,7 @@ def main(out):
     write_zip(os.path.join(out, NAME + "_ALL_Texts.zip"),
               [(c + ".txt", ("100000=%s\n" % n + "".join("%d=%s\n" % t for t in sorted(ids.items()))).encode("utf-8")) for c, n in LANGS.items()])
     write_zip(os.path.join(out, NAME + "_ALL_Images.zip"), [("%d.png" % i, d) for i, (d, _) in sorted(book.pics.items())])
-    print("%d texts, %d pictures, %d places" % (len(ids), len(book.pics), sum(map(len, book.places.values()))))
+    print("%d texts, %d pictures, %d places, page file %d bytes" % (len(ids), len(book.pics), sum(map(len, book.places.values())), os.path.getsize(os.path.join(out, NAME + ".xml"))))
 
 
 if __name__ == "__main__":

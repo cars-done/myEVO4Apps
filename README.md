@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** 0.1 to 0.3 beta are car tested ([reports from owners](#reports)), 0.3.1 beta not yet, and there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** 0.1 to 0.3 beta are car tested ([reports from owners](#reports)), 0.3.1 and 0.3.2 beta not yet, and there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -95,7 +95,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | Car | Software | Cluster | What was tried |
 |---|---|---|---|
 | BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not seen in a car yet. The correction for each cylinder stayed at 0.00, cause not known yet ([report](../../issues/3)) |
-| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3: Car Info works and shows its values. The five apps for diesels were installed but are not in the menu, cause not known yet. With 0.2.2 the filter was there ([report](../../issues/1)) |
+| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3: Car Info works and shows its values. The five apps for diesels were installed but not in the menu: together they were too large for iDrive. Corrected in 0.3.2, not seen in a car yet ([report](../../issues/1)) |
 
 [![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
 

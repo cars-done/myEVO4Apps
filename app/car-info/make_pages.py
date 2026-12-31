@@ -22,7 +22,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.3.1 beta"
+NAME, VERSION = "NbtCarInfo4", "0.3.2 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)
@@ -366,6 +366,16 @@ def page_xml(book, menu_icon, icons):
     return "\n".join(out + ["    </hmiStates>", "  </pluginApp>", "</pluginApps>", ""])
 
 
+MOST_BYTES = 118000
+
+
+def fits(pages):
+    """iDrive refuses a plug-in whose page file has more than 120000 bytes (onError 7, no entry in the menu, nothing said): seen in the car of issue 1"""
+    size = len(pages.encode("utf-8"))
+    assert size <= MOST_BYTES, "the page file has %d bytes, %d too many" % (size, size - MOST_BYTES)
+    return pages
+
+
 def write_zip(path, files):
     with zipfile.ZipFile(path, "w") as z:
         for name, data in files:
@@ -384,7 +394,7 @@ def main(out):
     icons = [book.pic(icon()), book.pic(icon(True))]
     assert book.next_id < 500, "the events begin at 500"
     write = lambda f, s: open(os.path.join(out, f), "w", encoding="utf-8", newline="\n").write(s)
-    write(NAME + ".xml", page_xml(book, menu_icon, icons))
+    write(NAME + ".xml", fits(page_xml(book, menu_icon, icons)))
     write(NAME + ".manifest", open(os.path.join(HERE, NAME + ".manifest"), encoding="utf-8").read())
     head = ["// Made by make_pages.py: change it there.", "#pragma once",
             "// blocks of a ring or bar with per steps each; red: first red step (-1: none), pic: the pictures [block][lit steps],",
