@@ -36,11 +36,15 @@ class App:
         self.key, self.title, self.text, self.folder, self.entry = key, title, text, folder, entry
 
 
-APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, coolant and oil temperature, as dials or bars. Only reads', INFO),
-        App('flap', 'Exhaust flap', 'Open, close, automatic. B38, B48, B58, N20, N54, N55, S55, N63, S63, N74', CONTROL, 'Flap'),
+APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, coolant and oil temperature. Only reads', INFO),
+        App('flap', 'Exhaust flap', 'Open, close, automatic. B38 B48 B58 N20 N54 N55 S55 N63 S63 N74', CONTROL, 'Flap'),
         App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'Drive'),
-        App('tune', 'Engine tuning', 'Change the map of an MHD, BM3 or MGFlasher tune that is already in the car', CONTROL, 'Tune'),
-        App('filter', 'Diesel particulate filter', 'Soot, exhaust temperature, burn-offs. N47, N57, B37, B47, B57. Only reads', CONTROL, 'Filter'),
+        App('tune', 'Engine tuning', 'Change the map of an MHD, BM3 or MGFlasher tune already in the car', CONTROL, 'Tune'),
+        App('filter', 'Diesel particulate filter', 'Diesels: soot, exhaust temperature, burn-offs. Only reads', CONTROL, 'Filter'),
+        App('turbo', 'Turbo', 'Diesels: boost and its target, turbo speed, air. Only reads', CONTROL, 'Turbo'),
+        App('injection', 'Injection', 'Diesels: rail pressure, quantity, cylinders. Only reads', CONTROL, 'Injection'),
+        App('battery', 'Battery', 'Diesels: voltage, current, alternator. Only reads', CONTROL, 'Battery'),
+        App('gearbox', 'Gearbox oil', 'Diesels: temperature, if the gearbox tells it. Only reads', CONTROL, 'Gearbox'),
         App('snow', 'Snow and rain', "Falls over iDrive's pages. Off until you switch it on in its own page", SNOW))
 KEYS = tuple(app.key for app in APPS)
 CHANGES = ('flap', 'drive', 'tune')         # can change something in the car

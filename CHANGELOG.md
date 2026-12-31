@@ -2,11 +2,24 @@
 
 | Version | State |
 |---|---|
+| 0.3 beta | Tested on a PC, not in a car yet |
 | 0.2.3 beta | Tested on a PC, not in a car yet |
 | 0.2.2 beta | One report from a car: page width and menu are right, values still missing ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.3 beta
+
+Tested on a PC, not in a car yet.
+
+- **Four new apps for diesels** (N47, N57, B37, B47, B57), asked for in [discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2). They only read, and each has its own entry:
+  - **Turbo**: boost and its target, turbo speed, air mass, intake air, air after the intercooler
+  - **Injection**: rail pressure and its target, quantity, correction for each cylinder
+  - **Battery**: voltage, current, temperature, alternator
+  - **Gearbox oil**: its temperature, if the gearbox tells it to the engine unit
+- The installer shows the apps in two columns
+- A page for diesels no longer fills the log within minutes, so that what comes later is in it too
 
 ## 0.2.3 beta
 

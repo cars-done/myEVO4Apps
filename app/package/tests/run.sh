@@ -8,7 +8,7 @@ if [ $# = 0 ]; then
     for p in 1 2 3; do bash "$0" $p > "$t/$p" 2>&1 & J="$J $!"; done
     bad=0; for j in $J; do wait $j || bad=1; done; cat "$t"/[123]; exit $bad
 fi
-(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.2.3-beta-test.zip") || exit 1
+(cd "$t" && $(command -v python3 python | head -1) -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall('.')" "$(cygpath -m "$here" 2>/dev/null || echo "$here")/out/myEVO4Apps-0.3-beta-test.zip") || exit 1
 cd "$t"/myEVO4Apps-* || exit 1; chmod +x car-apps.sh       # the zip says so too, but Python does not set it
 [ -z "$SCRIPT" ] || cp "$SCRIPT" car-apps.sh
 mkdir "$t/pc"
@@ -58,15 +58,15 @@ fresh; : > "$CAR/df"; echo NBTevo_X99999Z > "$CAR/omap/fs/sda0/opt/sys/etc/nbt_v
 
 fi; if [ $1 = 2 ]; then
 fresh; run install
-ok "install" '[ $status = 0 ] && same && says "Car Info: on" && says "Diesel particulate filter: installed, hidden" && says "Snow and rain: on"'
+ok "install" '[ $status = 0 ] && same && says "Car Info: on" && says "Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: installed, hidden" && says "Snow and rain: on"'
 ok "no file on, no leftovers" '[ ! -e "$C/on" ] && ! ls "$P"/*/*.new > /dev/null 2>&1 && [ -e "$P/.installed-by-nbt-aad" ] && [ -e "$I/.installed-by-nbt-aad" ]'
 ok "programs can run" 'grep -q "chmod 755 .*/nbt-car-control.new" "$CAR/commands" && grep -q "chmod 755 .*/nbt-snow-rain.new" "$CAR/commands" && [ $(grep -c "chmod 755 .*\.so\.new" "$CAR/commands") = 3 ]'
 ok "manifest last" '[[ $(grep "mv -f.*NbtCarControl4/" "$CAR/commands" | tail -1) == *.manifest ]]'
-run control-on; ok "control-on" '[ $status = 0 ] && [ -e "$C/on" ] && says "Diesel particulate filter: on"'
+run control-on; ok "control-on" '[ $status = 0 ] && [ -e "$C/on" ] && says "Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: on"'
 run info-off; ok "info-off" '[ $status = 0 ] && [ -e "$I/off" ] && says "Car Info: off"'
 echo "1 000001 1" > "$C/test.passed"; : > "$C/proven"; : > "$C/crashed"; : > "$C/tune.1"; : > "$S/falling"; echo 2 > "$S/trying"
-run check; ok "state: crashed" 'says "Diesel particulate filter: switched itself off" && says "connection test passed"'
-run retry; ok "retry" '[ $status = 0 ] && [ ! -e "$C/crashed" ] && [ -e "$C/test.passed" ] && [ -e "$C/on" ] && says "Diesel particulate filter: on, its pages have run, connection test passed"'
+run check; ok "state: crashed" 'says "Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: switched itself off" && says "connection test passed"'
+run retry; ok "retry" '[ $status = 0 ] && [ ! -e "$C/crashed" ] && [ -e "$C/test.passed" ] && [ -e "$C/on" ] && says "Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: on, its pages have run, connection test passed"'
 : > "$C/crashed"; run install; ok "again: switches and choices stay, the test is asked for again" '[ $status = 0 ] && same && [ -e "$C/on" ] && [ -e "$C/tune.1" ] && [ -e "$I/off" ] && [ ! -e "$C/test.passed" ] && [ ! -e "$C/crashed" ] && [ ! -e "$C/proven" ] && [ -e "$S/falling" ] && [ ! -e "$S/trying" ]'
 run snow-off; ok "snow-off" '[ $status = 0 ] && [ -e "$S/off" ] && says "Snow and rain: off"'; run snow-on; ok "snow-on" '[ ! -e "$S/off" ] && says "Snow and rain: on"'
 run info-on; ok "info-on" '[ ! -e "$I/off" ] && says "Car Info: on"'

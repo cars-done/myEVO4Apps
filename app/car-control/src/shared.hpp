@@ -20,7 +20,7 @@ static const char kWantFile[] = CAR_CONTROL_RAM "nbt-car-control-want";
 static const char kStatusFile[] = CAR_CONTROL_RAM "nbt-car-control-status";
 enum { kFreshMs = 3000 };                 // older: the other side is gone. A press is never carried out later than this.
 
-enum Page { kPageNone, kPageMain, kPageFlap, kPageDrive, kPageTune, kPageFilter, kPageTest };
+enum Page { kPageNone, kPageMain, kPageFlap, kPageDrive, kPageTune, kPageFilter, kPageTurbo, kPageInjection, kPageBattery, kPageGearbox, kPageTest };
 enum Command { kNothing, kTest, kFlapAuto, kFlapOpen, kFlapClose, kAllWheels, kRearWheels, kMap, kBurbles, kCooling, kSound };
 enum Tune { kNoTune, kMhd, kBm3, kMgFlasher, kTunes };
 enum FlapType { kVacuum, kElectric, kFlapTypes };
@@ -38,7 +38,11 @@ enum FilterState { kFilterUnknown, kFilterNormal, kFilterBurning, kFilterDone, k
 enum Field {
     sWay, sEngine, sIndex, sPassed, sTest, sStepEngine, sStepRepeat, sStepRefusal, sStepSpeed, sStepBrakes, sStepCase, sStepGearbox,
     sFlapKind, sFlap, sFlapWhy, sDrive, sDriveWhy, sMap, sBurbles, sCooling, sSound, sTuneWhy,
-    sFilter, sSoot10, sExhaust, sPressure, sSinceKm, sAverageKm, sCount, sDone, sCode, kFields
+    sFilter, sSoot10, sExhaust, sPressure, sSinceKm, sAverageKm, sCount,
+    // the diesel's other values; a number at the end: times ten or a hundred. Pressures in mbar above the air outside
+    sBoost, sBoostWant, sTurboRpm, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sCylinder100, sCylinderLast = sCylinder100 + 5,
+    sVolt10, sAmpere10, sBatteryTemp, sLoad, sAlternator, sGearboxOil,
+    sDone, sCode, kFields
 };
 const int kUnknown = -100000;
 
@@ -48,7 +52,7 @@ struct Status {
     Status() : ms(0) {
         for (int i = 0; i < kFields; ++i) v[i] = 0;
         v[sMap] = v[sBurbles] = v[sCooling] = v[sSound] = kUnknown;
-        for (int i = sSoot10; i <= sCount; ++i) v[i] = kUnknown;
+        for (int i = sSoot10; i <= sGearboxOil; ++i) v[i] = kUnknown;
     }
 };
 struct Want {
@@ -63,7 +67,7 @@ inline unsigned sumOf(const char* s, size_t n) {
     return b << 16 | a;
 }
 inline bool putLine(const char* path, const uint32_t ms, const int* v, int n) {
-    char s[700];
+    char s[1000];
     int len = snprintf(s, sizeof s, "nbtcc1 %u", (unsigned)ms);
     for (int i = 0; i < n; ++i) len += snprintf(s + len, sizeof s - len, " %d", v[i]);
     len += snprintf(s + len, sizeof s - len, " %u\n", sumOf(s, len));
@@ -74,7 +78,7 @@ inline bool putLine(const char* path, const uint32_t ms, const int* v, int n) {
     return ok;
 }
 inline bool getLine(const char* path, uint32_t& ms, int* v, int n) {
-    char s[720];
+    char s[1020];
     const int fd = open(path, O_RDONLY);
     if (fd < 0) return false;
     const int len = (int)read(fd, s, sizeof s - 1);

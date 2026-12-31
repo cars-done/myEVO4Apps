@@ -1,10 +1,10 @@
 #!/bin/bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-# Car Info, exhaust flap, xDrive, engine tuning, diesel filter and snow and rain on an NBT Evo with iDrive 4, over an SSH connection that is already open
+# Car Info, exhaust flap, xDrive, engine tuning, diesel filter, turbo, injection, battery, gearbox oil and snow and rain on an NBT Evo with iDrive 4, over an SSH connection that is already open
 # (README.txt, step 1).
 #   ./car-apps.sh check               only reads: is this the right head unit, is there room, what is installed
-#   ./car-apps.sh install             copies all six apps and compares every file. Car Info and Snow and rain are shown
-#   ./car-apps.sh control-on          the other four appear after the next restart   control-off: hidden again
+#   ./car-apps.sh install             copies all ten apps and compares every file. Car Info and Snow and rain are shown
+#   ./car-apps.sh control-on          the other eight appear after the next restart   control-off: hidden again
 #   ./car-apps.sh info-on|info-off    the same for Car Info (it is on after install)
 #   ./car-apps.sh snow-on|snow-off    the same for Snow and rain (its page has a switch of its own: off at first)
 #   ./car-apps.sh retry               after an entry has switched itself off: gives it one new try
@@ -31,7 +31,7 @@ car() { timeout "${T:-120}" ssh -S "$SOCK" -O proxy -o BatchMode=yes "$HOST" "$1
 ask() { car "$1" < /dev/null; }
 there() { [ "$(ask "[ -e $OMAP$1 ] && echo yes; true")" = yes ]; }
 files() { case $1 in NbtCarInfo4) echo "$INFO_FILES" ;; NbtSnowRain4) echo "$SNOW_FILES" ;; *) echo "$CONTROL_FILES" ;; esac; }
-called() { case $1 in NbtCarInfo4) echo "Car Info" ;; NbtSnowRain4) echo "Snow and rain" ;; *) echo "Exhaust flap, xDrive, Engine tuning, Diesel particulate filter" ;; esac; }
+called() { case $1 in NbtCarInfo4) echo "Car Info" ;; NbtSnowRain4) echo "Snow and rain" ;; *) echo "Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil" ;; esac; }
 
 connected() {
     [ "$(ask 'echo ready' 2>/dev/null || true)" = ready ] || stop "No connection to $HOST. Do step 1 of README.txt first and leave that window open."

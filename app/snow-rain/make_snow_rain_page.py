@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import BLUE, INK, K, LANGS, Book, Pic, write_zip  # noqa: E402
 
-NAME, VERSION = "NbtSnowRain4", "0.2.3 beta"
+NAME, VERSION = "NbtSnowRain4", "0.3 beta"
 TEXTS = [
     ("Title", ["Snow and rain"]),
     ("Switch", ["Snow and rain on the screen"]),
@@ -85,7 +85,7 @@ def main(out):
         else:
             comps.append('          <label id="%d" model="%d" text="%s"><properties><property id="2" value="false"/></properties></label>' % (c, m, name))
     x = ['<?xml version="1.0" encoding="UTF-8"?>', "<!-- Made by make_snow_rain_page.py: change it there. -->", "<pluginApps>",
-         '  <pluginApp applicationType="VehicleInformation" applicationWeight="207" text="Snow and rain">', "    <comment/>",
+         '  <pluginApp applicationType="VehicleInformation" applicationWeight="211" text="Snow and rain">', "    <comment/>",
          '    <entryButton action="5" id="1" imageModel="4" model="3" text="Entry"><properties/></entryButton>',
          "    <actions>", '      <hmiAction id="5" target="%d"/>' % STATE] + actions + ["    </actions>", "    <models>"] + models
     x += ["    </models>", "    <events/>", "    <hmiStates>", '      <hmiState id="%d" text="SnowRain" textModel="3">' % STATE, "        <components>"] + comps

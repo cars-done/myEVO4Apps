@@ -207,12 +207,56 @@ static void diesel(bool plain) {
     c.silentAfter = 0; r.go(8000); CHECK(r.v(sFilter) == kFilterUnknown && r.v(sSoot10) == kUnknown);
     CHECK(c.commands.empty());                                                                                       // the filter page never changes anything
 }
+static void values() {
+    // every kind of unit: with a plain question and by list, the early and the late DDE 7, the DDE 8; four and six cylinders
+    static const uint32_t kUnits[] = {0x0F10A0, 0x0F1740, 0x0F17BC, 0x0F1F80, 0x0F1F90, 0x0F1FE8, 0x0F1FF8};
+    for (int n = 0; n < 7 * 4; ++n) {
+        const uint32_t index = kUnits[n / 4];
+        const bool six = n & 1, plain = (n & 2) || index >= 0x0F1FE8;
+        Car c = passed(index); c.plain = plain; engineValues(c, index, six);
+        { Run r(c, kPageTurbo); r.go(6000);
+          CHECK(r.v(sBoost) == 1250 && r.v(sBoostWant) == 1300 && r.v(sTurboRpm) == 152590 && r.v(sAirMass) == 412 && r.v(sIntake) == 24 && r.v(sCooled) == 41);
+          CHECK(r.v(sRail) == kUnknown); }
+        { Run r(c, kPageInjection); r.go(8000);
+          CHECK(r.v(sRail) == 812 && r.v(sRailWant) == 820 && r.v(sQuantity10) == 184);
+          CHECK(r.v(sCylinder100) == 25 && r.v(sCylinder100 + 1) == -12 && r.v(sCylinder100 + 2) == 0 && r.v(sCylinder100 + 3) == -140);
+          CHECK(r.v(sCylinder100 + 4) == (six ? 50 : kUnknown) && r.v(sCylinderLast) == (six ? -50 : kUnknown)); }
+        { Run r(c, kPageBattery); r.go(4000);
+          CHECK(r.v(sVolt10) == 143 && r.v(sAmpere10) == -125 && r.v(sBatteryTemp) == 19 && r.v(sAlternator) == 46 && r.v(sLoad) == 38); }
+        { Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == 84); }
+        CHECK(c.commands.empty());                         // these pages never change anything
+    }
+    {   // boost has to move: at least every second, whatever else the page wants, by list too (40 ms for each question here, 70 in the car)
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); Run r(c, kPageTurbo); r.go(5000);
+        for (int i = 0; i < 20; ++i) { c.did[0x4841] = be16((2000 + 50 * i) / .15259022); r.go(1000); CHECK(r.v(sBoost) == 1000 + 50 * i); }
+    }
+    {   // a value the unit refuses, or does not know itself, is a dash; the others go on, and it is not asked for all the time
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); c.did.erase(0x4D67); c.did[0x47DC] = hex("FF FF"); c.did[0x4843] = hex("00 00"); Run r(c, kPageTurbo); r.go(8000);
+        CHECK(r.v(sTurboRpm) == kUnknown && r.v(sAirMass) == kUnknown && r.v(sCooled) == kUnknown && r.v(sBoost) == 1250 && r.v(sIntake) == 24);
+        engineValues(c, 0x0F1F90); r.go(8000); CHECK(r.v(sTurboRpm) == kUnknown && r.v(sAirMass) == 412 && r.v(sCooled) == 41); r.go(30000); CHECK(r.v(sTurboRpm) == 152590);
+        c.did.erase(0x4CF0); r.go(70000); CHECK(r.v(sBoost) == kUnknown && r.v(sBoostWant) == kUnknown);      // without the air outside there is no boost
+    }
+    { Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); c.did[0x46F0] = hex("FF"); Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); c.did[0x46F0] = hex("00"); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); }
+    {   // no answer: every value goes, and comes back
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); Run r(c, kPageBattery); r.go(4000); CHECK(r.v(sVolt10) == 143);
+        c.silentAfter = 0; r.go(5000); CHECK(r.v(sVolt10) == kUnknown && r.v(sAlternator) == kUnknown); c.silentAfter = -1; r.go(6000); CHECK(r.v(sVolt10) == 143);
+        r.w.page = kPageGearbox; r.go(300); CHECK(r.v(sVolt10) == kUnknown); r.go(2000); CHECK(r.v(sGearboxOil) == 84);      // another page
+    }
+    // a quarter of an hour on a page must not fill the log (6000 lines), by list with three questions a value. What gets no answer is always written
+    static const int kAsking[] = {kPageFilter, kPageTurbo, kPageInjection, kPageBattery, kPageGearbox};
+    for (int i = 0; i < 5; ++i) {
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); c.did[0x467E] = hex("00 00 00 00"); c.did[0x44BE] = hex("06 66");
+        Run r(c, kAsking[i]); r.go(5000); CHECK(c.lines > 5); r.go(900000); CHECK(c.lines < 900);
+        const int before = c.lines; c.silentAfter = 0; r.go(4000); CHECK(c.lines > before);
+    }
+    { Car c = passed(0x0F1D22); engineValues(c, 0x0F1F90); Run r(c, kPageTurbo); r.go(4000); CHECK(r.v(sBoost) == kUnknown && r.v(sAirMass) == kUnknown); }      // petrol
+}
 int main(int argc, char** argv) {              // with a part's number only that part
     const int part = argc > 1 ? atoi(argv[1]) : 0;
     if (!part || part == 1) { forms(); files(); connection(); drive(); tunes(); }
     if (!part || part == 2) gate();
     if (!part || part == 3) flap();
-    if (!part || part == 4) { diesel(true); diesel(false); }
+    if (!part || part == 4) { diesel(true); diesel(false); values(); }
     printf(g_failed ? "test_control: %d of %d FAILED\n" : "test_control: all OK (%d failed, %d checks)\n", g_failed, g_checks);
     return g_failed != 0;
 }

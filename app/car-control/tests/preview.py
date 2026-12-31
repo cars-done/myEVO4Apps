@@ -46,7 +46,7 @@ for app in apps:                            # each block has all that it uses, a
 assert len(ids) == len(set(ids)), "a number is used twice"
 assert all(m.get("textId") in texts for m in models.values() if m.tag == "textIdModel")
 events = [(int(e.get("id")), int(e.get("target"))) for app in apps for e in app.iter("focusEvent")]
-assert events == [(900 + a * 40 + i, 21 + a) for a in range(4) for i in range(40)]
+assert events == [(1400 + a * 40 + i, 21 + a) for a in range(8) for i in range(40)]
 font = lambda n: ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../car-info/fonts/UbuntuSans.ttf"), n)
 
 for state in states:                        # a row may be as wide as the bar of a button: then none runs into the picture

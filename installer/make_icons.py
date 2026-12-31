@@ -32,7 +32,7 @@ class Large(make_pages.Pic):
 
 
 make_pages.Pic = make_control_pages.Pic = make_snow_rain_page.Pic = Large
-for name, picture in (('info', make_pages.icon(True)), ('snow', make_snow_rain_page.icon()), *((key, make_control_pages.row_icon(key.title())) for key in ('flap', 'drive', 'tune', 'filter'))):
+for name, picture in (('info', make_pages.icon(True)), ('snow', make_snow_rain_page.icon()), *((key, make_control_pages.row_icon(key.title())) for key in ('flap', 'drive', 'tune', 'filter', 'turbo', 'injection', 'battery', 'gearbox'))):
     tile = Large(65, 49).box(0, 0, 65, 49, 9, (20, 23, 28)).im
     tile.alpha_composite(picture.im, (2 * K, 2 * K))
     for size in (100, 150, 200):

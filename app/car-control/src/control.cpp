@@ -28,8 +28,13 @@ bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why =
 
 Control::Control(Link& link, World& world)
     : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
-      driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0) {
+      driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0),
+      valuesMs_(0), quietMs_(0), valuesPage_(kPageNone) {
     memset(&flap_, 0, sizeof flap_);
+    memset(toldMs_, 0, sizeof toldMs_);
+    memset(toldTimes_, 0, sizeof toldTimes_);
+    brief_ = false;
+    valuesForget();
     st_.v[sFlap] = world_.flapOwed();
     if (st_.v[sFlap] != kCarDecides) {                     // the program before this one ended without giving MHD's flap back
         flap_.type = kMhdFlap;
@@ -54,6 +59,7 @@ Reply Control::ask(uint8_t unit, const Bytes& q, unsigned ms) {
     if (from - publishMs_ >= 700) { publishMs_ = from; world_.publish(st_); }      // the page has to see that we are alive
     const Reply r = link_.ask(unit, q, ms);
     if (r.kind == Reply::kSilent) silentMs_ = mark(world_.now());
+    if (brief_ && r.kind != Reply::kSilent) return r;
     char s[200];
     int n = snprintf(s, sizeof s, "%02X <", unit);
     for (size_t i = 0; i < q.size() && i < 12; ++i) n += snprintf(s + n, sizeof s - n, " %02X", q[i]);
@@ -513,11 +519,21 @@ void Control::tuneTick() {
     }
 }
 
+// A page that asks all the time would fill the log in minutes, and what comes later would be missing: the first three times are written, then one in a minute.
+bool Control::brief(uint32_t& told, unsigned char& times) {
+    const uint32_t now = world_.now();
+    if (times >= 3 && now - told < 60000) return true;
+    if (times < 3) ++times;
+    told = now;
+    return false;
+}
+
 // ---- diesel particulate filter: only read ----
 // Burning: while the engine unit says so (bit 1 of its mode), and as long as the gas is still 450 degrees or hotter. It was completed when the
 // distance since the last one starts again from the beginning (seen twice); without that, 3 min below 450 degrees is an interruption.
 void Control::filterTick() {
     if (!due(filterMs_, 1500)) return;
+    struct Brief { bool& b; Brief(bool& x, bool on) : b(x) { b = on; } ~Brief() { b = false; } } quietly(brief_, brief(toldMs_[kValues], toldTimes_[kValues]));
     unsigned v;
     const uint32_t now = world_.now();
     if (!listed(0x467E, 4, v)) {
@@ -560,6 +576,77 @@ void Control::filterTick() {
         if (now - hotMs_ >= 180000u) { burning_ = false; state = kFilterInterrupted; }
     } else if (state != kFilterInterrupted) state = blocked_ ? kFilterBlocked : kFilterNormal;
     st_.v[sFilter] = state;
+}
+
+// ---- turbo, injection, battery, gearbox oil: only read, diesels only ----
+// One value at a time, the one that is the most behind its time, so that boost moves while a temperature waits. The scales are those of BMW's descriptions.
+void Control::valuesForget() {
+    memset(askedMs_, 0, sizeof askedMs_);
+    memset(refused_, 0, sizeof refused_);
+    quietMs_ = 0;
+    boostNow_ = boostWant_ = outside_ = kUnknown;
+    for (int i = 0; i < 6; ++i) cylinder_[i] = kUnknown;
+    for (int i = sBoost; i <= sGearboxOil; ++i) st_.v[i] = kUnknown;
+}
+void Control::valuesTick(int page) {
+    enum { kOutside = -1, kNow = -2, kWanted = -3 };       // fields that are not shown as they are
+    static const struct { int page, field; unsigned id; int bytes; double per, plus; uint32_t every; } k[kValues] = {
+        {kPageTurbo, kOutside, 0x4CF0, 2, .03051804, 0, 60000}, {kPageTurbo, kNow, 0x4841, 2, .15259022, 0, 400}, {kPageTurbo, kWanted, 0x42C8, 2, .09155413, 0, 800},
+        {kPageTurbo, sTurboRpm, 0x4D67, 2, 3.81475547, 0, 1200}, {kPageTurbo, sAirMass, 0x47DC, 2, .1, 0, 1200}, {kPageTurbo, sIntake, 0x4846, 2, .1, -273.14, 5000},
+        {kPageTurbo, sCooled, 0x4843, 2, .01, -100, 3000},
+        {kPageInjection, sRail, 0x4748, 2, .04577707, 0, 600}, {kPageInjection, sRailWant, 0x4715, 2, .04577707, 0, 1200}, {kPageInjection, sQuantity10, 0x45D4, 2, .030518044, -1000, 1200},
+        {kPageInjection, sCylinder100, 0x5570, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 1, 0x5571, 2, .30518044, -10000, 2500},
+        {kPageInjection, sCylinder100 + 2, 0x5572, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 3, 0x5573, 2, .30518044, -10000, 2500},
+        {kPageInjection, sCylinder100 + 4, 0x5574, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 5, 0x5575, 2, .30518044, -10000, 2500},
+        {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 1000}, {kPageBattery, sAmpere10, 0x4286, 2, .8, -2000, 1000}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
+        {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 1500}, {kPageBattery, sLoad, 0x425A, 2, .0030518, 0, 1500},
+        {kPageGearbox, sGearboxOil, 0x46F0, 1, 1, -40, 2000}};
+    const uint32_t now = world_.now();
+    if (page != valuesPage_ || now - valuesMs_ > (uint32_t)kFreshMs) valuesForget();      // what was shown long ago is not now
+    valuesPage_ = page;
+    valuesMs_ = mark(now);
+    if (quietMs_ && now - quietMs_ < 1500) return;
+    int next = -1;
+    double most = 1;
+    for (int i = 0; i < kValues && most < 1e9; ++i) {
+        if (k[i].page != page) continue;
+        const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / (refused_[i] ? 30000 : k[i].every) : 1e9;
+        if (late >= most) { most = late; next = i; }
+    }
+    if (next < 0) return;
+    const int field = k[next].field;
+    askedMs_[next] = mark(now);
+    double per = k[next].per, plus = k[next].plus;
+    if (field == kNow && isEarlyDde7(engine_->index)) per = .09155413;
+    if (engine_->family == kDde8 && field == sQuantity10) { per = .1; plus = -3276.7; }
+    if (engine_->family == kDde8 && field >= sCylinder100 && field <= sCylinderLast) { per = 1; plus = -32767; }
+    const uint32_t before = silentMs_;
+    unsigned raw = 0;
+    brief_ = brief(toldMs_[next], toldTimes_[next]);
+    const bool there = listed(k[next].id, k[next].bytes, raw);
+    brief_ = false;
+    valuesMs_ = mark(world_.now());
+    if (!there && silentMs_ != before) {                   // the unit has gone: nothing of this page is true any more
+        valuesForget();
+        quietMs_ = mark(world_.now());
+        return;
+    }
+    refused_[next] = !there;
+    int value = kUnknown;                                  // all bits set, or the lowest end of a scale that begins elsewhere than at 0 (-273 degrees, 6 V): no value
+    if (there && raw != (k[next].bytes == 1 ? 0xFFu : 0xFFFFu) && (raw || !plus)) {
+        const double x = raw * per + plus;
+        value = (int)(x < 0 ? x - .5 : x + .5);
+    }
+    if (field == kOutside) outside_ = value;
+    else if (field == kNow) boostNow_ = value;
+    else if (field == kWanted) boostWant_ = value;
+    else if (field >= sCylinder100 && field <= sCylinderLast) cylinder_[field - sCylinder100] = value;
+    else st_.v[field] = value;
+    st_.v[sBoost] = boostNow_ == kUnknown || outside_ == kUnknown ? kUnknown : boostNow_ - outside_;
+    st_.v[sBoostWant] = boostWant_ == kUnknown || outside_ == kUnknown ? kUnknown : boostWant_ - outside_;
+    // The same unit is on engines with four and with six cylinders. On four the last two stay 0 or are refused: they are shown only once there is something
+    const bool six = (cylinder_[4] != kUnknown && cylinder_[4]) || (cylinder_[5] != kUnknown && cylinder_[5]);
+    for (int i = 0; i < 6; ++i) st_.v[sCylinder100 + i] = i < 4 || six ? cylinder_[i] : (int)kUnknown;
 }
 
 // ---- the page's wishes ----
@@ -635,6 +722,7 @@ void Control::tick(const Want& w) {
         }
         if (w.page == kPageTune) tuneTick();
         if (w.page == kPageFilter && isDiesel(engine_->family)) filterTick();
+        if (w.page >= kPageTurbo && w.page <= kPageGearbox && isDiesel(engine_->family)) valuesTick(w.page);
     }
 }
 void Control::stop() { if (holding() || flap_.owed) flapBack(kFine); }

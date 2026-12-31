@@ -1,9 +1,9 @@
-MYEVO4APPS 0.2.3 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
-For the BMW NBT Evo with iDrive 4. Six new entries in the menu "Vehicle information".
+MYEVO4APPS 0.3 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+For the BMW NBT Evo with iDrive 4. Ten new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.2.3 beta was tested on a PC only.
-  Car Info and Diesel particulate filter only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
+  This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine, tune and software. 0.3 beta was tested on a PC only.
+  Car Info and the apps for diesels (filter, Turbo, Injection, Battery, Gearbox oil) only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
 
@@ -11,8 +11,8 @@ PLEASE READ THIS FIRST
   - All but Car Info and Snow and rain are hidden until you switch them on. Snow and rain has a switch on its page: off at first.
   - They only read until the connection test has passed in your car.
   - Each press is carried out once. The flap goes back to the car when the engine stops or the program ends. With an MHD tune, if the
-    connection broke: as soon as one of the four apps is opened and reaches the car.
-  - An app that takes iDrive down at its start switches itself off (the four that talk with the car together).
+    connection broke: as soon as one of the apps that talk with it is opened and reaches the car.
+  - An app that takes iDrive down at its start switches itself off (the eight that talk with the car together).
   - Nothing is coded or flashed, no fault is deleted, no VIN is asked for.
 
 WHICH CARS
@@ -20,7 +20,7 @@ WHICH CARS
   Exhaust flap     B38, B48, B58, N20, N54, N55, S55, N63, S63, N74. Not: diesels, N13, N52
   xDrive           engine lengthwise and automatic gearbox. Not: X1, 2 Series Active Tourer, MINI, manual gearboxes
   Engine tuning    only with a tune of MHD, BM3 or MGFlasher in the car. BM3 only B38, B48, B58. Not: diesels, engines with two control units
-  Diesel filter    N47, N57, B37, B47, B57. Only reads
+  For diesels      Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: N47, N57, B37, B47, B57. Only read
   Snow and rain    every NBT Evo with iDrive 4
 
 INSTALL BY HAND (Windows: in Git Bash)
@@ -63,11 +63,11 @@ SNOW AND RAIN (only for the eyes, at any time, car standing)
 
 TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   1. ./car-apps.sh control-on, then restart the head unit.
-  2. "Vehicle information" has Exhaust flap, xDrive, Engine tuning and Diesel particulate filter. Open the first, engine running.
+  2. "Vehicle information" has Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. Open the first, engine running.
      What does its first line say after 10 seconds? Take a photo of every app: is a picture on the right in its place, and does it
      cover any text?
-  3. Press that first line: the connection test. Then Start. (In the filter app it is the button at the side.) Which engine? Take a photo of the result.
-  4. Diesel: open "Diesel particulate filter". Do the values make sense?
+  3. Press that first line: the connection test. Then Start. (In the apps for diesels it is the button at the side.) Which engine? Take a photo of the result.
+  4. Diesel: open "Diesel particulate filter", "Turbo", "Injection", "Battery" and "Gearbox oil". Do the values make sense? Which show a dash?
   5. Save the logs (see below) before the next restart.
 
   IF THE RESULT IS NOT "PASSED", STOP HERE and send photo and logs. That helps just as much: whether iDrive 4 reaches the
@@ -108,7 +108,7 @@ WHAT TO SEND (on https://github.com/cars-done/myEVO4Apps)
 
 IF SOMETHING GOES WRONG
   No entry after the restart     ./car-apps.sh logs, then ./car-apps.sh retry and restart. Still none: send the logs
-  Switch off                     ./car-apps.sh control-off (the four)  or  ./car-apps.sh info-off (Car Info), then restart
+  Switch off                     ./car-apps.sh control-off (the eight)  or  ./car-apps.sh info-off (Car Info), then restart
                                  Snow and rain: the switch on its page. Its entry: ./car-apps.sh snow-off, then restart
   Take everything away           ./car-apps.sh remove, then restart. Before it, set flap, drive and map back to normal
 

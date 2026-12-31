@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
-"""Makes everything of the entries Exhaust flap, xDrive, Engine tuning and Diesel particulate filter but their library and program: pages, texts, pictures, manifest, and the app's table.
+"""Makes everything of the entries Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil but their library and program:
+pages, texts, pictures, manifest, and the app's table.
 
     make_control_pages.py FOLDER      NbtCarControl4.xml, .manifest, _ALL_Texts.zip, _ALL_Images.zip, car_control_pages.h
 
 The rows' texts are lists here; the app picks one by its place in the list, so their order is that of the enums in src/shared.hpp and
-src/units.hpp (checked below). All four are in one plug-in, each with a <pluginApp> block of its own, as in BMW's SecurityMenu. The diesel page is made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
+src/units.hpp (checked below). All are in one plug-in, each with a <pluginApp> block of its own, as in BMW's SecurityMenu. The diesel's pages (VALUES) are made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
 text, two of them with a large picture beside them (art/, drawn by art/render.cpp); with split screen there is no room for it and it is away.
 """
 import glob
@@ -18,11 +19,13 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
-from make_pages import (BLUE, DIM, INK, K, LANGS, LEFT, PANEL, RED, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, gauge, image_xml, number, run, write_zip)  # noqa: E402
+from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, gauge, glass, image_xml, number,
+                        run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.2.3 beta"
-EVENT_1, EVENT_N = 900, 40               # events for each connection test page (iDrive takes each about 11 times)
-APPS = ["Flap", "Drive", "Tune", "Filter"]   # each an entry; its page is hmiState 11 and on, its connection test 21 and on
+NAME, VERSION = "NbtCarControl4", "0.3 beta"
+EVENT_1, EVENT_N = 1400, 40              # events for each connection test page (iDrive takes each about 11 times)
+VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # diesels only: pictures, no rows
+APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on
 PAGES = APPS + ["Test" + app for app in APPS]
 WHYS = ["", "Working...", "Done", "No connection to the car", "Run the connection test first", "Not for this car", "No answer from the car",
         "The car refused it", "Not possible right now, try again", "Sent, but not confirmed by the car", "Only when the car stands still", "Only with the gear in P",
@@ -33,7 +36,8 @@ STEPS = ["-", "OK", "no answer", "not as expected"]
 steps = lambda what: ["%s: %s" % (what, s) for s in STEPS]
 TEXTS = [
     ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Engine tuning"]),
-    ("FilterTitle", ["Diesel particulate filter"]), ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]),
+    ("FilterTitle", ["Diesel particulate filter"]), ("TurboTitle", ["Turbo"]), ("InjectionTitle", ["Injection"]), ("BatteryTitle", ["Battery"]), ("GearboxTitle", ["Gearbox oil"]),
+    ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]),
     ("Link", ["Starting...", "Looking for the car...", "No connection to the car", "The engine unit does not answer", "Engine not known: nothing can be changed",
               "Connected. Do the connection test first", "Connected. Connection test passed", "The helper program does not run"]),
     ("Engine", ["Engine: " + e for e in ENGINES]),
@@ -68,6 +72,7 @@ for app in APPS:                             # the same page in each entry: a pa
     ROWS["Test" + app] = [("-",) if row == "-" else ("b" if row == "TestStart" else "l", row + app, row) for row in TEST_ROWS]
 FILTER_WORDS = ["No values yet", "Soot is not being burned off now", "Soot is being burned off now: keep driving", "Burn-off completed", "The last burn-off was interrupted",
                 "The car does not allow a burn-off now", "This car has no diesel engine", "No connection to the car"]
+VALUE_WORDS = ["No values yet", "Values from the engine unit", "This car has no diesel engine", "No connection to the car"]
 
 
 def enum(file, first, last):
@@ -105,7 +110,7 @@ def art(book, page, name, at, wanted=(), size=1.0, split=False):
         book.table(table, [book.place(page, x, y, im.size), book.pic(im)])
 
 
-ROWS_END = 300                               # numbers below are the rows', from there on the pictures'
+ROWS_END = 500                               # numbers below are the rows', from there on the pictures'
 
 
 def list_art(book):
@@ -117,12 +122,15 @@ def list_art(book):
                [book.pic(Pic(w, 150).text(w / 2, 122, c, 150, 600, INK if c != "\u2013" else SOFT, "ms", 88)) for c in "\u201312345"])
 
 
-def filter_page(book):
+def words(book, page, lines):
+    book.table("k%sWord" % page, [book.place(page, 0, 4, (WIDTH, 48))] + [book.pic(Pic(WIDTH, 48).box(0, 0, WIDTH, 48, 8, PANEL).text(16, 24, w, 24, 600, INK, "lm")) for w in lines])
+
+
+def filter_page(book, small):
     """as wide as the pages of Car Info: more is not seen beside the button at the side"""
     page = "Filter"
-    big, small = Digits(book, "kBig", 72, 600, 88, False), Digits(book, "kSmall", 28, 600, 96, False)
-    panel = lambda: Pic(WIDTH, 48).box(0, 0, WIDTH, 48, 8, PANEL)
-    book.table("kFilterWord", [book.place(page, 0, 4, (WIDTH, 48))] + [book.pic(panel().text(16, 24, w, 24, 600, INK, "lm")) for w in FILTER_WORDS])
+    big = Digits(book, "kBig", 72, 600, 88, False)
+    words(book, page, FILTER_WORDS)
     book.still(page, 0, 64, Pic(190, 28).text(0, 14, "Soot in the filter", 20, 500, INK, "lm"))
     number(book, page, "kSootWhole", big, 128, run(0, big, 3))
     dot = 3 * big.w - 3
@@ -145,6 +153,73 @@ def filter_page(book):
     art(book, page, "filter", (LEFT[0] + wide + 6, 178), {"kFilterGlow": "burning"}, .74, True)
 
 
+DIAL_AT, ROWS_AT, ROW = 66, 290, 42           # top of a dial, left edge and height of the rows beside it
+
+
+def dial(book, page, x, marks, unit, title, digits, whole, tenths):
+    """A ring as in Car Info, over marks (its numbers, evenly spread), with the value in it: whole and tenths are the cells before and after the point"""
+    p = glass(Pic(RING, RING + 6), R, R, R - THICK - 3)
+    for i, mark in enumerate(marks):
+        a = math.radians(A0 + SWEEP * i / (len(marks) - 1))
+        q = R - THICK - 18 - 2 * max(0, len(mark) - 3) * abs(math.cos(a)) * 2
+        p.text(R + q * math.cos(a), R + q * math.sin(a), mark, 16, 500, SOFT)
+    book.still(page, x, DIAL_AT, p.text(R, R + 34, unit, 18, 400, SOFT).text(R, RING - 12, title, 20, 500, INK))
+    size = lambda b: (sector_box(b)[2] - sector_box(b)[0], sector_box(b)[3] - sector_box(b)[1])
+    gauge(book, page, "k%sRing" % page, SECTORS, PER, [None], draw_sector, [(x + sector_box(b)[0], DIAL_AT + sector_box(b)[1]) for b in range(SECTORS)], size)
+    if not tenths:
+        return number(book, page, "k%sDial" % page, digits, DIAL_AT + R - 4, centred(x + R, digits, 3), centred(x + R, digits, 4 if whole > 3 else 2))
+    usual = whole - (tenths == 2)            # its first cell is only for a minus
+    decimal(book, page, "k%sDial" % page, digits, DIAL_AT + R - 4, x + R + ((usual + tenths) * digits.w + (digits.w * .5 if tenths else 0)) / 2, whole, tenths)
+
+
+def decimal(book, page, name, digits, y, right, whole, tenths):
+    """A number that ends at right; with tenths > 0 a point and as many cells behind it"""
+    gap = round(digits.w * .5) if tenths else 0
+    left = round(right - (whole + tenths) * digits.w - gap)
+    number(book, page, name, digits, y, run(left, digits, whole))
+    if tenths:
+        dot = left + whole * digits.w
+        size = digits.h / .84
+        book.still(page, dot, y - digits.h / 2, Pic(gap, digits.h).text(gap / 2, digits.h * .5 + size * .35, ".", round(size), 600, INK, "ms", 88))
+        number(book, page, name + "Part", digits, y, run(dot + gap, digits, tenths))
+
+
+def value_row(book, page, name, y, label, unit, digits, whole, tenths=0, x=ROWS_AT, right=WIDTH, ink=INK):
+    """label, number, unit; y: the middle"""
+    room = 0 if not unit else 52
+    p = Pic(right - x, 34).text(0, 17, label, 20, 500, ink, "lm")
+    book.still(page, x, y - 17, p.text(right - x - room + 8, 17, unit, 18, 500, SOFT, "lm") if unit else p)
+    decimal(book, page, "k%s" % name, digits, y, right - room, whole, tenths)
+
+
+def value_pages(book, small):
+    mid = Digits(book, "kMid", 50, 600, 88, False)
+    first = DIAL_AT + 28
+    note = lambda page, y, text, x=0: book.still(page, x, y, Pic(WIDTH - x, 26).text(0, 13, text, 17, 500, SOFT, "lm"))
+    for page in VALUES[1:]:
+        words(book, page, VALUE_WORDS)
+    dial(book, "Turbo", 0, ["0", "0.5", "1", "1.5", "2", "2.5", "3"], "bar", "Boost", mid, 2, 2)
+    for i, (name, label, unit, whole, tenths) in enumerate((("BoostWant", "Target", "bar", 2, 2), ("TurboRpm", "Turbo speed", "rpm", 6, 0), ("AirMass", "Air mass", "kg/h", 4, 0),
+                                                            ("Intake", "Intake air", "\u00b0C", 3, 0), ("Cooled", "After intercooler", "\u00b0C", 3, 0))):
+        value_row(book, "Turbo", name, first + i * ROW, label, unit, small, whole, tenths)
+    note("Turbo", first + 5 * ROW - 13, "Speed: calculated by the car", ROWS_AT)
+    dial(book, "Injection", 0, ["0", "500", "1000", "1500", "2000", "2500"], "bar", "Rail pressure", mid, 4, 0)
+    value_row(book, "Injection", "RailWant", first, "Target", "bar", small, 4)
+    value_row(book, "Injection", "Quantity", first + ROW, "Quantity", "mg", small, 3, 1)
+    note("Injection", first + 2 * ROW - 13, "Correction by cylinder, mg", ROWS_AT)
+    for i in range(6):
+        half = (WIDTH - ROWS_AT - 34) // 2
+        x = ROWS_AT + i % 2 * (half + 34)
+        value_row(book, "Injection", "Cylinder%d" % (i + 1), first + (3 + i // 2) * ROW - 6, str(i + 1), "", small, 3, 2, x, x + half, SOFT)
+    note("Injection", DIAL_AT + RING + 12, "Per stroke. Cylinders in firing order; 5 and 6 only with six cylinders")
+    dial(book, "Battery", 0, [str(v) for v in range(8, 17)], "V", "Battery voltage", mid, 2, 1)
+    for i, (name, label, unit, whole, tenths) in enumerate((("Ampere", "Current", "A", 4, 1), ("BatteryTemp", "Temperature", "\u00b0C", 3, 0), ("Alternator", "Alternator", "A", 3, 0),
+                                                            ("Load", "Alternator load", "%", 3, 0))):
+        value_row(book, "Battery", name, first + i * ROW, label, unit, small, whole, tenths)
+    dial(book, "Gearbox", (WIDTH - RING) // 2, [str(v) for v in range(0, 151, 25)], "\u00b0C", "Gearbox oil", mid, 3, 0)
+    note("Gearbox", DIAL_AT + RING + 12, "Passed on by the engine unit. Not every gearbox tells it")
+
+
 def row_icon(name):
     """61 x 45, before a row of the menu"""
     p = Pic(61, 45)
@@ -164,6 +239,27 @@ def row_icon(name):
         p.box(4, 18, 52, 9, 2, INK).box(13, 8, 35, 29, 6, INK).box(16, 11, 29, 23, 4, PANEL)
         for y in (16, 21, 26):
             p.box(20, y, 21, 2.5, 1, BLUE)
+    elif name == "Turbo":                    # the housing with its outlet, and the wheel
+        p.arc(28, 25, 16, 0, 360, 3, INK)
+        line((28, 9), (50, 9))
+        line((44, 21), (50, 21))
+        for a in range(0, 360, 60):
+            line((28, 25), (28 + 10 * math.cos(math.radians(a)), 25 + 10 * math.sin(math.radians(a))), c=BLUE)
+    elif name == "Injection":                # a nozzle with its spray
+        p.box(24, 3, 13, 15, 2, INK).box(27, 18, 7, 7, 1, INK)
+        for x in (18, 30.5, 43):
+            line((30.5, 28), (x, 41), c=BLUE)
+    elif name == "Battery":
+        p.box(8, 12, 45, 28, 4, INK).box(11, 15, 39, 22, 2, PANEL).box(14, 6, 9, 6, 1, INK).box(38, 6, 9, 6, 1, INK)
+        line((14, 26), (23, 26), c=BLUE)
+        line((38, 26), (47, 26), c=BLUE)
+        line((42.5, 21.5), (42.5, 30.5), c=BLUE)
+    elif name == "Gearbox":                  # a cogwheel and a drop
+        for a in range(0, 360, 45):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            line((30 + 14 * c, 22 + 14 * s), (30 + 20 * c, 22 + 20 * s), w=6)
+        ring(30, 22, 16)
+        p._put(BLUE, lambda d: (d.ellipse([25 * K, 20 * K, 35 * K, 30 * K], fill=255), d.polygon([(30 * K, 12 * K), (25.6 * K, 23 * K), (34.4 * K, 23 * K)], fill=255)))
     else:                                    # plug with a tick
         ring(30, 22, 17)
         line((22, 23), (28, 29), (39, 16), c=BLUE, w=4)
@@ -175,7 +271,9 @@ def main(out):
     book = Book()
     book.next_id = ROWS_END
     book.places = {page: [] for page in PAGES}
-    filter_page(book)
+    small = Digits(book, "kSmall", 28, 600, 96, False)
+    filter_page(book, small)
+    value_pages(book, small)
     list_art(book)
     assert book.next_id < EVENT_1
     icons = {name: book.pic(row_icon(name)) for name in APPS + ["Test"]}
@@ -185,7 +283,7 @@ def main(out):
         for line in lines:
             ids[n] = line
             n += 1
-    models_of, actions_of, components, consts, next_id = {app: [] for app in APPS}, {app: [] for app in APPS}, {}, [], 30         # 1 to 24: entries, their actions, the pages
+    models_of, actions_of, components, consts, next_id = {app: [] for app in APPS}, {app: [] for app in APPS}, {}, [], 40         # 1 to 38: entries, their actions, the pages
     app_of = lambda page: page[4:] if page.startswith("Test") else page
     model = lambda m, t: '      <textIdModel id="%d" textId="%d"><synonyms/></textIdModel>' % (m, t)
     for page, rows in ROWS.items():
@@ -220,21 +318,21 @@ def main(out):
         title, test_title, icon = next_id, next_id + 1, next_id + 2
         next_id += 3
         models += [model(title, text_id[app + "Title"]), model(test_title, text_id["TestTitle"]), '      <imageIdModel id="%d" imageId="%d"/>' % (icon, icons[app])]
-        if app == "Filter":                  # pictures only: its button is in the column at the side
+        if app in VALUES:                    # pictures only: its button is in the column at the side
             button, tip, column_icon, action = range(next_id, next_id + 4)
             next_id += 4
             models += [model(tip, text_id["TestTitle"]), '      <imageIdModel id="%d" imageId="%d"/>' % (column_icon, icons["Test"])]
             actions.append('      <raAction id="%d"/>' % action)
-            consts.append("kOpenTestFilterAction = %d" % action)
+            consts.append("kOpenTest%sAction = %d" % (app, action))
         # without the line of its entryButton an app is not in the menu: that is how the installer leaves one out
         x += ['  <pluginApp applicationType="VehicleInformation" applicationWeight="%d" text="%s">' % (203 + a, dict(TEXTS)[app + "Title"][0]), "    <comment/>",
-              '    <entryButton action="%d" id="%d" imageModel="%d" model="%d" text="Entry%s"><properties/></entryButton>' % (5 + a, 1 + a, icon, title, app),
-              "    <actions>", '      <hmiAction id="%d" target="%d"/>' % (5 + a, 11 + a)] + actions + ["    </actions>", "    <models>"] + models
+              '    <entryButton action="%d" id="%d" imageModel="%d" model="%d" text="Entry%s"><properties/></entryButton>' % (31 + a, 1 + a, icon, title, app),
+              "    <actions>", '      <hmiAction id="%d" target="%d"/>' % (31 + a, 11 + a)] + actions + ["    </actions>", "    <models>"] + models
         x += ["      " + picture_model[place[1]] for place in book.places[app]]
         x += ["    </models>", "    <events>"]
         x += ['      <focusEvent id="%d" target="%d"/>' % (EVENT_1 + a * EVENT_N + i, 21 + a) for i in range(EVENT_N)]
         x += ["    </events>", "    <hmiStates>"]
-        if app == "Filter":
+        if app in VALUES:
             x += ['      <toolbarHmiState id="%d" text="%s" textModel="%d">' % (11 + a, app, title), "        <components>"] + [image_xml(*q) for q in book.places[app]]
             x += ["        </components>", "        <toolbarComponents>",
                   '          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>Connection test</tooltipText></button>' % (action, button, column_icon, tip),

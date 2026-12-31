@@ -179,11 +179,11 @@ class Quiet(headunit.Report):
         self.steps.append(fraction)
 
 
-NAMES = (b'Flap', b'Drive', b'Tune', b'Filter')
+NAMES = (b'Flap', b'Drive', b'Tune', b'Filter', b'Turbo', b'Injection', b'Battery', b'Gearbox')
 MENU = b'<pages>\n' + b''.join(b'  <pluginApp text="%s">\n    <entryButton id="%d" text="Entry%s"><p/></entryButton>\n    <button id="1%d" text="OpenTest%s"><p/></button>\n  </pluginApp>\n' % (
     name, number, name, number, name) for number, name in enumerate(NAMES)) + b'</pages>\n'
 OLD_MENU = b'<page>\n' + b''.join(b'  <button id="%d" text="Open%s"><p/></button>\n' % (number, name) for number, name in enumerate(
-    (*NAMES, b'Test'))) + b'</page>\n'          # 0.1: one entry with rows
+    (*NAMES[:4], b'Test'))) + b'</page>\n'          # 0.1: one entry with rows
 
 
 def build_output(folder, version, both=None):
@@ -256,9 +256,9 @@ class Base(unittest.TestCase):
 
 class Choice(Base):
     def test_every_choice(self):
-        """all 63 choices: only the chosen ones have an entry, and a folder without a chosen app is left out"""
-        self.assertEqual(len(KEYS), 6)
-        for number in range(1, 64):
+        """all 1023 choices: only the chosen ones have an entry, and a folder without a chosen app is left out"""
+        self.assertEqual(len(KEYS), 10)
+        for number in range(1, 1024):
             choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
             want = headunit.wanted(self.package[1], choice)
             self.assertEqual('NbtCarInfo4/NbtCarInfo4.xml' in want, 'info' in choice)
@@ -267,7 +267,7 @@ class Choice(Base):
             self.assertEqual(menu is not None, bool(set(choice) - {'info', 'snow'}))
             if menu:
                 texts = re.findall(rb'text="Entry(\w+)"', menu)
-                self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:5] if key in choice])
+                self.assertEqual([text.decode().lower() for text in texts], [key for key in KEYS[1:9] if key in choice])
                 # nothing of the others stays: a block without its button would still be in the menu (issue 1)
                 self.assertEqual((menu.count(b'<pluginApp'), menu.count(b'</pluginApp>'), menu.count(b'OpenTest')), (len(texts),) * 3)
         self.assertEqual(headunit.wanted(self.package[1], KEYS), self.package[1])
@@ -280,15 +280,15 @@ class Choice(Base):
         files = headunit.load_package(real)[1]
         whole = xml.etree.ElementTree.fromstring(files[headunit.PAGES])
         buttons = lambda tree: [button.get('text') for button in tree.iter('entryButton')]
-        self.assertEqual(buttons(whole), ['EntryFlap', 'EntryDrive', 'EntryTune', 'EntryFilter'])
-        for number in range(2, 32, 2):
+        self.assertEqual(buttons(whole), ['Entry' + name.decode() for name in NAMES])
+        text = lambda app: xml.etree.ElementTree.tostring(app).strip()
+        blocks = {app.find('entryButton').get('text'): text(app) for app in whole}
+        for number in range(2, 512, 2):
             choice = [key for place, key in enumerate(KEYS) if number >> place & 1]
             gone = {'Entry' + item.entry for item in headunit.APPS if item.entry and item.key not in choice}
             tree = xml.etree.ElementTree.fromstring(headunit.wanted(files, choice)[headunit.PAGES])
             self.assertEqual(buttons(tree), [text for text in buttons(whole) if text not in gone])
-            stay = [app for app in whole if app.find('entryButton').get('text') not in gone]
-            text = lambda app: xml.etree.ElementTree.tostring(app).strip()
-            self.assertEqual([text(app) for app in tree], [text(app) for app in stay])
+            self.assertEqual([text(app) for app in tree], [block for name, block in blocks.items() if name not in gone])
 
     def test_choose_change_and_take_back(self):
         self.install('flap', 'info')
@@ -873,6 +873,18 @@ class WindowTest(Base):
         with mock.patch.object(finder, 'cables', mock.Mock(side_effect=OSError)):
             window.start('connect')
             self.until(lambda: window.connected and not window.busy)
+
+    def test_room_for_messages(self):
+        """also on a small laptop screen there is room for what the installer has to say"""
+        for height, room in ((1080, 180), (768, 90)):
+            with mock.patch('tkinter.Misc.winfo_screenheight', lambda _, height=height: height):
+                app.KEPT.append(app.Window())
+            window = app.KEPT[-1]
+            self.addCleanup(window.close)
+            for _ in range(20):
+                window.root.update()
+                time.sleep(0.01)
+            self.assertGreaterEqual(window.text.winfo_height(), window.px(room))
 
     def test_switches_rest_while_a_job_runs(self):
         switch = self.window.switches['info']

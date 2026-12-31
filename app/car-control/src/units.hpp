@@ -72,6 +72,13 @@ inline const Engine* engineOf(uint32_t index) {
     return NULL;
 }
 inline bool isDiesel(int family) { return family == kDde7 || family == kDde8; }
+// The older half of the DDE 7: they give the boost pressure in smaller steps than the others.
+inline bool isEarlyDde7(uint32_t i) {
+    static const uint32_t k[] = {0x0F10A0, 0x0F1740, 0x0F18A0, 0x0F1920, 0x0F17B0, 0x0F17B4, 0x0F17B8, 0x0F17BC, 0x0F1EF0};
+    for (size_t n = 0; n < sizeof k / sizeof *k; ++n)
+        if (k[n] == i) return true;
+    return false;
+}
 
 template <size_t N>
 bool oneOf(uint32_t index, const uint32_t (&list)[N]) {

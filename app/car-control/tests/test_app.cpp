@@ -51,7 +51,7 @@ static void run(int ticks) {
     }
 }
 static void focusOn(int state, bool on) { bmw::Parcel p(on); CHECK(bmw::g_focus.count(state)); bmw::g_focus[state].stub(0, p); }
-enum { sFlapPage = 11, sDrivePage, sTunePage, sFilterPage, sFlapTest = 21, sDriveTest, sTuneTest, sFilterTest };      // the hmiStates
+enum { sFlapPage = 11, sDrivePage, sTunePage, sFilterPage, sTurboPage, sInjectionPage, sBatteryPage, sGearboxPage, sFlapTest = 21, sDriveTest, sTuneTest, sFilterTest, sTurboTest };      // the hmiStates
 static void press(unsigned action) { bmw::Parcel p; CHECK(bmw::g_action.count(action)); bmw::g_action[action].stub(0, p); }
 static void go(int from, int to) {                       // from page to page, also from entry to entry: the next one may come before the other has gone
     focusOn(to, true);
@@ -68,6 +68,24 @@ static void test(int from, unsigned action) {            // the button for the c
 }
 static unsigned text(int row) { return bmw::g_text[row]; }
 static bool lies(const unsigned short* p) { return bmw::g_image[p[0]] == p[1]; }      // a state's picture is over the large one
+// what a number on the page says; a dash for no value is a minus too
+static std::string reads(const Number& n, const Number* part = NULL) {
+    std::string s;
+    for (const Number* p = &n; p; p = p == &n ? part : NULL) {
+        if (p != &n) s += '.';
+        for (int i = 0; i < p->nOdd + p->nEven; ++i)
+            for (int g = 0; g <= kGlyphDash; ++g)
+                if (bmw::g_image[i < p->nOdd ? p->odd[i] : p->even[i - p->nOdd]] == p->glyphs[0][g]) { s += g < 10 ? '0' + g : '-'; break; }
+    }
+    return s;
+}
+static int litOf(const Gauge& g) {
+    int lit = 0;
+    for (int b = 0; b < g.blocks; ++b)
+        for (int i = 0; i <= g.per; ++i)
+            if (bmw::g_image[g.at[b]] == g.pic[0][b * (g.per + 1) + i]) { lit += i; break; }
+    return lit;
+}
 static void dump(const char* name, int page) {
     printf("#page %s %d\n", name, page);
     for (std::map<unsigned, unsigned>::iterator i = bmw::g_text.begin(); i != bmw::g_text.end(); ++i) printf("t %u %u\n", i->first, i->second);
@@ -152,6 +170,7 @@ int main() {
         test(sTunePage, kOpenTestTuneAction); CHECK(text(kTestResultTuneRow) == kTTestResult + 2); go(sTuneTest, sFilterPage);
         dump("petrol", sFilterPage);
         CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 6]);
+        go(sFilterPage, sTurboPage); CHECK(bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 2] && reads(kTurboDial, &kTurboDialPart) == "-.--"); go(sTurboPage, sFilterPage);
         CHECK(exists("proven") && !exists("showing"));
         // the program goes away: started again, and nothing waits for it
         const size_t m = c.commands.size();
@@ -181,8 +200,30 @@ int main() {
         for (int i = 0; i < 420; ++i) { press(kOpenTestFilterAction); run(1); }
         std::map<unsigned, int> uses;
         for (size_t i = 0; i < bmw::g_events.size(); ++i) ++uses[bmw::g_events[i]];
-        for (std::map<unsigned, int>::iterator i = uses.begin(); i != uses.end(); ++i) CHECK(i->second <= 10 && i->first >= kEvent1 && i->first < kEvent1 + 4 * kEventN);
+        for (std::map<unsigned, int>::iterator i = uses.begin(); i != uses.end(); ++i) CHECK(i->second <= 10 && i->first >= kEvent1 && i->first < kEvent1 + 8 * kEventN);
         end(sFilterPage);
+    }
+    {   // the diesel's other pages, on the unit of issue 1: it wants its values asked for by list
+        Car c = passed(0x0F1F90); c.t = 9000000; c.plain = false; engineValues(c, 0x0F1F90);
+        begin(c, sTurboPage);
+        run(20); dump("turbo", sTurboPage);
+        CHECK(reads(kTurboDial, &kTurboDialPart) == "1.25" && reads(kBoostWant, &kBoostWantPart) == "1.30" && reads(kTurboRpm) == "152590" && reads(kAirMass) == "412");
+        CHECK(reads(kIntake) == "24" && reads(kCooled) == "41" && litOf(kTurboRing) == 20 && bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 1]);
+        c.did[0x4841] = be16(980 / .15259022); c.did[0x42C8] = be16(1000 / .09155413); run(20);      // less than the air outside
+        CHECK(reads(kTurboDial, &kTurboDialPart) == "-0.02" && litOf(kTurboRing) == 0);
+        test(sTurboPage, kOpenTestTurboAction); CHECK(text(kEngineTurboRow) == kTEngine + kDde7); go(sTurboTest, sInjectionPage);
+        run(40); dump("injection", sInjectionPage);
+        CHECK(reads(kInjectionDial) == "812" && reads(kRailWant) == "820" && reads(kQuantity, &kQuantityPart) == "18.4" && litOf(kInjectionRing) == 16);
+        CHECK(reads(kCylinder1, &kCylinder1Part) == "0.25" && reads(kCylinder2, &kCylinder2Part) == "-0.12" && reads(kCylinder3, &kCylinder3Part) == "0.00" &&
+              reads(kCylinder4, &kCylinder4Part) == "-1.40" && reads(kCylinder5, &kCylinder5Part) == "-.--" && reads(kCylinder6, &kCylinder6Part) == "-.--");
+        c.did[0x4748] = be16(1650 / .04577707); run(20); CHECK(reads(kInjectionDial) == "1650");
+        go(sInjectionPage, sBatteryPage); run(20); dump("battery", sBatteryPage);
+        CHECK(reads(kBatteryDial, &kBatteryDialPart) == "14.3" && reads(kAmpere, &kAmperePart) == "-12.5" && reads(kBatteryTemp) == "19" && reads(kAlternator) == "46" && reads(kLoad) == "38");
+        go(sBatteryPage, sGearboxPage); run(10); dump("gearbox", sGearboxPage);
+        CHECK(reads(kGearboxDial) == "84" && litOf(kGearboxRing) == 27);
+        c.silentAfter = 0; run(40); CHECK(reads(kGearboxDial) == "-" && litOf(kGearboxRing) == 0); dump("no-values", sGearboxPage);
+        CHECK(c.commands.empty());
+        end(sGearboxPage);
     }
     printf("#handlers");
     for (std::map<unsigned, bmw::ActionDelegate>::iterator i = bmw::g_action.begin(); i != bmw::g_action.end(); ++i) printf(" %u", i->first);

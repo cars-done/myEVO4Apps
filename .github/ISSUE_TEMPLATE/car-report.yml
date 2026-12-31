@@ -21,7 +21,7 @@ body:
     validations: {required: true}
   - type: input
     id: version
-    attributes: {label: Version of this project, placeholder: "0.2.3 beta"}
+    attributes: {label: Version of this project, placeholder: "0.3 beta"}
     validations: {required: true}
   - type: checkboxes
     id: tried
@@ -34,6 +34,10 @@ body:
         - label: xDrive
         - label: Engine tuning
         - label: Diesel particulate filter
+        - label: Turbo
+        - label: Injection
+        - label: Battery
+        - label: Gearbox oil
         - label: Snow and rain
   - type: dropdown
     id: test

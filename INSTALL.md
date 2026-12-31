@@ -8,7 +8,7 @@ There are two ways: **A, the Windows installer**, or **B, by hand**, with the zi
 - **Root access over SSH** has to be open on the head unit. This project does not open it for you.
 - A laptop and an **ENET cable** (Ethernet to the car's OBD socket).
 - Park the car, gear in P, ignition on, with a battery charger if you have one.
-- Know who can restore the head unit if something goes wrong. This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine and software. 0.2.3 beta was tested on a PC only.
+- Know who can restore the head unit if something goes wrong. This is a beta. 0.1 and 0.2 beta are car tested, but not with every engine and software. 0.3 beta was tested on a PC only.
 
 Nothing of BMW's is changed. Everything goes into three new folders in iDrive's writable data: `/var/opt/hmi/data/rw/Plugins/NbtCarInfo4`, `.../NbtCarControl4` and `.../NbtSnowRain4`.
 
@@ -19,7 +19,7 @@ Nothing of BMW's is changed. Everything goes into three new folders in iDrive's 
 1. Download the installer from the [Releases](../../releases) page. Compare its SHA-256 with the one on that page:
 
    ```powershell
-   Get-FileHash .\myEVO4Apps-Installer-0.2.3-beta.exe
+   Get-FileHash .\myEVO4Apps-Installer-0.3-beta.exe
    ```
 
 2. Start it. It is not signed, so Windows warns you: *More info*, then *Run anyway*.
@@ -37,7 +37,7 @@ An update works the same way. Your choices in the car are kept; after an update 
 
 ## B. By hand
 
-For people who are at home on a command line. Take `myEVO4Apps-0.2.3-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
+For people who are at home on a command line. Take `myEVO4Apps-0.3-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
 in **Git Bash**.
 
 **1. Connect.** Log in once and leave this window open. `ADDRESS` is the head unit's IP address:
@@ -54,7 +54,7 @@ export HOST=root@ADDRESS
 ./car-apps.sh install
 ```
 
-`check` only reads. `install` copies the files, reads each one back and compares it. At first only Car Info and Snow and rain are shown. `./car-apps.sh control-on` shows the other four apps, always all of them: to choose single ones, use the installer.
+`check` only reads. `install` copies the files, reads each one back and compares it. At first only Car Info and Snow and rain are shown. `./car-apps.sh control-on` shows the other eight apps, always all of them: to choose single ones, use the installer.
 
 **3. Restart** the head unit the way you normally do. iDrive reads new menu entries only when it starts.
 
@@ -65,7 +65,7 @@ export HOST=root@ADDRESS
 1. Open **Vehicle information**.
 2. **Car Info** shows values at once, with the engine running.
 3. **Snow and rain** has a switch at the top of its page. It is off at first. Try reverse gear right after you have switched it on: the camera has to be free of it.
-4. In the other apps start with the **connection test**: it is behind the first line, in the filter app behind the button at the side. Nothing can be changed in the car before it has passed.
+4. In the other apps start with the **connection test**: it is behind the first line, in the apps for diesels behind the button at the side. Nothing can be changed in the car before it has passed.
 5. Then go through [TESTING.md](TESTING.md), as far as you like. We would love to hear how it went.
 
 What every page does: [README](README.md#usage).

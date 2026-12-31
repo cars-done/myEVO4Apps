@@ -5,7 +5,7 @@
 
     python app.py                                                  the window
     python app.py check|logs|restart|uninstall [--host ADDRESS]    on the command line; it asks for the password
-    python app.py install --apps info,flap,drive,tune,filter       the head unit then has these apps of ours, and no others
+    python app.py install --apps info,flap,turbo                   the head unit then has these apps of ours, and no others
 
 It installs the package that make_package.py made."""
 import argparse
@@ -36,7 +36,7 @@ CONTACT = (('WhatsApp', 'https://wa.me/359895653175', '#25d366'), ('Viber', 'vib
 
 PARKED = ('Restart the head unit%s?\n\nThe screen goes dark for about a minute, and there are no parking sensors and no reversing camera until it '
           'is back.\n\nOnly say Yes if the car is parked, with the gear in P.')
-UNPROVEN = 'This is a beta. 0.1 and 0.2 beta are car tested, 0.2.3 beta so far only on a PC. You can remove the apps again.'
+UNPROVEN = 'This is a beta. 0.1 and 0.2 beta are car tested, 0.3 beta so far only on a PC. You can remove the apps again.'
 CAREFUL = ('%s can change something in the car. Until the connection test has passed in your car, these apps only read. Do not use them if you '
            'cannot do without the car, or if you cannot read and clear its fault memory. Never use them while you drive yourself.')
 WELCOME = '''Before you start:
@@ -223,14 +223,14 @@ class Window(headunit.Report):
         self.tried = None                   # (address, password) of the last try: the same is never tried again by itself
         self.typed = 0                      # when the password was last changed
         self.connected = False              # we have seen what is on the head unit
-        width = min(self.px(880), root.winfo_screenwidth() - 40)
+        width = min(self.px(1040), root.winfo_screenwidth() - 40)
         height = min(self.px(930), root.winfo_screenheight() - 90)
-        self.low = height < self.px(893)    # a small screen: no logo, and each app in one line
+        self.low = height < self.px(893)    # a small screen: no logo, and only the names of the apps
         self.build()
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.geometry('%dx%d+%d+%d' % (width, height, (root.winfo_screenwidth() - width) // 2,
                                        max(0, (root.winfo_screenheight() - height) // 2 - 20)))
-        root.minsize(min(self.px(780), width), min(self.px(760), height))
+        root.minsize(min(self.px(1000), width), min(self.px(760), height))
         root.deiconify()
         self.look()
         self.search()
@@ -252,7 +252,7 @@ class Window(headunit.Report):
         head = tk.Frame(root, bg=self.HEAD, padx=px(28), pady=px(8 if self.low else 18))
         head.pack(fill='x')
         size = min((200, 250, 300, 400), key=lambda width: abs(width - px(200)))
-        self.logo = tk.PhotoImage(file=str(HERE / 'assets' / ('cars-done-%d.png' % size)))
+        self.logo = tk.PhotoImage(master=root, file=str(HERE / 'assets' / ('cars-done-%d.png' % size)))
         logo = tk.Label(head, image=self.logo, bg=self.HEAD, bd=0, cursor='hand2')
         if not self.low:
             logo.pack(side='left')
@@ -295,24 +295,26 @@ class Window(headunit.Report):
 
         box = tk.Frame(page, bg=self.CARD, highlightbackground=self.LINE, highlightthickness=1, padx=px(14), pady=px(8))
         box.pack(fill='x', pady=(px(10), 0))
-        box.columnconfigure(1, weight=1)
         self.chosen, self.switches, self.states, self.icons = {}, {}, {}, {}
         size = min((100, 150, 200), key=lambda size: abs(size - 100 * self.scale))
-        row = 0
-        for app in APPS:
+        rows = (len(APPS) + 1) // 2             # two columns
+        for side in (0, 1):
+            box.columnconfigure(side, weight=1, uniform='apps')
+        for number, app in enumerate(APPS):
+            cell = tk.Frame(box, bg=self.CARD)
+            cell.grid(row=number % rows, column=number // rows, sticky='ew', padx=(0, px(24)) if number < rows else 0)
             self.icons[app.key] = tk.PhotoImage(master=root, file=str(HERE / 'assets' / ('%s-%d.png' % (app.key, size))))
             if not self.low:
-                tk.Label(box, image=self.icons[app.key], bg=self.CARD, bd=0).grid(row=row, column=0, padx=(0, px(10)), pady=px(4))
-            middle = tk.Frame(box, bg=self.CARD)
-            middle.grid(row=row, column=1, sticky='ew')
+                tk.Label(cell, image=self.icons[app.key], bg=self.CARD, bd=0).pack(side='left', padx=(0, px(10)), pady=px(4))
+            first = tk.Frame(cell, bg=self.CARD)
+            first.pack(fill='x')
             self.chosen[app.key] = tk.BooleanVar(root, False)
-            self.switches[app.key] = Switch(self, middle, app.title, self.chosen[app.key], self.CARD)
-            beside = {'side': 'left'} if self.low else {'anchor': 'w'}
-            self.switches[app.key].pack(**beside)
-            tk.Label(middle, text=app.text, bg=self.CARD, fg=self.SOFT, font=self.font(12), anchor='w').pack(**beside, padx=(px(4), 0))
-            self.states[app.key] = tk.Label(box, bg=self.CARD, fg=self.SOFT, font=self.font(12, 'bold'))
-            self.states[app.key].grid(row=row, column=2, sticky='e')
-            row += 1
+            self.switches[app.key] = Switch(self, first, app.title, self.chosen[app.key], self.CARD)
+            self.switches[app.key].pack(side='left')
+            if not self.low:
+                tk.Label(cell, text=app.text, bg=self.CARD, fg=self.SOFT, font=self.font(12), anchor='w').pack(fill='x', padx=(px(4), 0))
+            self.states[app.key] = tk.Label(first, bg=self.CARD, fg=self.SOFT, font=self.font(12, 'bold'))
+            self.states[app.key].pack(side='right')
 
         row = tk.Frame(page, bg=self.PAGE)
         row.pack(fill='x', pady=(px(12), px(10)))
@@ -534,7 +536,7 @@ class Window(headunit.Report):
                                 'It is installed' if job == 'install' else 'The apps are removed', problem)) from problem
                         if job == 'install':
                             self.log('Then: Vehicle information in the menu of iDrive.' + (
-                                ' Start with the connection test: the first line of each page, or the button at the side of the filter page.' if set(choice) - {'info', 'snow'} else ''))
+                                ' Start with the connection test: the first line of each page, or the button at the side of the pages for diesels.' if set(choice) - {'info', 'snow'} else ''))
                     else:
                         self.log('The menu changes after the next restart of the head unit. Restart it the way you normally do, never with /sbin/shutdown.')
             self.inbox.put(lambda: self.finish(True, 'Done'))

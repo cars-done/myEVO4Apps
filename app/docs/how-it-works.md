@@ -1,20 +1,20 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.2.3 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. 0.1 and 0.2 beta are car tested, 0.3 beta only on a PC. For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
 
 ```
-iDrive menu: Car Info                          --> reads values that iDrive itself has
-iDrive menu: flap, xDrive, engine tuning, filter --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
-iDrive menu: Snow and rain                     --> two small files in RAM --> nbt-snow-rain --> a see-through window on top of iDrive
+iDrive menu: Car Info                           --> reads values that iDrive itself has
+iDrive menu: flap, xDrive, tuning, diesel pages --> two small files in RAM --> nbt-car-control --MOST--> gateway --> control units
+iDrive menu: Snow and rain                      --> two small files in RAM --> nbt-snow-rain --> a see-through window on top of iDrive
 ```
 
 | Part | Source | What it does |
 |---|---|---|
 | `libNbtCarInfo4.so` | `app/car-info` | Menu entry. Shows iDrive's own values as pictures. Sends nothing |
-| `libNbtCarControl4.so` | `app/car-control/nbt_car_control_app.cpp` | Four menu entries. Shows pages, takes presses, starts the program |
+| `libNbtCarControl4.so` | `app/car-control/nbt_car_control_app.cpp` | Eight menu entries. Shows pages, takes presses, starts the program |
 | `nbt-car-control` | `app/car-control/src` | Talks with the control units. Ends 10 s after the last page was left, unless it holds the exhaust flap |
 | `libNbtSnowRain4.so` | `app/snow-rain/nbt_snow_rain_app.cpp` | Menu entry. Switch and choices; hands over gear, parking view, speed, temperature and wipers as iDrive knows them |
 | `nbt-snow-rain` | `app/snow-rain/src` | Draws. Runs only while the switch is on, and ends 3 s after the entry falls silent. Only listens to the car |
@@ -22,9 +22,9 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
 ## Menu entries
 
 - iDrive reads `Plugins/<Name>/<Name>.manifest` when it starts. A new or changed entry needs a restart of the head unit.
-- A plug-in can have several apps, each a `<pluginApp>` block with its own entry in its page file: BMW's own `SecurityMenu` has nine. The four that talk with the car are one plug-in, so that
+- A plug-in can have several apps, each a `<pluginApp>` block with its own entry in its page file: BMW's own `SecurityMenu` has nine. The eight that talk with the car are one plug-in, so that
   there is only one that starts the program and hands over presses **(open)**. The installer leaves an app out by taking its whole block away: without only the `<entryButton>` it was still in the menu, with no icon (seen in a car).
-- An app can have exactly one top page, and a page belongs to one app. So each of the four has a connection test page of its own; all four show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
+- An app can have exactly one top page, and a page belongs to one app. So each of the eight has a connection test page of its own; all show the same. `applicationType` says in which menu: here `VehicleInformation` **(open)**.
 - The app framework is the one of 2015. The slots of its virtual table are compared with the framework's own functions at load. On other software there is then no entry, instead of a wrong call
   inside iDrive.
 - iDrive takes each `focusEvent` about 11 times until its next start, so there are 40 for each page that is opened that way.
@@ -37,7 +37,7 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
 
 | File | Means |
 |---|---|
-| `on` | `NbtCarControl4` only: without it none of the four entries is there. For Car Info and Snow and rain the file `off` takes it away |
+| `on` | `NbtCarControl4` only: without it none of the eight entries is there. For Car Info and Snow and rain the file `off` takes it away |
 | `loading`, `showing` | The entry is being loaded, or shows a page for the first time |
 | `crashed` | One of these two was still there at the next start: iDrive went down with it. No entry until the file is deleted. Installing again does that |
 | `proven` | iDrive has lived with a page for 5 seconds |
@@ -48,6 +48,15 @@ iDrive menu: Snow and rain                     --> two small files in RAM --> nb
 ## Values in Car Info
 
 They come from iDrive's own data service. **(open)**: whether engine speed and torque arrive at all and how often, and whether the speed is in km/h in every car.
+
+## Values for diesels
+
+- Turbo, Injection, Battery and Gearbox oil ask the engine unit for one value at a time, always the one that is the most behind its time: boost and rail pressure come most often, a temperature every few seconds.
+- Older diesels refuse the plain question and want a reading list, which takes about 0.2 s for each value (seen in a car).
+- Boost is the pressure before the engine minus the air pressure outside. Without one of the two there is a dash.
+- The scale of a value can differ from unit to unit (`valuesTick` in `control.cpp`): boost on the older DDE 7, quantity and correction on the DDE 8. **(open)**: whether every scale is right in a car.
+- One unit is built into engines with four and with six cylinders. Cylinders 5 and 6 show a dash until one of them has a correction.
+- A value that the unit refuses is a dash, and is asked for again after 30 s.
 
 ## The way to the control units
 

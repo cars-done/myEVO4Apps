@@ -25,6 +25,7 @@ static std::string text(uint8_t unit, const Bytes& q) {
 }
 
 struct Car : Link, World {
+    int lines;                                             // written into the log
     uint32_t t, index;
     int owed;                                            // the file flap.back
     int secondNotNow;                                    // the second engine unit says "not now": 1 gives the flap back, 2 does not do that either
@@ -39,13 +40,13 @@ struct Car : Link, World {
     int bm3Map;
     uint32_t bm3At;
     Status last;
-    explicit Car(uint32_t i) : t(1000), index(i), owed(kCarDecides), secondNotNow(0), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
+    explicit Car(uint32_t i) : lines(0), t(1000), index(i), owed(kCarDecides), secondNotNow(0), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
         writesWork(true), saved(false), obeyDrive(true), loseWriteAnswer(false), savedIndex(0), savedWay(0), awd(1), qualifier(0x20), caseState(2),
         caseFlags(0), park(1), wrongEcho(0), bm3Map(-1), bm3At(0) {}
     uint32_t now() { return t; }
     void sleep(unsigned ms) { t += ms; }
     void publish(const Status& s) { last = s; }
-    void log(const char*) {}
+    void log(const char*) { ++lines; }
     bool passedLoad(uint32_t& i, int& w) { i = savedIndex; w = savedWay; return saved; }
     void passedSave(uint32_t i, int w) { saved = true; savedIndex = i; savedWay = w; }
     void passedForget() { saved = false; }
@@ -133,6 +134,21 @@ struct Car : Link, World {
     }
     int count(const char* c) const { int n = 0; for (size_t i = 0; i < commands.size(); ++i) n += commands[i] == c; return n; }
 };
+static Bytes be16(double raw) { const int v = (int)(raw + .5); Bytes b(1, v >> 8); b.push_back(v & 0xFF); return b; }
+// The values of the pages turbo, injection, battery and gearbox, as BMW's description of that unit writes them
+static void engineValues(Car& c, uint32_t index, bool six = false) {
+    const bool newest = index >= 0x0F1FE8, early = isEarlyDde7(index);
+    c.did[0x4CF0] = be16(1000 / .03051804); c.did[0x4841] = be16(2250 / (early ? .09155413 : .15259022)); c.did[0x42C8] = be16(2300 / .09155413);
+    c.did[0x4D67] = be16(40000); c.did[0x47DC] = be16(4120); c.did[0x4846] = be16((24 + 273.14) * 10); c.did[0x4843] = be16(14100);
+    c.did[0x4748] = be16(812 / .04577707); c.did[0x4715] = be16(820 / .04577707);
+    const double cylinders[] = {.25, -.12, 0, -1.4, six ? .5 : 0, six ? -.5 : 0};
+    for (int i = -1; i < 6; ++i) {
+        const double x = i < 0 ? 18.4 : cylinders[i];
+        c.did[i < 0 ? 0x45D4 : 0x5570 + i] = newest ? be16((x + 327.67) * 100) : be16((x + 100) * 65535 / 200);
+    }
+    c.did[0x428D] = be16((14.3 - 6) / .00025); c.did[0x4286] = be16((-12.5 + 200) / .08); c.did[0x428C] = be16((19 + 50) / .00923705);
+    c.did[0x4290] = hex("2E"); c.did[0x425A] = be16(38 / .0030518); c.did[0x46F0] = hex("7C");
+}
 static Car passed(uint32_t index) { Car k(index); k.saved = true; k.savedIndex = index; k.savedWay = kByMost; return k; }
 static Car xdrive(uint32_t index = 0x0F13F0) {
     Car k = passed(index);

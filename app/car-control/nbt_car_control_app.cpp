@@ -117,7 +117,7 @@ typedef bool (*OnInitFn)(void*);
 typedef void (*OnErrorFn)(void*, unsigned, const void*);
 typedef void (*OnFinalizeFn)(void*);
 typedef void (*DtorFn)(void*);
-enum { kEntries = 4, kFirstState = 11, kFirstTest = 21 };       // hmiStates: the entries' own pages, and the connection test of each
+enum { kEntries = 8, kFirstState = 11, kFirstTest = 21 };       // hmiStates: the entries' own pages, and the connection test of each
 const unsigned kHandlerFocus = 1, kTickMs = 200, kEvUses = 10;
 const int kPerTick = 24;              // changed pictures sent to iDrive in one tick
 const uint32_t kProofMs = 5000, kConfirmMs = 6000, kStartMs = 5000;
@@ -285,16 +285,42 @@ void show(int model, int picture) {
     ++g_sentHere;
     g_app->updateModel(model, bmw::ImageID(picture));
 }
-void showNumber(const Number& c, int value) {                // right-aligned; a dash for no value
+// Right-aligned, a dash for no value. With cells for an even count too (the middle of a ring) it is centred: the other set of cells is then empty.
+void showNumber(const Number& c, int value) {
     int glyph[8], n = 0;
     if (value == kUnknown) glyph[n++] = kGlyphDash;
     else {
         char s[12];
         snprintf(s, sizeof s, "%d", value);
         for (const char* p = s; *p && n < 8; ++p) glyph[n++] = *p == '-' ? (int)kGlyphMinus : *p - '0';
-        if (n > c.nOdd) { glyph[0] = kGlyphDash; n = 1; }
+        if (n > (c.nEven > c.nOdd ? c.nEven : c.nOdd)) { glyph[0] = kGlyphDash; n = 1; }
     }
-    for (int i = 0; i < c.nOdd; ++i) show(c.odd[i], i >= c.nOdd - n ? c.glyphs[0][glyph[i - (c.nOdd - n)]] : kBlank);
+    for (int row = 0; row < 2; ++row) {
+        const unsigned short* at = row ? c.even : c.odd;
+        const int cells = row ? c.nEven : c.nOdd, first = c.nEven ? (cells - n) / 2 : cells - n;
+        const bool here = !c.nEven || (n & 1) != row;
+        for (int i = 0; i < cells; ++i) show(at[i], here && i >= first && i < first + n ? c.glyphs[0][glyph[i - first]] : kBlank);
+    }
+}
+
+void showDecimal(const Number& whole, const Number& part, int value) {      // value: times 10 for one cell behind the point, times 100 for two
+    int scale = 1;
+    for (int i = 0; i < part.nOdd; ++i) scale *= 10;
+    int size = value < 0 ? -value : value, front[8], n = 0;
+    if (value != kUnknown) {
+        char s[16];
+        snprintf(s, sizeof s, "%s%d", value < 0 ? "-" : "", size / scale);
+        for (const char* p = s; *p && n < 8; ++p) front[n++] = *p == '-' ? (int)kGlyphMinus : *p - '0';
+    }
+    const bool dash = !n || n > whole.nOdd;
+    if (dash) { front[0] = kGlyphDash; n = 1; }
+    for (int i = 0; i < whole.nOdd; ++i) show(whole.odd[i], i >= whole.nOdd - n ? whole.glyphs[0][front[i - (whole.nOdd - n)]] : kBlank);
+    for (int i = part.nOdd - 1; i >= 0; --i, size /= 10) show(part.odd[i], part.glyphs[0][dash ? (int)kGlyphDash : size % 10]);
+}
+void showGauge(const Gauge& g, int value, int from, int to) {
+    const int steps = g.blocks * g.per;
+    int lit = value == kUnknown || value <= from ? 0 : value >= to ? steps : ((value - from) * steps + (to - from) / 2) / (to - from);
+    for (int b = 0; b < g.blocks; ++b, lit -= g.per) show(g.at[b], g.pic[0][b * (g.per + 1) + (lit < 0 ? 0 : lit > g.per ? g.per : lit)]);
 }
 
 void lay(const unsigned short* p, bool on) { show(p[0], on ? p[1] : kBlank); }     // over the page's large picture
@@ -313,14 +339,56 @@ void drawFilter(const int* v) {
     lay(kFilterGlow, some && v[sFilter] == kFilterBurning);
     showNumber(kSootWhole, soot == kUnknown ? kUnknown : soot / 10);
     showNumber(kSootTenth, soot == kUnknown ? kUnknown : soot % 10);
-    int lit = soot == kUnknown ? 0 : (soot * 32 + 200) / 400;                      // 0 to 40 g
-    for (int b = 0; b < kSootBar.blocks; ++b, lit -= kSootBar.per)
-        show(kSootBar.at[b], kSootBar.pic[0][b * (kSootBar.per + 1) + (lit < 0 ? 0 : lit > kSootBar.per ? kSootBar.per : lit)]);
+    showGauge(kSootBar, soot, 0, 400);                                             // 0 to 40 g
     showNumber(kExhaustNumber, some ? v[sExhaust] : kUnknown);
     showNumber(kPressureNumber, some ? v[sPressure] : kUnknown);
     showNumber(kSinceNumber, some ? v[sSinceKm] : kUnknown);
     showNumber(kAverageNumber, some ? v[sAverageKm] : kUnknown);
     showNumber(kCountNumber, some ? v[sCount] : kUnknown);
+}
+// The other pages for diesels. Without a connection, or with another engine, none of the values counts.
+int value(int field) { return alive() && g_status.v[sIndex] && isDiesel(g_status.v[sEngine]) ? g_status.v[field] : kUnknown; }
+void drawWord(const unsigned short* word, int first, int last) {
+    const int* v = g_status.v;
+    const int way = link() - kTLink;
+    bool some = false;
+    for (int i = first; i <= last; ++i) some = some || value(i) != kUnknown;
+    show(word[0], word[1 + (way == 2 || way == 3 || way == 7 ? 3 : alive() && v[sIndex] && !isDiesel(v[sEngine]) ? 2 : some ? 1 : 0)]);
+}
+int bar100(int mbar) { return mbar == kUnknown ? kUnknown : (mbar + (mbar < 0 ? -5 : 5)) / 10; }      // mbar to hundredths of a bar
+void drawTurbo() {
+    drawWord(kTurboWord, sBoost, sCooled);
+    showGauge(kTurboRing, value(sBoost), 0, 3000);
+    showDecimal(kTurboDial, kTurboDialPart, bar100(value(sBoost)));
+    showDecimal(kBoostWant, kBoostWantPart, bar100(value(sBoostWant)));
+    showNumber(kTurboRpm, value(sTurboRpm));
+    showNumber(kAirMass, value(sAirMass));
+    showNumber(kIntake, value(sIntake));
+    showNumber(kCooled, value(sCooled));
+}
+void drawInjection() {
+    drawWord(kInjectionWord, sRail, sCylinderLast);
+    showGauge(kInjectionRing, value(sRail), 0, 2500);
+    showNumber(kInjectionDial, value(sRail));
+    showNumber(kRailWant, value(sRailWant));
+    showDecimal(kQuantity, kQuantityPart, value(sQuantity10));
+    static const Number* const kCylinders[6][2] = {{&kCylinder1, &kCylinder1Part}, {&kCylinder2, &kCylinder2Part}, {&kCylinder3, &kCylinder3Part},
+                                                   {&kCylinder4, &kCylinder4Part}, {&kCylinder5, &kCylinder5Part}, {&kCylinder6, &kCylinder6Part}};
+    for (int i = 0; i < 6; ++i) showDecimal(*kCylinders[i][0], *kCylinders[i][1], value(sCylinder100 + i));
+}
+void drawBattery() {
+    drawWord(kBatteryWord, sVolt10, sAlternator);
+    showGauge(kBatteryRing, value(sVolt10), 80, 160);
+    showDecimal(kBatteryDial, kBatteryDialPart, value(sVolt10));
+    showDecimal(kAmpere, kAmperePart, value(sAmpere10));
+    showNumber(kBatteryTemp, value(sBatteryTemp));
+    showNumber(kAlternator, value(sAlternator));
+    showNumber(kLoad, value(sLoad));
+}
+void drawGearbox() {
+    drawWord(kGearboxWord, sGearboxOil, sGearboxOil);
+    showGauge(kGearboxRing, value(sGearboxOil), 0, 150);
+    showNumber(kGearboxDial, value(sGearboxOil));
 }
 void draw() {
     const int* v = g_status.v;
@@ -357,6 +425,10 @@ void draw() {
             line(kCoolingRow, kTCooling + (g_wish.tune != kMgFlasher && g_wish.tune != kMhd ? 3 : v[sCooling] == kUnknown ? 0 : 1 + within(v[sCooling], 2)));
             break;
         case kPageFilter: drawFilter(v); break;
+        case kPageTurbo: drawTurbo(); break;
+        case kPageInjection: drawInjection(); break;
+        case kPageBattery: drawBattery(); break;
+        case kPageGearbox: drawGearbox(); break;
         case kPageTest: {
             static const int kSteps[] = {kTStepEngine, kTStepRepeat, kTStepRefusal, kTStepSpeed, kTStepBrakes, kTStepCase, kTStepGearbox};
             const unsigned short* row = kTestRows[g_state - kFirstTest];
@@ -476,17 +548,23 @@ bool onCooling(void*, const bmw::Parcel&) {
 bool appOnInit(void* self) {
     static const struct { unsigned id, kind; bool (*fn)(void*, const bmw::Parcel&); } kHandlers[] = {
         {kOpenTestFlapAction, 0, &openTest<0>}, {kOpenTestDriveAction, 0, &openTest<1>}, {kOpenTestTuneAction, 0, &openTest<2>},
-        {kOpenTestFilterAction, 0, &openTest<3>},
+        {kOpenTestFilterAction, 0, &openTest<3>}, {kOpenTestTurboAction, 0, &openTest<4>}, {kOpenTestInjectionAction, 0, &openTest<5>},
+        {kOpenTestBatteryAction, 0, &openTest<6>}, {kOpenTestGearboxAction, 0, &openTest<7>},
         {kFlapOpenAction, 0, &press<kFlapOpen, 0>}, {kFlapCloseAction, 0, &press<kFlapClose, 0>}, {kFlapAutoAction, 0, &press<kFlapAuto, 0>},
         {kFlapTypeAction, 0, &onFlapType}, {kSoundAction, 0, &onSound}, {kDriveAllAction, 0, &press<kAllWheels, 0>}, {kDriveRearAction, 0, &onRear},
         {kTuneAction, 0, &onTune}, {kSetMap1Action, 0, &press<kMap, 1>}, {kSetMap2Action, 0, &press<kMap, 2>}, {kSetMap3Action, 0, &press<kMap, 3>},
         {kSetMap4Action, 0, &press<kMap, 4>}, {kSetMap5Action, 0, &press<kMap, 5>}, {kBurblesAction, 0, &onBurbles}, {kCoolingAction, 0, &onCooling},
         {kTestStartFlapAction, 0, &press<kTest, 0>}, {kTestStartDriveAction, 0, &press<kTest, 0>}, {kTestStartTuneAction, 0, &press<kTest, 0>},
-        {kTestStartFilterAction, 0, &press<kTest, 0>},
+        {kTestStartFilterAction, 0, &press<kTest, 0>}, {kTestStartTurboAction, 0, &press<kTest, 0>}, {kTestStartInjectionAction, 0, &press<kTest, 0>},
+        {kTestStartBatteryAction, 0, &press<kTest, 0>}, {kTestStartGearboxAction, 0, &press<kTest, 0>},
         {kFirstState, kHandlerFocus, &focus<kFirstState>}, {kFirstState + 1, kHandlerFocus, &focus<kFirstState + 1>},
         {kFirstState + 2, kHandlerFocus, &focus<kFirstState + 2>}, {kFirstState + 3, kHandlerFocus, &focus<kFirstState + 3>},
+        {kFirstState + 4, kHandlerFocus, &focus<kFirstState + 4>}, {kFirstState + 5, kHandlerFocus, &focus<kFirstState + 5>},
+        {kFirstState + 6, kHandlerFocus, &focus<kFirstState + 6>}, {kFirstState + 7, kHandlerFocus, &focus<kFirstState + 7>},
         {kFirstTest, kHandlerFocus, &focus<kFirstTest>}, {kFirstTest + 1, kHandlerFocus, &focus<kFirstTest + 1>},
-        {kFirstTest + 2, kHandlerFocus, &focus<kFirstTest + 2>}, {kFirstTest + 3, kHandlerFocus, &focus<kFirstTest + 3>}};
+        {kFirstTest + 2, kHandlerFocus, &focus<kFirstTest + 2>}, {kFirstTest + 3, kHandlerFocus, &focus<kFirstTest + 3>},
+        {kFirstTest + 4, kHandlerFocus, &focus<kFirstTest + 4>}, {kFirstTest + 5, kHandlerFocus, &focus<kFirstTest + 5>},
+        {kFirstTest + 6, kHandlerFocus, &focus<kFirstTest + 6>}, {kFirstTest + 7, kHandlerFocus, &focus<kFirstTest + 7>}};
     bmw::PluginApp* app = static_cast<bmw::PluginApp*>(self);
     for (size_t i = 0; i < sizeof kHandlers / sizeof *kHandlers; ++i) {
         bmw::ActionDelegate d;
