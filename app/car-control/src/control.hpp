@@ -95,6 +95,7 @@ private:
     const Engine* engine_;
     bool started_, plainRefused_;            // the first wish has been seen; the diesel wants its values asked for by list
     bool grouped_;                           // for this turn list_ has the values
+    int listBusy_;                                        // not now, while a list was made
     int listPage_, noGroup_, listBad_;       // noGroup_: a bit for each page whose values the unit does not take in one list; listBad_: answers of another length
     uint32_t listMs_, retryMs_;              // the list in the unit was made then (0: it is not ours); what was refused was last tried again
     std::vector<Listed> list_;
@@ -110,6 +111,8 @@ private:
     uint32_t hotMs_, doneMs_;
     enum { kValues = 57 };
     uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the values of these pages: when each was asked for last, the page's last turn, no answer since
+    unsigned char later_[kValues];                        // how often in a row the car has said: not now
+    int code_, others_;                                   // the last refusal's code, 0: none; others_: a bit for each of kLaterDme that this unit wants
     bool refused_[kValues], brief_;                        // brief_: only what gets no answer goes into the log
     uint32_t toldMs_[kValues + 5];                        // for brief(): each value, and each page's round from the filter's on
     unsigned char toldTimes_[kValues + 5];

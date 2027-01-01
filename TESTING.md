@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested in part up to 0.5.4 beta:** [reports from owners](README.md#reports). Turbo, Injection and Battery with petrol engines (C3, C5, C6) were seen in one car, with a B58, where the rail pressure and a few other fields stay blank. Not seen in a car yet: the converter clutch while driving (C7), and the button for a burn-off, new in 0.5.2 beta (I1 to I4). The engine and gearbox in the installer (H1a) were seen in one car. xDrive was wrong there, and is right since 0.5.3 beta. The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested in part up to 0.5.4 beta:** [reports from owners](README.md#reports). Turbo, Injection and Battery with petrol engines (C3, C5, C6) were seen in one car, with a B58, where the rail pressure and the current of the alternator stay blank up to 0.5.4 beta. Not seen in a car yet: what 0.5.5 beta corrects, which is those values, and Snow and rain after reverse gear (G3). Also the button for a burn-off, new in 0.5.2 beta (I1 to I4). The engine and gearbox in the installer (H1a) were seen in one car. xDrive was wrong there, and is right since 0.5.3 beta. The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -84,7 +84,7 @@ Car standing. If anything looks wrong, switch it off on its page.
 |---|---|---|
 | G1 | Open Snow and rain | The switch is off, and nothing falls |
 | G2 | Switch it on | Snow after 2 to 3 seconds. Tell us the number in "Pictures per second" |
-| G3 | **Foot on the brake, reverse gear.** Then back to P | **The camera picture is free of snow at once.** Snow again after 2 to 3 seconds. If the camera is disturbed in any way: switch it off and stop |
+| G3 | **Foot on the brake, reverse gear.** Then back to P | **The camera picture is free of snow at once.** Snow again about 5 seconds after P, also if the car goes on showing its parking sensors. If the camera is disturbed in any way: switch it off and stop |
 | G4 | The same with the parking view and, if there, the side cameras | Hidden, and it comes back |
 | G5 | MENU, turn and press the knob, open some pages | It goes on, and iDrive is as quick as before |
 | G6 | Look closely at the flakes and take a photo | Soft white dots. No dark edges, no grey veil over the screen |

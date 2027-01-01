@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
         start(program);
         CHECK(until(isUp, 6000) >= 0);
         struct Way { const char *on, *off; int gear, pdc; State s; };
-        const Way ways[] = {{"05 00 228 02\n", "05 00 228 03\n", 3, 0, kInReverse}, {NULL, NULL, 2, 0, kInReverse}, {NULL, NULL, 3, 1, kParking},
+        const Way ways[] = {{"05 00 228 02\n", "05 00 228 03\n", 3, 0, kInReverse}, {NULL, NULL, 2, 0, kInReverse}, {NULL, NULL, 3, 1, kParking}, {NULL, NULL, 4, 1, kParking},
                             {"E2 01 691 01 00 00 00 01 00\n", "E2 01 691 02 00 00 00 02 00\n", 3, 0, kCamera}, {"E2 01 663 02\n", "E2 01 663 01\n", 3, 0, kCamera}};
         for (size_t i = 0; i < sizeof ways / sizeof *ways; ++i) {
             if (ways[i].on) write("car", "a", ways[i].on);

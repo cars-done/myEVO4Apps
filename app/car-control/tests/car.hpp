@@ -42,11 +42,13 @@ struct Car : Link, World {
     size_t listMost;                                     // so many values fit into it
     bool listKeepsLast;                                  // a new value takes the place of the others
     int bm3Map, lists, asked;                            // lists: questions about reading lists
+    int busy, laters;                                    // busy: so many questions to the engine are answered with "not now"; laters: how often the value later was
+    unsigned later;                                      // this value always
     uint32_t bm3At;
     Status last;
     explicit Car(uint32_t i) : lines(0), t(1000), index(i), owed(kCarDecides), secondNotNow(0), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
         writesWork(true), saved(false), obeyDrive(true), loseWriteAnswer(false), savedIndex(0), savedWay(0), awd(1), qualifier(0x20), caseState(2),
-        caseFlags(0), park(1), wrongEcho(0), listMost(99), listKeepsLast(false), bm3Map(-1), lists(0), asked(0), bm3At(0) {}
+        caseFlags(0), park(1), wrongEcho(0), listMost(99), listKeepsLast(false), bm3Map(-1), lists(0), asked(0), busy(0), laters(0), later(0), bm3At(0) {}
     uint32_t now() { return t; }
     void sleep(unsigned ms) { t += ms; }
     void publish(const Status& s) { last = s; }
@@ -67,6 +69,8 @@ struct Car : Link, World {
     }
     Reply indexOf(uint32_t i) { Bytes v; v.push_back(i >> 16); v.push_back(i >> 8); v.push_back(i); return value(0xF150, v); }
     Reply ask(uint8_t unit, const Bytes& q, unsigned) {
+        if (unit == kEngineUnit && busy > 0) { --busy; ++asked; t += 40; return no(0x22); }
+        if (unit == kEngineUnit && later && q.size() > 2 && (unsigned)(q[1] << 8 | q[2]) == later) { ++asked; ++laters; t += 40; return no(0x22); }
         CHECK(mayAsk(unit, q));
         ++asked;
         t += 40;

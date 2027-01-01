@@ -318,6 +318,34 @@ static void values() {
         c.others.erase(kGearbox); r.go(40000); CHECK(r.v(sGearboxOil) == kUnknown && r.v(sClutch) == kUnknown);
         Car d = passed(0x123456); petrolValues(d); gearboxValues(d, 77, 0); for (int p = kPageTurbo; p <= kPageGearbox; ++p) { Run q(d, p); q.go(3000); for (int i = sBoost; i <= sClutch; ++i) CHECK(q.v(i) == kUnknown); }
     }
+    {   // discussion 2: the later DME 8 has rail pressure, its target and the alternator's current under other numbers
+        Car c = passed(0x0F2428); petrolValues(c); c.did.erase(0x58EF); c.did.erase(0x5837); c.did.erase(0x4604);
+        { Run r(c, kPageInjection); r.go(8000); CHECK(r.v(sRail) == kUnknown && r.v(sRailWant) == kUnknown && r.v(sQuantity10) == 213); }        // neither: a dash
+        c.did[0x5658] = be16(198.4 / .02); c.did[0x56C1] = be16(200 / .02); c.did[0x598A] = be16(46 * 8);
+        { Run r(c, kPageInjection); r.go(5000); CHECK(r.v(sRail) == 198 && r.v(sRailWant) == 200 && r.v(sQuantity10) == 213 && r.v(sAlternator) == kUnknown);
+          for (int i = 0; i < 20; ++i) { c.did[0x5658] = be16((60 + 7 * i) / .02); r.go(500); CHECK(r.v(sRail) == 60 + 7 * i); }
+          r.w.page = kPageBattery; r.go(4000); CHECK(r.v(sAlternator) == 46 && r.v(sVolt10) == 143 && r.v(sRail) == kUnknown);
+          c.did[0x598A] = be16(0xFFE8); r.go(3000); CHECK(r.v(sAlternator) == -3);
+          r.w.page = kPageInjection; r.go(4000); CHECK(r.v(sRail) == 193 && r.v(sRailWant) == 200); }
+        CHECK(c.commands.empty() && !c.lists);
+        Car d = passed(0x0F1D22); petrolValues(d); d.did.erase(0x58EF); d.did[0x5658] = be16(198.4 / .02); Run r(d, kPageInjection); r.go(8000); CHECK(r.v(sRail) == kUnknown);      // the other units do not have them
+        Car e = passed(0x0F2428); petrolValues(e); e.did[0x5658] = be16(1); Run q(e, kPageInjection); q.go(8000); CHECK(q.v(sRail) == 198);       // the first number goes first
+    }
+    for (int n = 0; n < 2; ++n) {   // discussion 2: the car says "not now" to all values of a page that was just opened. They are there soon, not after 30 s
+        Car c = passed(0x0F2428); petrolValues(c); Run r(c, n ? kPageInjection : kPageTurbo); r.go(3000);
+        r.w.page = kPageBattery; c.busy = 6; r.go(600); CHECK(r.v(sVolt10) == kUnknown && !c.busy); r.go(2500);
+        CHECK(r.v(sVolt10) == 143 && r.v(sAmpere10) == -125 && r.v(sBatteryTemp) == 21 && r.v(sOutsideTemp) == -9 && r.v(sAlternator) == 46 && r.v(sLoad) == 50);
+    }
+    {   // the same with a diesel's list: it is made once the car wants to, and then it stays
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); Run r(c, kPageTurbo); r.go(3000);
+        r.w.page = kPageBattery; c.busy = 6; r.go(4000); CHECK(r.v(sVolt10) == 143 && r.v(sAlternator) == 46 && r.v(sLoad) == 38);
+        const int lists = c.lists; r.go(20000); CHECK(c.lists == lists);
+    }
+    {   // one value that is never there now does not slow the others down
+        Car c = passed(0x0F2428); petrolValues(c); c.later = 0x59D4; Run r(c, kPageTurbo); r.go(20000); c.laters = 0;
+        for (int i = 0; i < 20; ++i) { c.did[0x4205] = be16((900 + 90 * i) * 12.8); r.go(1000); CHECK(r.v(sBoost) == 90 * i - 100 && r.v(sCooled) == kUnknown); }
+        CHECK(c.laters >= 3 && c.laters <= 5); c.later = 0; r.go(6000); CHECK(r.v(sCooled) == 38);
+    }
     {   // a diesel has no mixture values, and the other engine's numbers mean nothing there
         Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); petrolValues(c); Run r(c, kPageInjection); r.go(20000);
         CHECK(r.v(sRail) == 812 && r.v(sLambda100) == kUnknown && r.v(sMixLearned100) == kUnknown && !tellsPetrol(0x0F1F90) && !tellsPetrol(0x0F1FE8) && !tellsPetrol(0x123456));

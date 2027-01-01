@@ -2,7 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.5.4 beta | Car tested in part. In an F31 with a B47 the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and Car Info, Turbo, Injection, Battery, Gearbox oil and Snow and rain work ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). In a car with a B58 the newer pages mostly work, but the rail pressure and a few other fields stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2); version not said, probably this one) |
+| 0.5.5 beta | Tested on a PC only. No report from a car yet |
+| 0.5.4 beta | Car tested in part. In an F31 with a B47 the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and Car Info, Turbo, Injection, Battery, Gearbox oil and Snow and rain work ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). After reverse gear Snow and rain stays hidden there. In a 340xi with a B58 Turbo, Gearbox oil and Car Info work, but rail pressure and the alternator's current stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)) |
 | 0.5.3 beta | No report on this version itself. Its fix for the wrong xDrive works in 0.5.4 ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5.2 beta | Tested on a PC only. No report from a car yet |
 | 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
@@ -17,9 +18,17 @@
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
 
+## 0.5.5 beta
+
+Tested on a PC only so far, not in a car. Both reports came with logs, which show the causes.
+
+- **Snow and rain comes back after reverse gear** ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). That car goes on reporting its parking sensors for a while when the gear is in P again, and the app took it for the parking view. In P this no longer counts after 3 seconds. Reverse gear and the cameras hide it at once as before, and so does a parking view that is opened in P
+- **Injection and Battery with the newer petrol engine units:** the unit of a 340xi with a B58 refuses the numbers for rail pressure, its target and the alternator's current ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)). BMW's description has the same values under other numbers, and these are now asked for if the first ones are refused. Whether the car answers to them is not known yet
+- **A page no longer stays blank for half a minute** if the car says "not now" just when it is opened. The values are asked for again after a second. This was seen on Battery in the same car, and can happen on Turbo, Injection, Battery and Gearbox oil
+
 ## 0.5.4 beta
 
-Seen in cars since: the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and the apps that were tried work in an F31 with a B47 ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). Known, not corrected yet: in a car with a B58 the rail pressure and a few other fields stay blank, cause not known yet ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)). The apps themselves are the same as in 0.5.3 beta.
+Seen in cars since: the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and the apps that were tried work in an F31 with a B47 ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). Known, and corrected in 0.5.5 beta: with a B58 rail pressure and the alternator's current stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)), and Snow and rain can stay hidden after reverse gear. The apps themselves are the same as in 0.5.3 beta.
 
 - **Connect tries the address in the window straight away**, as in 0.2 beta. Since 0.2.1 it first waited until the search had found the head unit. If the search found nothing, it looked as if the installer did not connect, although the head unit could be reached. That was reported in [issue 11](https://github.com/cars-done/myEVO4Apps/issues/11), and 0.5.4 works there
 - If nobody answers at that address, the installer says so, goes on looking, and connects by itself as soon as it has found the head unit. Why the search finds nothing in some cars is not known yet

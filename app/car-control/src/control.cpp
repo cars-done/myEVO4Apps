@@ -35,6 +35,7 @@ Control::Control(Link& link, World& world)
     memset(toldMs_, 0, sizeof toldMs_);
     memset(toldTimes_, 0, sizeof toldTimes_);
     brief_ = false;
+    code_ = others_ = listBusy_ = 0;
     valuesForget();
     st_.v[sFlap] = world_.flapOwed();
     if (st_.v[sFlap] != kCarDecides) {                     // the program before this one ended without giving MHD's flap back
@@ -59,6 +60,7 @@ Reply Control::ask(uint8_t unit, const Bytes& q, unsigned ms) {
     const uint32_t from = world_.now();
     if (from - publishMs_ >= 700) { publishMs_ = from; world_.publish(st_); }      // the page has to see that we are alive
     const Reply r = link_.ask(unit, q, ms);
+    code_ = r.kind == Reply::kRefusal ? r.code : 0;
     if (r.kind == Reply::kSilent) silentMs_ = mark(world_.now());
     if (brief_ && r.kind != Reply::kSilent) return r;
     char s[200];
@@ -79,13 +81,14 @@ int Control::number(uint8_t unit, unsigned id, size_t n, bool isSigned) {
     const unsigned v = be(r.d, 3, n);
     return isSigned && n == 2 ? (int16_t)v : (int)v;
 }
+static bool notNow(int code) { return code == 0x22 || code == 0x21; }
 int Control::whyOf(const Reply& r) {
     st_.v[sCode] = r.kind == Reply::kRefusal ? r.code : 0;
     switch (r.kind) {
         case Reply::kOk: return kDone;
         case Reply::kSilent: return kNoAnswer;
         case Reply::kNotSent: return kNoConnection;
-        default: return r.code == 0x22 || r.code == 0x21 ? kNotNow : kRefused;
+        default: return notNow(r.code) ? kNotNow : kRefused;
     }
 }
 
@@ -131,7 +134,7 @@ bool Control::listHas(unsigned id) const {
 bool Control::group(int page, const std::vector<Listed>& want) {
     grouped_ = false;
     if (!plainRefused_ || noGroup_ >> page & 1 || want.empty()) return false;
-    if (page != listPage_) { listPage_ = page; listBad_ = 0; listMs_ = retryMs_ = 0; missing_.clear(); }
+    if (page != listPage_) { listPage_ = page; listBad_ = listBusy_ = 0; listMs_ = retryMs_ = 0; missing_.clear(); }
     bool again = !listMs_ || world_.now() - listMs_ > 60000u;      // now and then anew: another tester may have changed it
     for (int round = 0; round < 3; ++round) {
         if (again) { list_.clear(); if (listClear().kind == Reply::kSilent) return false; }
@@ -141,6 +144,7 @@ bool Control::group(int page, const std::vector<Listed>& want) {
             if (listHas(want[i].id)) continue;
             const Reply r = listAdd(want[i].id, want[i].bytes);
             if (r.kind == Reply::kSilent || r.kind == Reply::kNotSent) { listMs_ = 0; return false; }
+            if (notNow(code_) && ++listBusy_ <= 5) { listMs_ = 0; return false; }      // that says nothing about this value
             if (r.kind == Reply::kOk) list_.push_back(want[i]);
             else if (list_.empty()) missing_.push_back(want[i].id);
             else refused.push_back(want[i]);
@@ -229,6 +233,7 @@ void Control::test() {
     st_.v[sIndex] = 0;
     engine_ = NULL;
     plainRefused_ = false;
+    others_ = 0;
     rpmWay_ = speedWay_ = gearbox_ = 0;
     st_.v[sWay] = lastWay_ = link_.way();
     world_.publish(st_);
@@ -723,6 +728,7 @@ void Control::valuesForget() {
     listMs_ = 0;
     memset(askedMs_, 0, sizeof askedMs_);
     memset(refused_, 0, sizeof refused_);
+    memset(later_, 0, sizeof later_);
     quietMs_ = 0;
     boostNow_ = boostWant_ = outside_ = excited_ = load_ = engineOil_ = ownOil_ = kUnknown;
     for (int i = 0; i < 6; ++i) cylinder_[i] = learned_[i] = kUnknown;
@@ -755,6 +761,13 @@ static const struct Row { int page, field; unsigned id; int bytes; double per, p
     {kPetrol + kPageBattery, sOutsideTemp, 0x5817, 1, .75, -48, 10000}, {kPetrol + kPageBattery, sAlternator, 0x4604, 2, .125, 0, 800}, {kPetrol + kPageBattery, kExcited, 0x5887, 2, .005, 0, 1000},
     {kPetrol + kPageGearbox, kEngineOil, 0x4650, 1, .75, -48, 2000}, {kPetrol + kPageGearbox, kOwnOil, 0xDA12, 2, 1, -48, 2000}, {kPetrol + kPageGearbox, sClutch, 0xDA22, 2, 1, 0, 400}};
 
+// The later DME 8 (seen with 0F2428, discussion 2) refuses some of these numbers. BMW's description has the same values there under others.
+static const struct { unsigned id, other; double per; } kLaterDme[] = {{0x58EF, 0x5658, .02}, {0x5837, 0x56C1, .02}, {0x4604, 0x598A, .125}};
+static int otherOf(int i) {
+    for (int k = 0; k < 3; ++k) if (kRow[i].page > kPetrol && kRow[i].id == kLaterDme[k].id) return k;
+    return -1;
+}
+
 // Is this row one to ask for now? told: every cylinder has had its turn; some: one of them was not 0
 bool Control::valueWanted(int i, int rows, bool gearbox, bool told, bool some) const {
     if (kRow[i].page != rows) return false;
@@ -771,6 +784,8 @@ int Control::valueSize(int i) const {
 void Control::valueTake(int i, bool there, unsigned raw) {
     const int field = kRow[i].field, size = valueSize(i);
     double per = kRow[i].per, plus = kRow[i].plus;
+    const int other = otherOf(i);
+    if (other >= 0 && others_ >> other & 1) per = kLaterDme[other].per;
     if (field == sOutsideTemp && isLateDme8(engine_->index)) { per = .1; plus = -273.14; }
     if (field == kExcited && isFirstN55(engine_->index)) per = .390625;
     if (field == kNow && isEarlyDde7(engine_->index)) per = .09155413;
@@ -857,7 +872,7 @@ void Control::valuesTick(int page) {
     for (int i = 0; i < kValues && most < 1e9; ++i) {
         if (!valueWanted(i, rows, gearbox, told, some)) continue;
         const int f = kRow[i].field, cylinder = f >= sCylinder100 && f <= sCylinderLast ? f - sCylinder100 : -1;
-        const uint32_t every = refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && told && !some ? 10000 : kRow[i].every;
+        const uint32_t every = later_[i] ? (later_[i] < 10 ? 1000 : 5000) : refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && told && !some ? 10000 : kRow[i].every;
         const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / every : 1e9;
         if (late >= most) { most = late; next = i; }
     }
@@ -867,7 +882,11 @@ void Control::valuesTick(int page) {
     unsigned raw = 0;
     brief_ = brief(toldMs_[next], toldTimes_[next]);
     const bool fromGearbox = field == kOwnOil || field == sClutch;
-    const bool there = fromGearbox ? gearboxTells(kRow[next].id, raw) : listed(kRow[next].id, valueSize(next), raw);
+    const int other = otherOf(next);
+    const bool useOther = other >= 0 && others_ >> other & 1;
+    bool there = fromGearbox ? gearboxTells(kRow[next].id, raw) : listed(useOther ? kLaterDme[other].other : kRow[next].id, valueSize(next), raw);
+    if (!there && code_ == 0x31 && other >= 0 && !useOther && isLateDme8(engine_->index) && listed(kLaterDme[other].other, valueSize(next), raw)) { there = true; others_ |= 1 << other; }
+    later_[next] = there || !notNow(code_) ? 0 : later_[next] < 10 ? later_[next] + 1 : 10;
     brief_ = false;
     valuesMs_ = mark(world_.now());
     if (!there && silentMs_ != before && !fromGearbox) {                   // the unit has gone: nothing of this page is true any more

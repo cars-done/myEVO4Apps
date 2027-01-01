@@ -87,6 +87,17 @@ static void rules() {
     { Case c; c.after(3000); c.car.gear = kGearReverse; CHECK(c.at() == kInReverse); }                        // the network's word alone
     { Case c; c.after(3000); c.w.gear = kGearReverse; c.car.gear = kGearPark; CHECK(c.at() == kInReverse); }   // and iDrive's alone
     { Case c; c.after(3000); c.w.pdc = 1; CHECK(c.at() == kParking); c.w.pdc = 0; CHECK(c.after(1900) == kParking); CHECK(c.after(300) == kFalling); }
+    { Case c; c.w.gear = 4; c.w.pdc = 1; CHECK(c.after(30000) == kParking); }                                  // not in P: for as long as the car says so
+    { Case c; c.after(3000); c.w.gear = kGearReverse; c.after(200); c.w.pdc = 1; c.after(4000); c.w.gear = 1; CHECK(c.after(800) == kParking);      // discussion 12
+      c.w.gear = kGearPark; CHECK(c.after(4800) == kParking); CHECK(c.after(400) == kFalling); CHECK(c.after(100000) == kFalling);
+      c.w.pdc = 2; CHECK(c.after(100) == kFalling); c.w.pdc = 1; CHECK(c.at() == kParking); CHECK(c.after(30000) == kParking);      // opened in P
+      c.w.pdc = 2; CHECK(c.after(2100) == kFalling); }
+    { Case c; c.w.pdc = 1; CHECK(c.after(4800) == kParking); CHECK(c.after(400) == kFalling);                  // the program starts while the car says so
+      c.w.gear = 4; CHECK(c.at() == kParking); c.w.gear = kGearReverse; CHECK(c.at() == kInReverse); }
+    { Case c; c.w.pdc = 1; c.car.gear = 4; CHECK(c.after(30000) == kParking); }                               // the network says D: not in P
+    { Case c; c.w.pdc = 1; c.w.gear = kUnknown; c.car.gear = kGearPark; CHECK(c.after(30000) == kParking); }
+    { Case c; c.w.pdc = 1; c.after(6000); c.car.camera = true; CHECK(c.at() == kCamera); }
+    { Case c; c.ms = 0xFFFFF000u; c.w.pdc = 1; CHECK(c.after(5300) == kFalling); }
     { Case c; c.after(3000); c.car.camera = true; CHECK(c.at() == kCamera); }
     { Case c; c.after(3000); c.car.phone = true; CHECK(c.at() == kPhone); }
     { Case c; c.w.gear = kUnknown; CHECK(c.after(5000) == kNoGear); }
