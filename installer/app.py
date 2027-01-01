@@ -225,7 +225,7 @@ class Window(headunit.Report):
         self.halt = threading.Event()       # set: the search for the head unit that has it stops
         self.known = False                  # a head unit was found
         self.filled = HOST                  # the address that we put in, not the person
-        self.waiting = False                # Connect was pressed before it was found: then it connects by itself
+        self.waiting = False                # Connect was pressed, but nobody opened: then it connects by itself once it is found
         self.tried = None                   # (address, password) of the last try: the same is never tried again by itself
         self.typed = 0                      # when the password was last changed
         self.connected = False              # we have seen what is on the head unit
@@ -493,13 +493,17 @@ class Window(headunit.Report):
         if self.waiting:
             self.start('connect')
 
-    def wait(self, host):
-        """Connect was pressed, but the address is only our guess and nothing was found there yet"""
-        self.waiting = True
+    def nobody(self, text):
+        """Connect was pressed and nobody opens there. Is the address only our guess, then the search goes on and connects by itself"""
+        if self.known is not False or self.host.get().strip() != self.filled:
+            self.finish(False, text)
+            return
+        self.busy, self.waiting, self.tried = False, True, None         # nobody has seen the password: it may be tried there again
+        self.free(True)
+        self.write(text, 'bad')
+        self.write('The installer goes on looking for the head unit and connects as soon as it has found it. To try this address again, press Connect.')
         self.show(None, 'Looking for the head unit. It connects by itself')
-        self.write('The installer connects as soon as it has found the head unit. To try %s now, press Connect once more.' % host)
-        if self.halt.is_set():
-            self.search()
+        self.search()
 
     def start(self, job):
         choice = [key for key in KEYS if self.chosen[key].get()]
@@ -522,9 +526,6 @@ class Window(headunit.Report):
             target = self.files.asksaveasfilename(parent=self.root, initialfile=log_name(), defaultextension='.zip', filetypes=[('Zip file', '*.zip')])
             if not target:
                 return
-        if job == 'connect' and self.known is False and host == self.filled and not self.waiting:
-            self.wait(host)
-            return
         if job == 'connect' or not self.tried or self.tried[0] != host:
             self.car = None                 # it may be another one
             self.show_car()
@@ -560,8 +561,8 @@ class Window(headunit.Report):
                         self.log('The menu changes after the next restart of the head unit. Restart it the way you normally do, never with /sbin/shutdown.')
             self.inbox.put(lambda: self.finish(True, 'Done'))
         except Problem as problem:
-            text = str(problem)
-            self.inbox.put(lambda: self.finish(False, text))
+            text, end = str(problem), self.nobody if job == 'connect' and isinstance(problem, headunit.Nobody) else lambda text: self.finish(False, text)
+            self.inbox.put(lambda: end(text))
         except Exception as error:          # a fault of this program: say so instead of standing still
             text = 'Unexpected fault: %s: %s' % (type(error).__name__, error)
             self.inbox.put(lambda: self.finish(False, text))

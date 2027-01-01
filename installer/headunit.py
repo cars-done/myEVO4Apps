@@ -64,6 +64,10 @@ class Problem(Exception):
     """Something the person at the laptop has to know. The text is shown as it is."""
 
 
+class Nobody(Problem):
+    """nobody opens at this address"""
+
+
 def entries(pages, old=True):
     """the keys of the apps that this page file shows. old: also those of 0.1, which were rows of one entry, Car Control"""
     form = b'<entryButton [^\n]* text="Entry%s">' + (b'|<button [^\n]* text="Open%s">' if old else b'')
@@ -137,8 +141,8 @@ class HeadUnit:
             raise Problem('The head unit did not accept the password.') from error
         except (paramiko.SSHException, OSError, EOFError) as error:
             self.close()
-            raise Problem('No connection to %s. Check the cable, the ignition and the IP address, and that SSH is open on the '
-                          'head unit.\n(%s)' % (host, error)) from error
+            raise (Nobody if isinstance(error, OSError) else Problem)(
+                'No connection to %s. Check the cable, the ignition and the IP address, and that SSH is open on the head unit.\n(%s)' % (host, error)) from error
         self.client.get_transport().set_keepalive(15)
 
     def __enter__(self):

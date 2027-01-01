@@ -199,7 +199,7 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 
 | What happens | What to try |
 |---|---|
-| **The installer finds no head unit** | Cable, ignition. Is SSH open? The full search takes about a minute. If you know the IP address, type it |
+| **The installer finds no head unit** | Cable, ignition. Is SSH open? The full search takes about a minute. If you know the IP address, type it and press **Connect**: that address is tried straight away. In 0.2.1 to 0.5.3 beta press **Connect** twice |
 | **No menu entry after the restart** | **Save logs**, then **Connect**: the installer says if an app has switched itself off. **Install / Update** gives it a new try |
 | **Only some of the apps are in the menu** | With 0.3 and 0.3.1 beta, many apps together were too large for iDrive. Use 0.3.2 beta or newer |
 | **"Save logs" finds nothing** | A restart empties the logs. Each app begins its log when iDrive starts with it, so with no log at all iDrive has not started our apps. Please tell us |

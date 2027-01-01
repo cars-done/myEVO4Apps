@@ -5,6 +5,7 @@
 
     bash tests/run.sh                       all, side by side
     python tests/test_installer.py          the same one after the other. Needs paramiko and a shell (Git Bash on Windows)"""
+import contextlib
 import hashlib
 import logging
 import os
@@ -731,7 +732,7 @@ class WindowTest(Base):
             tkinter.Tk().destroy()
         except Exception as error:
             self.skipTest('no screen: %s' % error)
-        real, port = headunit.HeadUnit, self.car.port
+        real, port = self.real, _ = headunit.HeadUnit, self.car.port
         for place, name, value in ((finder, 'cables', lambda: []), (app, 'PACKAGE', self.folder / 'package'),       # never search a real network
                                    (headunit, 'HeadUnit', lambda host, password, _=0: real(host, password, port))):
             patch = mock.patch.object(place, name, value)
@@ -900,16 +901,62 @@ class WindowTest(Base):
         self.window.filled = address
 
     def test_connects_by_itself(self):
-        """Connect is pressed first, the head unit is found later"""
+        """Connect is pressed first, the cable comes later"""
         window = self.window
         self.guess()
         window.password.insert(0, PASSWORD)
-        window.start('connect')
-        self.assertTrue(window.waiting and not window.busy)
+        with self.nobody_opens() as tries:
+            for count in (1, 2):                                    # a second press tries it again, and then it waits again
+                window.start('connect')
+                self.assertTrue(window.busy)
+                self.until(lambda: window.waiting and not window.busy)
+                self.assertEqual(len(tries), count)
         self.assertIn('by itself', window.status['text'])
+        self.assertIn('No connection to 127.0.0.1', window.text.get('1.0', 'end'))
         self.found_at('127.0.0.1')
         self.until(lambda: window.connected and not window.busy)
         self.assertEqual((window.status['text'], window.host.get(), window.waiting), ('Done', '127.0.0.1', False))
+
+    @contextlib.contextmanager
+    def nobody_opens(self):
+        tries = []
+
+        def call(host, password, port=0):
+            tries.append(host)
+            raise headunit.Nobody('No connection to %s' % host)
+        with mock.patch.object(headunit, 'HeadUnit', call):
+            yield tries
+
+    def test_found_at_another_address(self):
+        """nobody opens at the usual address, and the search finds the head unit at another one"""
+        window = self.window
+        window.host.delete(0, 'end')
+        window.host.insert(0, '127.0.0.9')
+        self.guess('127.0.0.9')
+        window.password.insert(0, PASSWORD)
+        here = headunit.HeadUnit
+
+        def only_one(host, password, port=0):
+            if host != '127.0.0.1':
+                raise headunit.Nobody('No connection')
+            return here(host, password)
+        self.found_at('127.0.0.1')
+        with mock.patch.object(headunit, 'HeadUnit', only_one):
+            window.start('connect')
+            self.until(lambda: window.connected and not window.busy)
+        self.assertEqual((window.host.get(), window.status['text']), ('127.0.0.1', 'Done'))
+
+    def test_a_closed_door(self):
+        """nobody: only if the address does not open. Somebody who opens and is no head unit is a fault to show"""
+        with socket.create_server(('127.0.0.1', 0)) as door:
+            port = door.getsockname()[1]
+        with self.assertRaises(headunit.Nobody):
+            self.real('127.0.0.1', PASSWORD, port)
+        other = Door('127.0.0.1', b'HTTP/1.1 400 Bad Request\r\n\r\n' * 200)
+        self.addCleanup(other.door.close)
+        with self.assertRaises(Problem) as caught:
+            self.real('127.0.0.1', PASSWORD, other.port)
+        self.assertNotIsInstance(caught.exception, headunit.Nobody)
 
     def test_connects_with_a_password_that_is_there(self):
         window = self.window
@@ -963,21 +1010,28 @@ class WindowTest(Base):
             self.until(lambda: window.connected and not window.busy)
         self.assertEqual(window.host.get(), '127.0.0.1')
 
-    def test_connect_pressed_twice(self):
-        """the usual address can be tried at once; and it is, if this PC cannot search"""
+    def test_connect_does_not_wait_for_the_search(self):
+        """the address in the window is tried at once, whatever the search says (issue 11)"""
         window = self.window
         self.guess()
         window.password.insert(0, PASSWORD)
-        window.start('connect')
-        self.assertFalse(window.busy)
+        self.found_at('')                                           # a cable, but the search finds nobody on it
+        window.search()
+        self.until(lambda: 'No head unit found' in window.hint['text'])
         window.start('connect')
         self.assertTrue(window.busy)
         self.until(lambda: not window.busy)
         self.assertTrue(window.connected)
-        window.connected, window.known, window.tried = False, False, None
-        with mock.patch.object(finder, 'cables', mock.Mock(side_effect=OSError)):
+
+    def test_a_pc_that_cannot_search(self):
+        window = self.window
+        self.guess()
+        window.password.insert(0, PASSWORD)
+        with mock.patch.object(finder, 'cables', mock.Mock(side_effect=OSError)), self.nobody_opens() as tries:
             window.start('connect')
-            self.until(lambda: window.connected and not window.busy)
+            self.until(lambda: window.known is None and window.status['text'] == 'Stopped')         # once more after the search, then it says so
+            self.assertEqual((len(tries), window.waiting, window.busy), (2, False, False))
+        self.assertEqual(self.job('connect')[0], 'Done')
 
     def test_room_for_messages(self):
         """also on a small laptop screen there is room for what the installer has to say"""

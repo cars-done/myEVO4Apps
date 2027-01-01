@@ -102,7 +102,7 @@ Car standing. If anything looks wrong, switch it off on its page.
 |---|---|---|
 | H1 | Start it, plug in the ENET cable, ignition on | It finds the head unit's IP address by itself |
 | H1a | Ignition on, press Connect. Take a photo of the window | At the top right: the right engine (or its group), automatic gearbox or not, xDrive or not. Apps that do not fit your car are marked. With the ignition off it says that the car did not answer, and you can install all the same |
-| H2 | Start it again without the cable, type the password, press Connect, then plug in the cable | It connects by itself as soon as it has found the head unit |
+| H2 | Start it again without the cable, type the password, press Connect, then plug in the cable | It says that there is no connection, goes on looking, and connects by itself as soon as it has found the head unit |
 | H3 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
 | H4 | Remove all, restart | All entries are gone, and iDrive is as before |
 
