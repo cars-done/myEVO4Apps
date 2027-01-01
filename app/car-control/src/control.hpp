@@ -76,6 +76,8 @@ private:
     void tuneTick();
 
     void filterTick();
+    int burnOff();
+    void quiet();
     void valuesTick(int page);
     void valuesForget();
     bool valueWanted(int i, int rows, bool gearbox, bool told, bool some) const;
@@ -104,7 +106,7 @@ private:
     Flap flap_;
     uint32_t switch_;                        // BM3: where the map switch of this car's ROM is
     int lastSince_, drops_;                  // regeneration: see filterTick
-    bool burning_, blocked_;
+    bool burning_, blocked_, askedFor_;
     uint32_t hotMs_, doneMs_;
     enum { kValues = 57 };
     uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the values of these pages: when each was asked for last, the page's last turn, no answer since

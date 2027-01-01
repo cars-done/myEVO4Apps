@@ -2,7 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.5.1 beta | Tested on a PC only. No report from a car yet |
+| 0.5.2 beta | Tested on a PC only. No report from a car yet |
+| 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5 beta | Tested on a PC only. No report from a car yet |
 | 0.4 beta | Car tested in part: fuel consumption, turbo speed, outside and fuel temperature work in one car ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). In a second car, with petrol engine and other software, the connection test passes and the exhaust flap works ([discussion 9](https://github.com/cars-done/myEVO4Apps/discussions/9)). No report yet on Injection with petrol engines, and on the converter clutch while driving |
 | 0.3.2 beta | Car tested: all installed apps are in the menu and work ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). A second car probably has it too, and all that was tried works there ([discussion 5](https://github.com/cars-done/myEVO4Apps/discussions/5)) |
@@ -13,6 +14,14 @@
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.5.2 beta
+
+Tested on a PC only so far, not in a car.
+
+- **Diesel particulate filter can ask the car for a burn-off**, with the flame at the side of its page, for N47, N57, B37, B47 and B57. The first press says what it means, the second one asks the engine unit, in the same way as BMW's own workshop function. The unit then starts it itself on the next drive, when it is warm enough: 30 minutes, steadily, above 60 km/h. Only standing, only after the connection test has passed, and not if the car has locked it. The page shows whether the car has accepted it, and then whether it burns and is completed. It cannot be taken back here ([discussion 10](https://github.com/cars-done/myEVO4Apps/discussions/10))
+- **The page also says when the car itself has asked for a burn-off** and waits for the right moment
+- **Known, not corrected yet:** the installer can show xDrive for a car without it. Do not install the xDrive app in such a car
 
 ## 0.5.1 beta
 

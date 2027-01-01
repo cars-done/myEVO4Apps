@@ -77,6 +77,8 @@ inline bool tellsPetrol(uint32_t index) {
     const Engine* e = engineOf(index);
     return e && !isDiesel(e->family) && (e->rpmId == 0x4807 || index == 0x0F1A20 || index == 0x0F1A10);
 }
+// What the filter's 44BB tells: 4 to 6, a burn-off is asked for, by the unit itself or by a tester.
+inline bool isAskedFor(unsigned v) { return v >= 4 && v < 7; }
 inline bool isFirstN55(uint32_t index) { return index == 0x0F13F0; }
 // The newer half of the DME 8: the one that counts engine speed in halves.
 inline bool isLateDme8(uint32_t index) {
@@ -147,6 +149,22 @@ inline bool isCommand(const Bytes& q) {      // it changes something in the car
     if (q.empty()) return true;
     return !(q[0] == 0x22 || q[0] == 0x01 || q[0] == 0x23 || q[0] == 0x2C);      // 2C: a reading list, in RAM, of the asker
 }
+// Asks a diesel for a burn-off, as BMW's own workshop function does: in the unit's record of the particulate filter (5FB4) the fuel used since the last one becomes 200.00 l,
+// far more than the unit waits for. The DDE 7 takes a form of 100 bytes: case 06 (one value), value 05 (this one), its place; all else is zero and stays as it is in the
+// unit. The DDE 8 takes its whole record back as it was read, with this value changed and four unused bytes zero.
+enum { kBurnFuel = 20000, kBurnSize7 = 100, kBurnAt7 = 48, kBurnLeast8 = 74, kBurnMost8 = 200, kBurnAt8 = 46, kBurnCount8 = 48, kBurnUnused8 = 66 };
+inline bool isBurnOff(const Bytes& q) {
+    if (q.size() < kBurnLeast8 || q.size() > kBurnMost8 || q[0] != 0x2E || q[1] != 0x5F || q[2] != 0xB4) return false;
+    const uint8_t high = kBurnFuel >> 8, low = kBurnFuel & 0xFF;
+    if (q.size() == kBurnSize7 && q[3] == 4 && q[4] == 6 && q[5] == 5) {
+        for (size_t i = 6; i < kBurnSize7; ++i)
+            if (q[i] != (i == kBurnAt7 ? high : i == kBurnAt7 + 1 ? low : 0)) return false;
+        return true;
+    }
+    for (int i = 0; i < 4; ++i)
+        if (q[kBurnUnused8 + i]) return false;
+    return q[kBurnAt8] == high && q[kBurnAt8 + 1] == low;
+}
 // It only gives the exhaust flap back to the car.
 inline bool isGiveBack(const Bytes& q) {
     return q.size() >= 3 && q[0] == 0x2F && ((q.size() == 4 && q[1] == 0x60 && q[3] == 0) || (q.size() == 3 && q[1] == 2 && q[2] == 0));
@@ -182,6 +200,7 @@ inline bool mayAsk(uint8_t unit, const Bytes& q) {
             if (unit == kBrakes) return n == 4 && id == 0xDBE1 && q[3] <= 1;
             if (unit != kEngineUnit) return false;
             if (id == 0x5FFD) return n == 4 && q[3] <= 1;
+            if (id == 0x5FB4) return isBurnOff(q);
             return n == 5 && ((id == 0x6945 && q[3] <= 4) || (id == 0x6946 && q[3] <= 5) || (id == 0x6947 && q[3] <= 1)) &&
                    q[4] == (uint8_t)(q[1] + q[2] + q[3]);
         case 0x2F: {

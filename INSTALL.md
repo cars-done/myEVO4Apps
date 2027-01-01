@@ -19,7 +19,7 @@ Nothing of BMW's is changed. Everything goes into three new folders in iDrive's 
 1. Download the installer from the [Releases](../../releases) page. Compare its SHA-256 with the one on that page:
 
    ```powershell
-   Get-FileHash .\myEVO4Apps-Installer-0.5.1-beta.exe
+   Get-FileHash .\myEVO4Apps-Installer-0.5.2-beta.exe
    ```
 
 2. Start it. It is not signed, so Windows warns you: *More info*, then *Run anyway*.
@@ -37,7 +37,7 @@ An update works the same way. Your choices in the car are kept; after an update 
 
 ## B. By hand
 
-For people who are at home on a command line. Take `myEVO4Apps-0.5.1-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
+For people who are at home on a command line. Take `myEVO4Apps-0.5.2-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
 in **Git Bash**.
 
 **1. Connect.** Log in once and leave this window open. `ADDRESS` is the head unit's IP address:
@@ -65,7 +65,7 @@ export HOST=root@ADDRESS
 1. Open **Vehicle information**.
 2. **Car Info** shows values at once, with the engine running.
 3. **Snow and rain** has a switch at the top of its page. It is off at first. Try reverse gear right after you have switched it on: the camera has to be free of it.
-4. In the other apps start with the **connection test**: it is behind the first line, in the apps that only read behind the button at the side. Nothing can be changed in the car before it has passed.
+4. In the other apps start with the **connection test**: it is behind the first line, in the others behind the button at the side. Nothing can be changed in the car before it has passed.
 5. Then go through [TESTING.md](TESTING.md), as far as you like. We would love to hear how it went.
 
 What every page does: [README](README.md#usage).

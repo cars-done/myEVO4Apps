@@ -120,7 +120,7 @@ typedef void (*DtorFn)(void*);
 enum { kEntries = 8, kFirstState = 11, kFirstTest = 21 };       // hmiStates: the entries' own pages, and the connection test of each
 const unsigned kHandlerFocus = 1, kTickMs = 100, kEvUses = 10;
 const int kPerTick = 16;              // changed pictures sent to iDrive in one tick
-const uint32_t kProofMs = 5000, kConfirmMs = 6000, kStartMs = 5000;
+const uint32_t kProofMs = 5000, kConfirmMs = 6000, kBurnReadMs = 30000, kBurnToldMs = 10000, kStartMs = 5000;
 
 void* g_base[kVtblSlots + 2];
 void* g_vtbl[kVtblSlots + 2];
@@ -203,7 +203,9 @@ void drop(const char* name) { unlink(Path(name).s); }
 Status g_status;                      // what it told last
 Want g_wish;                          // what we tell it
 uint32_t g_startedMs = 0, g_firstMs = 0;      // the last start; the first one without a sign of life since
-uint32_t g_confirmMs = 0;             // rear-wheel drive was pressed once
+uint32_t g_confirmMs = 0;             // rear-wheel drive or the burn-off was pressed once
+uint32_t g_burnMs = 0;                // what came of the button for a burn-off is shown since then
+int g_burnWhy = kFine;                // known here already; kFine: the program tells
 
 bool alive() { return g_status.ms && fresh(g_status.ms, nowMs()); }
 bool busy() { return g_wish.seq != g_status.v[sDone]; }
@@ -335,7 +337,12 @@ void drawFilter(const int* v) {
     const bool other = v[sIndex] && !isDiesel(v[sEngine]);
     const bool some = alive() && !other;
     const int way = link() - kTLink;
-    show(kFilterWord[0], kFilterWord[1 + (way == 2 || way == 3 || way == 7 ? 7 : other ? 6 : some ? within(v[sFilter], 6) : 0)]);
+    const bool pressed = g_burnMs && alive() && g_burnWhy == kFine && busy();
+    if (pressed) g_burnMs = nowMs() | 1u;
+    if (g_burnMs && since(g_burnMs, kBurnToldMs)) g_burnMs = 0;
+    const int asked = !alive() ? -1 : g_confirmMs ? (int)kFine : !g_burnMs ? -1 : pressed ? (int)kWorking : g_burnWhy != kFine ? g_burnWhy : v[sBurnWhy] > kFine && v[sBurnWhy] < kWhys ? v[sBurnWhy] : (int)kWorking;
+    show(kFilterWord[0], asked >= 0 ? kBurnWord[asked] : kFilterWord[1 + (way == 2 || way == 3 || way == 7 ? 8 : other ? 7 : some ? within(v[sFilter], 7) : 0)]);
+    lay(kBurnPanel, asked == kFine);
     const int soot = some ? v[sSoot10] : kUnknown;
     lay(kFilterGlow, some && v[sFilter] == kFilterBurning);
     showNumber(kSootWhole, soot == kUnknown ? kUnknown : soot / 10);
@@ -415,7 +422,7 @@ void draw() {
     const int* v = g_status.v;
     const bool here = alive();
     const int waiting = here && busy() ? (int)kWorking : -1;
-    if (g_confirmMs && since(g_confirmMs, kConfirmMs)) g_confirmMs = 0;
+    if (g_confirmMs && since(g_confirmMs, g_page == kPageFilter ? kBurnReadMs : kConfirmMs)) g_confirmMs = 0;
     g_left = kPerTick;
     switch (g_page) {
         case kPageFlap: {
@@ -516,7 +523,7 @@ void onFocus(int state, const bmw::Parcel& p) {
     }
     g_state = state;
     g_page = state >= kFirstTest ? (int)kPageTest : kPageFlap + state - kFirstState;
-    g_confirmMs = 0;
+    g_confirmMs = g_burnMs = 0;
     memset(g_now, 0, sizeof g_now);                                // everything is sent again
     g_sentHere = 0;
     if (!g_shownMs && !exists("proven") && put("showing")) g_shownMs = nowMs() | 1u;
@@ -547,6 +554,17 @@ bool onRear(void*, const bmw::Parcel&) {
     draw();
     return true;
 }
+bool onBurnOff(void*, const bmw::Parcel&) {
+    const int* v = g_status.v;
+    if (alive() && !busy() && v[sIndex]) {
+        g_burnWhy = !isDiesel(v[sEngine]) ? kNotThisCar : !v[sPassed] ? kTestFirst : v[sFilter] == kFilterBurning || v[sFilter] == kFilterAskedFor ? kAlready : kFine;
+        if (g_burnWhy != kFine) { g_confirmMs = 0; g_burnMs = nowMs() | 1u; }
+        else if (g_confirmMs && !since(g_confirmMs, kBurnReadMs)) { g_confirmMs = 0; if (command(kBurnOff)) g_burnMs = nowMs() | 1u; }
+        else { g_burnMs = 0; g_confirmMs = nowMs() | 1u; }
+    }
+    draw();
+    return true;
+}
 bool onTune(void*, const bmw::Parcel&) {
     if (g_status.v[sFlap] != kCarDecides || (alive() && busy())) return true;
     g_wish.tune = (g_wish.tune + 1) % kTunes;
@@ -573,7 +591,7 @@ bool appOnInit(void* self) {
         {kOpenTestFilterAction, 0, &openTest<3>}, {kOpenTestTurboAction, 0, &openTest<4>}, {kOpenTestInjectionAction, 0, &openTest<5>},
         {kOpenTestBatteryAction, 0, &openTest<6>}, {kOpenTestGearboxAction, 0, &openTest<7>},
         {kFlapOpenAction, 0, &press<kFlapOpen, 0>}, {kFlapCloseAction, 0, &press<kFlapClose, 0>}, {kFlapAutoAction, 0, &press<kFlapAuto, 0>},
-        {kFlapTypeAction, 0, &onFlapType}, {kSoundAction, 0, &onSound}, {kDriveAllAction, 0, &press<kAllWheels, 0>}, {kDriveRearAction, 0, &onRear},
+        {kFlapTypeAction, 0, &onFlapType}, {kSoundAction, 0, &onSound}, {kDriveAllAction, 0, &press<kAllWheels, 0>}, {kDriveRearAction, 0, &onRear}, {kBurnOffAction, 0, &onBurnOff},
         {kTuneAction, 0, &onTune}, {kSetMap1Action, 0, &press<kMap, 1>}, {kSetMap2Action, 0, &press<kMap, 2>}, {kSetMap3Action, 0, &press<kMap, 3>},
         {kSetMap4Action, 0, &press<kMap, 4>}, {kSetMap5Action, 0, &press<kMap, 5>}, {kBurblesAction, 0, &onBurbles}, {kCoolingAction, 0, &onCooling},
         {kTestStartFlapAction, 0, &press<kTest, 0>}, {kTestStartDriveAction, 0, &press<kTest, 0>}, {kTestStartTuneAction, 0, &press<kTest, 0>},

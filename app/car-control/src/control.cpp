@@ -29,7 +29,7 @@ bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why =
 
 Control::Control(Link& link, World& world)
     : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), grouped_(false), listPage_(kPageNone), noGroup_(0), listBad_(0), listMs_(0), retryMs_(0), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
-      driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0),
+      driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), askedFor_(false), hotMs_(0), doneMs_(0),
       valuesMs_(0), quietMs_(0), valuesPage_(kPageNone), gearbox_(0), gearboxMs_(0), six_(false) {
     memset(&flap_, 0, sizeof flap_);
     memset(toldMs_, 0, sizeof toldMs_);
@@ -426,11 +426,14 @@ int Control::inPark() {
     if (!r.ok(9) || r.d[3] || r.d[5] || r.d[6] || r.d[7] || (r.d[8] != 0 && r.d[8] != 3)) return kStateUnknown;      // the lever has to be at rest
     return r.d[4] == 1 ? kFine : r.d[4] >= 2 && r.d[4] <= 4 ? kNotInPark : kStateUnknown;
 }
-int Control::driveSwitch(bool all) {
+void Control::quiet() {
     while (silentMs_ && world_.now() - silentMs_ < 5000) {      // a late answer must not count for a new question
         world_.sleep(500);
         world_.publish(st_);
     }
+}
+int Control::driveSwitch(bool all) {
+    quiet();
     uint32_t i;
     if (!index(kBrakes, i) || !knownBrakes(i) || !index(kTransferCase, i) || !knownCase(i) || !index(kGearbox, i) || !knownGearbox(i)) return kNotThisCar;
     const uint32_t from = world_.now(), silent = silentMs_;
@@ -592,7 +595,7 @@ bool Control::brief(uint32_t& told, unsigned char& times) {
     return false;
 }
 
-// ---- diesel particulate filter: only read ----
+// ---- diesel particulate filter ----
 // Burning: while the engine unit says so (bit 1 of its mode), and as long as the gas is still 450 degrees or hotter. It was completed when the
 // distance since the last one starts again from the beginning (seen twice); without that, 3 min below 450 degrees is an interruption.
 void Control::filterTick() {
@@ -600,9 +603,9 @@ void Control::filterTick() {
     struct Brief { bool& b; Brief(bool& x, bool on) : b(x) { b = on; } ~Brief() { b = false; } } quietly(brief_, brief(toldMs_[kValues], toldTimes_[kValues]));
     unsigned v;
     const uint32_t now = world_.now(), before = silentMs_;
-    static const struct { unsigned id; int bytes; } kAll[] = {{0x467E, 4}, {0x44BE, 2}, {0x44EF, 2}, {0x44F8, 2}, {0x44BF, 4}, {0x44C7, 2}, {0x44B8, 2}, {0x44C2, 1}};
+    static const struct { unsigned id; int bytes; } kAll[] = {{0x467E, 4}, {0x44BE, 2}, {0x44EF, 2}, {0x44F8, 2}, {0x44BF, 4}, {0x44C7, 2}, {0x44B8, 2}, {0x44C2, 1}, {0x44BB, 1}, {0x44BC, 2}};
     std::vector<Listed> all;
-    for (int i = 0; i < 8; ++i) all.push_back(Listed(kAll[i].id, kAll[i].bytes));
+    for (size_t i = 0; i < sizeof kAll / sizeof *kAll; ++i) all.push_back(Listed(kAll[i].id, kAll[i].bytes));
     group(kPageFilter, all);
     if (silentMs_ != before || !listed(0x467E, 4, v)) {
         st_.v[sFilter] = kFilterUnknown;
@@ -621,6 +624,7 @@ void Control::filterTick() {
         st_.v[sAverageKm] = listed(0x44C7, 2, v) && v != 0xFFFF ? (int)v : kUnknown;
         st_.v[sCount] = listed(0x44B8, 2, v) && v != 0xFFFF ? (int)v : kUnknown;
         if (listed(0x44C2, 1, v)) blocked_ = v != 0;
+        askedFor_ = (listed(0x44BB, 1, v) && isAskedFor(v)) || (listed(0x44BC, 2, v) && v != 0xFFFF && v >= kBurnFuel);
     }
     if (haveSince) {
         if (lastSince_ != kUnknown && (int)(since / 100) + 5 < lastSince_) {
@@ -642,8 +646,55 @@ void Control::filterTick() {
     } else if (burning_) {
         state = kFilterBurning;
         if (now - hotMs_ >= 180000u) { burning_ = false; state = kFilterInterrupted; }
-    } else if (state != kFilterInterrupted) state = blocked_ ? kFilterBlocked : kFilterNormal;
+    } else if (askedFor_ && !blocked_) state = kFilterAskedFor;
+    else if (state != kFilterInterrupted) state = blocked_ ? kFilterBlocked : kFilterNormal;
     st_.v[sFilter] = state;
+}
+// The button: asks the unit for a burn-off (units.hpp, isBurnOff). The unit then starts it itself on the road, when engine and exhaust are warm enough, with all
+// its own checks. Nothing here heats, steers or ends it, and BMW's descriptions know no way to take the wish back.
+int Control::burnOff() {
+    if (engine_->second || !isDiesel(engine_->family)) return kNotThisCar;
+    quiet();
+    const uint32_t silent = silentMs_;
+    unsigned mode, asked, lock, fuel, count, v;
+    if (!listed(0x467E, 4, mode) || !listed(0x44BB, 1, asked) || !listed(0x44C2, 1, lock) || !listed(0x44BC, 2, fuel) || fuel == 0xFFFF)
+        return silentMs_ != silent ? kNoAnswer : kStateUnknown;
+    if (mode & 2 || isAskedFor(asked) || fuel >= kBurnFuel) return kAlready;
+    if (lock) { blocked_ = true; return kLocked; }
+    const Reply r = read(kEngineUnit, 0x5FB4);             // the record, for the log too
+    for (size_t at = 0; r.kind == Reply::kOk && at < r.d.size() && at < 224; at += 32) {
+        char s[128];
+        int n = snprintf(s, sizeof s, "filter record %3u:", (unsigned)at);
+        for (size_t i = at; i < at + 32 && i < r.d.size(); ++i) n += snprintf(s + n, sizeof s - n, " %02X", r.d[i]);
+        world_.log(s);
+    }
+    Bytes q;
+    if (engine_->family == kDde8) {                        // all of it goes back, so it has to be what we take it for: its count of burn-offs is the one that the unit tells
+        if (r.kind != Reply::kOk || r.d.size() < kBurnLeast8 || r.d.size() > kBurnMost8 || !listed(0x44B8, 2, count)) return silentMs_ != silent ? kNoAnswer : kStateUnknown;
+        const int differs = (int)be(r.d, kBurnCount8, 2) - (int)count;
+        if (differs < -5 || differs > 5) { world_.log("the filter's record is not as we know it: nothing sent"); return kStateUnknown; }
+        q = r.d;
+        q[0] = 0x2E;
+        for (int i = 0; i < 4; ++i) q[kBurnUnused8 + i] = 0;
+    } else {
+        q.assign(kBurnSize7, 0);
+        q[0] = 0x2E; q[1] = 0x5F; q[2] = 0xB4; q[3] = 4; q[4] = 6; q[5] = 5;
+    }
+    const size_t at = engine_->family == kDde8 ? kBurnAt8 : kBurnAt7;
+    q[at] = kBurnFuel >> 8;
+    q[at + 1] = kBurnFuel & 0xFF;
+    const int kmh = speed();                               // last, so that it is the newest
+    if (kmh == kUnknown) return kStateUnknown;
+    if (kmh) return kMoving;
+    if (silentMs_ != silent) return kNotNow;
+    const Reply a = ask(kEngineUnit, q, kCommandMs);       // once, whatever happens
+    filterMs_ = slowMs_ = 0;
+    if (a.kind == Reply::kRefusal || a.kind == Reply::kNotSent) return whyOf(a);
+    for (int k = 0; k < 4; ++k) {
+        world_.sleep(700);
+        if ((listed(0x44BC, 2, v) && v != 0xFFFF && v >= fuel + 500) || (listed(0x44BB, 1, v) && isAskedFor(v)) || (listed(0x467E, 4, v) && v & 2)) return kDone;
+    }
+    return kNotConfirmed;
 }
 
 // The gearbox tells its oil's temperature and its converter clutch itself. Only one that we know is asked; one that says nothing may be a manual one,
@@ -866,6 +917,11 @@ void Control::press(const Want& w) {
             st_.v[sFlapWhy] = kWorking;
             world_.publish(st_);
             st_.v[sFlapWhy] = may == kFine ? sound(w.value != 0) : may;
+            break;
+        case kBurnOff:
+            st_.v[sBurnWhy] = kWorking;
+            world_.publish(st_);
+            st_.v[sBurnWhy] = may == kFine ? burnOff() : may;
             break;
         case kMap: case kBurbles: case kCooling:
             st_.v[sTuneWhy] = kWorking;

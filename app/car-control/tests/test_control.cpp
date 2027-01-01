@@ -57,6 +57,55 @@ static void gate() {
         }
     CHECK(through == 4 + 3 + 2 + 2 * 2 + 2 + 2);      // MHD, flap back on two units, sound, xDrive
 }
+static std::string burn7() { return "12:2E5FB4040605" + std::string(84, '0') + "4E20" + std::string(100, '0'); }
+static void burnGate() {                                     // no byte of it may be another one
+    Bytes a(100, 0), b(90, 0x11);
+    a[0] = b[0] = 0x2E; a[1] = b[1] = 0x5F; a[2] = b[2] = 0xB4;
+    a[3] = 4; a[4] = 6; a[5] = 5; a[48] = b[46] = 0x4E; a[49] = b[47] = 0x20;
+    b[66] = b[67] = b[68] = b[69] = 0;
+    CHECK(mayAsk(0x12, a) && mayAsk(0x12, b) && isCommand(a) && !isGiveBack(a));
+    CHECK(!mayAsk(0x13, a) && !mayAsk(0x29, b) && !mayAsk(0x18, a) && !mayAsk(0x12, hex("2E 5F B4")) && !mayAsk(0x12, hex("2E 5F B4 04 06 05")));
+    for (size_t i = 0; i < 100; ++i) for (int d = 1; d < 256; ++d) { Bytes x = a; x[i] ^= d; CHECK(!mayAsk(0x12, x)); }
+    static const int fixed[] = {0, 1, 2, 46, 47, 66, 67, 68, 69};
+    for (size_t i = 0; i < 9; ++i) for (int d = 1; d < 256; ++d) { Bytes x = b; x[fixed[i]] ^= d; CHECK(!mayAsk(0x12, x)); }
+    for (size_t n = 0; n < 300; ++n) { Bytes x = a, y = b; x.resize(n); y.resize(n); CHECK(mayAsk(0x12, x) == (n == 100) && mayAsk(0x12, y) == (n >= 74 && n <= 200)); }
+}
+static void burnOffs(uint32_t index, bool plain) {
+    const bool is8 = engineOf(index)->family == kDde8;
+    Car c = passed(index); c.plain = plain; filterValues(c);
+    if (!plain) { c.general = false; c.did[0x5955] = hex("06 40"); c.did[0x4C14] = hex("00 00"); }
+    std::string want = burn7();
+    if (is8) { Bytes q = hex("2E 5F B4"); q.insert(q.end(), c.did[0x5FB4].begin(), c.did[0x5FB4].end()); q[46] = 0x4E; q[47] = 0x20; q[66] = q[67] = q[68] = q[69] = 0; want = text(0x12, q); }
+    { Car k = c; Run r(k, kPageFilter); r.go(3000); CHECK(r.v(sFilter) == kFilterNormal && k.commands.empty());
+      r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kDone && k.commands.size() == 1 && k.commands[0] == want);
+      r.go(3000); CHECK(r.v(sFilter) == kFilterAskedFor && r.v(sSoot10) == 250);
+      r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kAlready && k.commands.size() == 1);                     // never twice
+      k.did[0x467E] = hex("00 00 00 02"); k.did[0x44BB] = hex("00"); k.did[0x44EF] = hex("52 08"); r.go(3000); CHECK(r.v(sFilter) == kFilterBurning);
+      r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kAlready && k.commands.size() == 1);
+      k.did[0x467E] = hex("00 00 00 00"); k.did[0x44BF] = hex("00 00 00 64"); k.did[0x44BC] = hex("00 01"); r.go(8000); CHECK(r.v(sFilter) == kFilterDone); }
+    { Car k = c; k.did[0x44BB] = hex("05"); Run r(k, kPageFilter); r.go(3000); CHECK(r.v(sFilter) == kFilterAskedFor); k.did[0x44BB] = hex("07"); r.go(16000); CHECK(r.v(sFilter) == kFilterNormal); }      // the unit's own wish
+    { Car k = c; k.did[0x44C2] = hex("01"); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kLocked && k.commands.empty()); }
+    { Car k = c; if (plain) k.kmh = 3; else k.did[0x4C14] = hex("00 05"); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kMoving && k.commands.empty()); }
+    { Car k = c; k.general = false; k.did.erase(0x4C14); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kStateUnknown && k.commands.empty()); }
+    static const unsigned needed[] = {0x467E, 0x44BB, 0x44C2, 0x44BC};
+    for (int i = 0; i < 4; ++i) { Car k = c; k.did.erase(needed[i]); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kStateUnknown && k.commands.empty()); }
+    { Car k = c; k.nrc = 0x22; Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kNotNow && k.commands.size() == 1); k.nrc = 0x7F; r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kRefused && r.v(sCode) == 0x7F && k.commands.size() == 2); }
+    { Car k = c; k.writesWork = false; Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kNotConfirmed && k.commands.size() == 1); }
+    { Car k = c; k.loseWriteAnswer = true; Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kDone && k.commands.size() == 1); }      // no answer, but the unit has done it
+    { Car k = c; k.saved = false; Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kTestFirst && k.commands.empty()); }
+    { Car k = c; Run r(k, kPageFilter); k.silentAfter = 0; r.press(kBurnOff); CHECK(r.v(sBurnWhy) != kDone && k.commands.empty()); }
+    { Car k = c; Run r(k, kPageFilter); k.wayNow = kNoWay; r.go(300); r.press(kBurnOff); CHECK(r.v(sBurnWhy) != kDone && k.commands.empty()); }
+    if (!is8) return;
+    { Car k = c; k.did[0x44B8] = hex("00 81"); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kStateUnknown && k.commands.empty()); }      // the record is another one than we know
+    { Car k = c; k.did[0x5FB4].resize(60); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kStateUnknown && k.commands.empty()); }
+    { Car k = c; k.did.erase(0x5FB4); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kStateUnknown && k.commands.empty()); }
+}
+static void burnOffTests() {
+    burnGate();
+    burnOffs(0x0F1740, true); burnOffs(0x0F1F90, false); burnOffs(0x0F10A0, true); burnOffs(0x0F1FF0, true); burnOffs(0x0F1FE8, true);
+    static const uint32_t petrol[] = {0x0F13F0, 0x0F1D22, 0x0F1A20, 0x0F13E0};
+    for (int i = 0; i < 4; ++i) { Car k = passed(petrol[i]); filterValues(k); Run r(k, kPageFilter); r.press(kBurnOff); CHECK(r.v(sBurnWhy) == kNotThisCar && k.commands.empty()); }
+}
 static void files() {
     Want w, x;
     w.ms = 4000000000u; w.pressMs = 3999999999u; w.page = kPageTune; w.seq = 7; w.command = kMap; w.value = 3; w.tune = kBm3;
@@ -206,7 +255,7 @@ static void diesel(bool plain) {
     c.did[0x467E] = hex("00 00 00 02"); r.go(4000); c.did[0x467E] = hex("00 00 00 00"); c.did[0x44EF] = hex("1F 40"); r.go(100000); CHECK(r.v(sFilter) == kFilterBurning); r.go(100000); CHECK(r.v(sFilter) == kFilterInterrupted);
     { Run q(c, kPageFilter); c.did[0x44C2] = hex("01"); q.go(30000); CHECK(q.v(sFilter) == kFilterBlocked); }
     c.silentAfter = 0; r.go(8000); CHECK(r.v(sFilter) == kFilterUnknown && r.v(sSoot10) == kUnknown);
-    CHECK(c.commands.empty());                                                                                       // the filter page never changes anything
+    CHECK(c.commands.empty());                                                                                       // only the button asks for something
 }
 static void values() {
     // every kind of unit: with a plain question and by list, the early and the late DDE 7, the DDE 8; four and six cylinders
@@ -434,7 +483,7 @@ static void whoTests() {
 int main(int argc, char** argv) {              // with a part's number only that part
     const int part = argc > 1 ? atoi(argv[1]) : 0;
     if (!part || part == 1) { forms(); files(); connection(); drive(); tunes(); }
-    if (!part || part == 2) gate();
+    if (!part || part == 2) { gate(); burnOffTests(); }
     if (!part || part == 3) flap();
     if (!part || part == 4) { diesel(true); diesel(false); }
     if (!part || part == 5) values();

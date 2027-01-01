@@ -24,6 +24,7 @@ If something is broken, use the form [**Bug report**](../../issues/new?template=
 | MHD, BM3, MGFlasher | Not tried from a head unit. MGFlasher is the least certain |
 | Petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | Whether the values of Turbo, Injection and Battery are right, and which show a dash |
 | Diesels: N47, N57, B37, B47, B57 | Whether the values of the apps that only read are right, which show a dash, and whether they follow the car quickly |
+| Diesels: the button for a burn-off | Not tried in a car yet: whether the engine takes it, and when it starts |
 | Car Info | Which values arrive, how quickly, and whether the pictures are in their places |
 
 [How it works](app/docs/how-it-works.md) marks everything that is still **(open)**.

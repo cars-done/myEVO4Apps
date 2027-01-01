@@ -169,7 +169,8 @@ int main() {
         dump("tune", sTunePage);
         test(sTunePage, kOpenTestTuneAction); CHECK(text(kTestResultTuneRow) == kTTestResult + 2); go(sTuneTest, sFilterPage);
         dump("petrol", sFilterPage);
-        CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 6]);
+        CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 7]);
+        press(kBurnOffAction); run(3); CHECK(bmw::g_image[kFilterWord[0]] == kBurnWord[kNotThisCar] && !lies(kBurnPanel));
         go(sFilterPage, sTurboPage); CHECK(bmw::g_image[kTurboWord[0]] == kTurboWord[1] && reads(kTurboDial, &kTurboDialPart) == "-.--"); go(sTurboPage, sFilterPage);      // a unit that has them, but tells none
         CHECK(exists("proven") && !exists("showing"));
         // the program goes away: started again, and nothing waits for it
@@ -177,10 +178,31 @@ int main() {
         go(sFilterPage, sFlapPage);
         g_works = false; programEnd(); const int starts = g_starts; press(kFlapOpenAction); run(60);
         CHECK(g_starts >= starts + 2 && g_starts <= starts + 3 && c.commands.size() == m && text(kOpenTestFlapRow) == kTLink + 7);
-        go(sFlapPage, sFilterPage); CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 7]);
+        go(sFlapPage, sFilterPage); CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 8]);
+        press(kBurnOffAction); run(3); CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 8] && !lies(kBurnPanel) && c.commands.size() == m);
         g_works = true; go(sFilterPage, sFlapPage); run(40); CHECK(text(kOpenTestFlapRow) == kTLink + 6 && c.commands.size() == m);
         end(sFlapPage);
         drop("tune.1"); drop("flap.electric");
+    }
+    {   // the button for a burn-off
+        Car c(0x0F1F90); c.t = 7000000; c.plain = false; filterValues(c);
+        const unsigned place = kFilterWord[0];
+        begin(c, sFilterPage); run(20);
+        press(kBurnOffAction); run(3); CHECK(bmw::g_image[place] == kBurnWord[kTestFirst] && !lies(kBurnPanel) && c.commands.empty());
+        test(sFilterPage, kOpenTestFilterAction); press(kTestStartFilterAction); run(5); go(sFilterTest, sFilterPage); run(20);
+        CHECK(bmw::g_image[place] == kFilterWord[1 + kFilterNormal]);
+        press(kBurnOffAction); run(3); CHECK(bmw::g_image[place] == kBurnWord[kFine] && lies(kBurnPanel) && c.commands.empty());      // the first press only asks
+        dump("burn-ask", sFilterPage);
+        go(sFilterPage, sFlapPage); go(sFlapPage, sFilterPage); run(5); CHECK(!lies(kBurnPanel));                                     // another page in between: forgotten
+        press(kBurnOffAction); for (const uint32_t t = c.t; c.t - t < 28000; ) run(1); CHECK(lies(kBurnPanel) && c.commands.empty()); run(50); CHECK(!lies(kBurnPanel) && bmw::g_image[place] == kFilterWord[1 + kFilterNormal]);
+        press(kBurnOffAction); run(3); CHECK(lies(kBurnPanel) && c.commands.empty());
+        press(kBurnOffAction); press(kBurnOffAction); run(4);                                                                          // a third one right after it does nothing
+        CHECK(c.commands.size() == 1 && c.commands[0].substr(0, 15) == "12:2E5FB4040605" && !lies(kBurnPanel) && bmw::g_image[place] == kBurnWord[kDone]);
+        dump("burn-done", sFilterPage);
+        run(140); CHECK(bmw::g_image[place] == kFilterWord[1 + kFilterAskedFor]);
+        dump("burn-asked", sFilterPage);
+        press(kBurnOffAction); run(3); CHECK(bmw::g_image[place] == kBurnWord[kAlready] && !lies(kBurnPanel)); press(kBurnOffAction); run(3); CHECK(c.commands.size() == 1);
+        end(sFilterPage);
     }
     {   // a diesel
         Car c = passed(0x0F1740); c.t = 5000000; c.plain = false;

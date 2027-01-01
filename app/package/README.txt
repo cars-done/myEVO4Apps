@@ -1,9 +1,9 @@
-MYEVO4APPS 0.5.1 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.5.2 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Ten new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. Earlier versions are car tested, also 0.4 beta, but not with every engine, tune and software. What is new in 0.5 and 0.5.1 was tested on a PC only.
-  Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
+  This is a beta. Earlier versions are car tested, also 0.4 beta, but not with every engine, tune and software. What is new in 0.5 and 0.5.2 was tested on a PC only.
+  Car Info, Turbo, Injection, Battery and Gearbox oil only read. Snow and rain only draws on the screen. Exhaust flap, xDrive, Engine tuning and the burn-off button of Diesel particulate filter can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
 
@@ -20,7 +20,7 @@ WHICH CARS
   Exhaust flap     B38, B48, B58, N20, N54, N55, S55, N63, S63, N74. Not: diesels, N13, N52
   xDrive           engine lengthwise and automatic gearbox. Not: X1, 2 Series Active Tourer, MINI, manual gearboxes
   Engine tuning    only with a tune of MHD, BM3 or MGFlasher in the car. BM3 only B38, B48, B58. Not: diesels, engines with two control units
-  For diesels      Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: N47, N57, B37, B47, B57. Only read
+  For diesels      Diesel particulate filter, Turbo, Injection, Battery, Gearbox oil: N47, N57, B37, B47, B57
   Injection        also petrol: B38, B48, B58, N13, N20, N55, S55, later N63 and S63
   Snow and rain    every NBT Evo with iDrive 4
 
@@ -67,7 +67,7 @@ TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   2. "Vehicle information" has Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. Open the first, engine running.
      What does its first line say after 10 seconds? Take a photo of every app: is a picture on the right in its place, and does it
      cover any text?
-  3. Press that first line: the connection test. Then Start. (In the apps that only read it is the button at the side.) Which engine? Take a photo of the result.
+  3. Press that first line: the connection test. Then Start. (In the others it is the button at the side, the circle with a tick.) Which engine? Take a photo of the result.
   4. Diesel: open "Diesel particulate filter", "Turbo", "Injection", "Battery" and "Gearbox oil". Do the values make sense? Which show a dash?
      "Gearbox oil", on a drive: the passenger looks whether the converter clutch changes between open, slipping and locked.
      Petrol: open "Injection". Is lambda near its target?

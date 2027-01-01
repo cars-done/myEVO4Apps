@@ -41,14 +41,14 @@ APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, temperatures, cons
         App('flap', 'Exhaust flap', 'Open, close, automatic. B38 B48 B58 N20 N54 N55 S55 N63 S63 N74', CONTROL, 'Flap'),
         App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'Drive'),
         App('tune', 'Engine tuning', 'Change the map of an MHD, BM3 or MGFlasher tune already in the car', CONTROL, 'Tune'),
-        App('filter', 'Diesel particulate filter', 'Diesels: soot, exhaust temperature, burn-offs. Only reads', CONTROL, 'Filter'),
+        App('filter', 'Diesel particulate filter', 'Diesels: soot, exhaust temperature, asks for a burn-off', CONTROL, 'Filter'),
         App('turbo', 'Turbo', 'Diesel and petrol: boost and its target, air. Only reads', CONTROL, 'Turbo'),
         App('injection', 'Injection', 'Diesel and petrol: rail pressure, quantity, mixture. Only reads', CONTROL, 'Injection'),
         App('battery', 'Battery', 'Diesel and petrol: voltage, current, alternator. Only reads', CONTROL, 'Battery'),
         App('gearbox', 'Gearbox oil', 'Automatic gearbox: temperature, converter clutch. Only reads', CONTROL, 'Gearbox'),
         App('snow', 'Snow and rain', "Falls over iDrive's pages. Off until you switch it on in its own page", SNOW))
 KEYS = tuple(app.key for app in APPS)
-CHANGES = ('flap', 'drive', 'tune')         # can change something in the car
+CHANGES = ('flap', 'drive', 'tune', 'filter')         # can change something in the car
 
 ENTRY = ('lib%s.so', '%s.xml', '%s_ALL_Texts.zip', '%s_ALL_Images.zip', '%s.manifest')
 # in the order in which they are switched over: iDrive looks for .manifest, so that one comes last

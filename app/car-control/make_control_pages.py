@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, fits, gauge, glass, image_xml, number,
                         run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.5.1 beta"
+NAME, VERSION = "NbtCarControl4", "0.5.2 beta"
 EVENT_1, EVENT_N = 1400, 10              # events for each connection test page: iDrive takes each about 11 times, so it opens 100 times until the next start
 VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # pictures, no rows; the first one for diesels only
 APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on
@@ -30,14 +30,14 @@ PAGES = APPS + ["Test" + app for app in APPS]
 WHYS = ["", "Working...", "Done", "No connection to the car", "Run the connection test first", "Not for this car", "No answer from the car",
         "The car refused it", "Not possible right now, try again", "Sent, but not confirmed by the car", "Only when the car stands still", "Only with the gear in P",
         "Only with the engine running", "Engine speed too high", "Transfer case: wear protection is on", "Transfer case is not ready", "The car's state is not clear, nothing sent",
-        "It is so already", "Above 4000 rpm the car decides", "This tune or version is not known"]
+        "It is so already", "Above 4000 rpm the car decides", "This tune or version is not known", "The car does not allow a burn-off now"]
 ENGINES = ["not known", "N52", "N54", "N55", "N20 / N26", "N13", "S55", "N63", "S63", "N74", "B38 / B48 / B58", "Diesel (N47, N57, B37, B47)", "Diesel (B47, B57)"]
 STEPS = ["-", "OK", "no answer", "not as expected"]
 steps = lambda what: ["%s: %s" % (what, s) for s in STEPS]
 TEXTS = [
     ("FlapTitle", ["Exhaust flap"]), ("DriveTitle", ["xDrive"]), ("TuneTitle", ["Engine tuning"]),
     ("FilterTitle", ["Diesel particulate filter"]), ("TurboTitle", ["Turbo"]), ("InjectionTitle", ["Injection"]), ("BatteryTitle", ["Battery"]), ("GearboxTitle", ["Gearbox oil"]),
-    ("TestTitle", ["Connection test"]), ("Version", ["Version: " + VERSION]),
+    ("TestTitle", ["Connection test"]), ("BurnTip", ["Ask for a burn-off"]), ("Version", ["Version: " + VERSION]),
     ("Link", ["Starting...", "Looking for the car...", "No connection to the car", "The engine unit does not answer", "Engine not known: nothing can be changed",
               "Connected. Do the connection test first", "Connected. Connection test passed", "The helper program does not run"]),
     ("Engine", ["Engine: " + e for e in ENGINES]),
@@ -72,7 +72,13 @@ TEST_ROWS = ["TestStart", "TestResult", "StepEngine", "StepRepeat", "StepRefusal
 for app in APPS:                             # the same page in each entry: a page belongs to one entry only
     ROWS["Test" + app] = [("-",) if row == "-" else ("b" if row == "TestStart" else "i", row + app, row) for row in TEST_ROWS]
 FILTER_WORDS = ["No values yet", "Soot is not being burned off now", "Soot is being burned off now: keep driving", "Burn-off completed", "The last burn-off was interrupted",
-                "The car does not allow a burn-off now", "This car has no diesel engine", "No connection to the car"]
+                "The car does not allow a burn-off now", "Burn-off asked for: it starts on the road", "This car has no diesel engine", "No connection to the car"]
+# the button for a burn-off: the same place tells what came of it, in the order of the WHYS; the first one asks for the second press
+BURN_WORDS = {"": "Press the button again to ask for it", "Working...": "Asking the engine unit...", "Done": "Accepted: it starts on the road", "Not for this car": "Only for diesel engines",
+              "It is so already": "It is asked for or burning already"}
+BURN_PANEL = ["Ask the car for a burn-off?", "The engine unit starts it itself on your next", "drive, when engine and exhaust are warm.", "",
+              "\u2022 Then drive 30 minutes, steadily, above 60 km/h", "\u2022 At least 10 litres of fuel in the tank", "\u2022 The exhaust gets very hot: do not stop over dry",
+              "   grass or leaves, nor in a garage", "\u2022 With a warning light on: to a workshop instead", "\u2022 It cannot be taken back here"]
 CLUTCH = ["\u2013", "open", "slipping", "locked"]      # no value, then as ClutchState
 VALUE_WORDS = ["No values yet", "Values from the engine unit", "Not for this engine", "No connection to the car"]
 
@@ -84,6 +90,7 @@ def enum(file, first, last):
 
 
 assert len(enum("shared.hpp", "kFine", "kWhys")) == len(WHYS)
+assert len(enum("shared.hpp", "kFilterUnknown", "kFilterAskedFor")) == len(FILTER_WORDS) - 3
 assert len(enum("shared.hpp", "kClutchOpen", "kClutchLocked")) == len(CLUTCH) - 2
 assert len(enum("units.hpp", "kUnknownEngine", "kFamilies")) == len(ENGINES)
 
@@ -126,8 +133,12 @@ def list_art(book):
                [book.pic(Pic(w, 150).text(w / 2, 122, c, 150, 600, INK if c != "\u2013" else SOFT, "ms", 88)) for c in "\u201312345"])
 
 
+def word_pic(book, text):
+    return book.pic(Pic(WIDTH, 48).box(0, 0, WIDTH, 48, 8, PANEL).text(16, 24, text, 26, 600, INK, "lm"))
+
+
 def words(book, page, lines):
-    book.table("k%sWord" % page, [book.place(page, 0, 4, (WIDTH, 48))] + [book.pic(Pic(WIDTH, 48).box(0, 0, WIDTH, 48, 8, PANEL).text(16, 24, w, 26, 600, INK, "lm")) for w in lines])
+    book.table("k%sWord" % page, [book.place(page, 0, 4, (WIDTH, 48))] + [word_pic(book, w) for w in lines])
 
 
 class Ground:
@@ -176,6 +187,13 @@ def filter_page(book, digits):
         value_row(book, ground, page, name + "Number", 192 + i * 46, label, unit, digits, 5 if name != "Exhaust" and name != "Pressure" else 4, 0, 0, wide, unit_room=54)
     art(book, page, "filter", (LEFT[0] + wide + 4, 190), {"kFilterGlow": "burning"}, .62, True)
     ground.done()
+    assert set(BURN_WORDS) <= set(WHYS)
+    book.table("kBurnWord", [word_pic(book, BURN_WORDS.get(w, w)) for w in WHYS])
+    panel = Pic(WIDTH + 8, 354).box(0, 0, WIDTH + 8, 354, 8, PANEL)      # the filter in the picture ends there
+    for i, text in enumerate(BURN_PANEL):
+        if text:
+            panel.text(16, 26 + i * 33 + (6 if i else 0), text, 23 if i else 27, 400 if i else 600, INK, "lm")
+    book.table("kBurnPanel", [book.place(page, 0, 58, (WIDTH + 8, 354)), book.pic(panel)])      # the last one, so it lies over all
 
 
 DIAL_AT, ROWS_AT = 62, 282                   # top of a dial, left edge of the rows beside it
@@ -290,6 +308,9 @@ def value_pages(book, digits):
         ground.done()
 
 
+FLAME = [(.05, -1), (.3, -.55), (.62, -.15), (.72, .3), (.55, .75), (.2, 1), (-.2, 1), (-.55, .75), (-.72, .3), (-.6, -.1), (-.38, -.35), (-.28, -.02), (-.08, -.4)]
+
+
 def row_icon(name):
     """61 x 45, before a row of the menu"""
     p = Pic(61, 45)
@@ -330,6 +351,10 @@ def row_icon(name):
             line((30 + 14 * c, 22 + 14 * s), (30 + 20 * c, 22 + 20 * s), w=6)
         ring(30, 22, 16)
         p._put(BLUE, lambda d: (d.ellipse([25 * K, 20 * K, 35 * K, 30 * K], fill=255), d.polygon([(30 * K, 12 * K), (25.6 * K, 23 * K), (34.4 * K, 23 * K)], fill=255)))
+    elif name == "Burn":                     # a flame
+        flame = lambda x, y, s, c: p._put(c, lambda d: d.polygon([((x + s * a) * K, (y + s * b) * K) for a, b in FLAME], fill=255))
+        flame(30, 22, 19, INK)
+        flame(30, 29, 10, BLUE)
     else:                                    # plug with a tick
         ring(30, 22, 17)
         line((22, 23), (28, 29), (39, 16), c=BLUE, w=4)
@@ -346,7 +371,7 @@ def main(out):
     value_pages(book, digits)
     list_art(book)
     assert book.next_id < EVENT_1
-    icons = {name: book.pic(row_icon(name)) for name in APPS + ["Test"]}
+    icons = {name: book.pic(row_icon(name)) for name in APPS + ["Test", "Burn"]}
     text_id, ids, n = {}, {}, 1
     for name, lines in TEXTS:
         text_id[name] = n
@@ -397,6 +422,14 @@ def main(out):
             models += [model(tip, text_id["TestTitle"]), '      <imageIdModel id="%d" imageId="%d"/>' % (column_icon, icons["Test"])]
             actions.append('      <raAction id="%d"/>' % action)
             consts.append("kOpenTest%sAction = %d" % (app, action))
+            side = [(action, button, column_icon, tip, "Connection test")]
+            if app == "Filter":
+                button, tip, column_icon, action = range(next_id, next_id + 4)
+                next_id += 4
+                models += [model(tip, text_id["BurnTip"]), '      <imageIdModel id="%d" imageId="%d"/>' % (column_icon, icons["Burn"])]
+                actions.append('      <raAction id="%d"/>' % action)
+                consts.append("kBurnOffAction = %d" % action)
+                side.append((action, button, column_icon, tip, "Ask for a burn-off"))
         # without the line of its entryButton an app is not in the menu: that is how the installer leaves one out
         x += ['  <pluginApp applicationType="VehicleInformation" applicationWeight="%d" text="%s">' % (203 + a, dict(TEXTS)[app + "Title"][0]), "    <comment/>",
               '    <entryButton action="%d" id="%d" imageModel="%d" model="%d" text="Entry%s"><properties/></entryButton>' % (31 + a, 1 + a, icon, title, app),
@@ -407,9 +440,9 @@ def main(out):
         x += ["    </events>", "    <hmiStates>"]
         if app in VALUES:
             x += ['      <toolbarHmiState id="%d" text="%s" textModel="%d">' % (11 + a, app, title), "        <components>"] + [image_xml(*q) for q in book.places[app]]
-            x += ["        </components>", "        <toolbarComponents>",
-                  '          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>Connection test</tooltipText></button>' % (action, button, column_icon, tip),
-                  "        </toolbarComponents>", "      </toolbarHmiState>"]
+            x += ["        </components>", "        <toolbarComponents>"]
+            x += ['          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>%s</tooltipText></button>' % b for b in side]
+            x += ["        </toolbarComponents>", "      </toolbarHmiState>"]
         else:
             x += ['      <hmiState id="%d" text="%s" textModel="%d">' % (11 + a, app, title), "        <components>"] + [image_xml(*q) for q in book.places[app]]
             x += components[app] + ["        </components>", "      </hmiState>"]

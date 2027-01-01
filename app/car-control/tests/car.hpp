@@ -140,10 +140,16 @@ struct Car : Link, World {
         }
         if (q[0] == 0x2E) {
             if (id == 0x5FFD && writesWork) did[id] = Bytes(1, q[3]);
+            if (id == 0x5FB4) {
+                CHECK(kmh == 0 && q.size() == (isNew() ? did[id].size() + 3 : 100));
+                if (writesWork) { did[0x44BC] = hex("4E 20"); did[0x44BB] = hex("04"); }
+                if (loseWriteAnswer) { t += 1000; return Reply(); }
+            }
             Bytes b(q.begin(), q.begin() + 3); b[0] = 0x6E; return yes(b);
         }
         Bytes b(q.begin(), q.begin() + (q.size() < 4 ? q.size() : 4)); b[0] = 0x6F; return yes(b);
     }
+    bool isNew() const { return engineOf(index) && engineOf(index)->family == kDde8; }
     int count(const char* c) const { int n = 0; for (size_t i = 0; i < commands.size(); ++i) n += commands[i] == c; return n; }
 };
 static Bytes be16(double raw) { const int v = (int)(raw + .5); Bytes b(1, v >> 8); b.push_back(v & 0xFF); return b; }
@@ -175,6 +181,17 @@ static void petrolValues(Car& c) {
 }
 static void gearboxValues(Car& c, int oil, int clutch) {   // an automatic one that tells its own
     c.others[kGearbox] = 0x0F14B8; c.gear[0xDA12] = be16(oil + 48); c.gear[0xDA22] = be16(clutch);
+}
+// A diesel's filter: 25 g of soot, 400 km since the last of 123 burn-offs, 18.50 l used since then; the DDE 8 with its whole record
+static void filterValues(Car& c) {
+    static const struct { unsigned id; const char* v; } k[] = {{0x467E, "00 00 00 00"}, {0x44BE, "06 66"}, {0x44EF, "1F 40"}, {0x44F8, "59 68"}, {0x44BF, "00 06 1A 80"}, {0x44C7, "01 90"},
+                                                               {0x44B8, "00 7B"}, {0x44C2, "00"}, {0x44BB, "00"}, {0x44BC, "07 3A"}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; ++i) c.did[k[i].id] = hex(k[i].v);
+    if (!c.isNew()) return;
+    Bytes b;
+    for (int i = 3; i < 90; ++i) b.push_back(i * 7 + 1);
+    b[kBurnCount8 - 3] = 0; b[kBurnCount8 - 2] = 0x7B;
+    c.did[0x5FB4] = b;
 }
 static Car passed(uint32_t index) { Car k(index); k.saved = true; k.savedIndex = index; k.savedWay = kByMost; return k; }
 static Car xdrive(uint32_t index = 0x0F13F0) {

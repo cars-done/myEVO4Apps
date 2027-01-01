@@ -22,11 +22,11 @@ The installer lets you choose which ones go into your car, and takes them out ag
 </div>
 
 > [!IMPORTANT]
-> This adds files to your head unit, and three of the apps can change something in the car. Something may stop working, and nobody here can repair it for you.
+> This adds files to your head unit, and four of the apps can change something in the car. Something may stop working, and nobody here can repair it for you.
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but what is new in [0.5](CHANGELOG.md#05-beta) and [0.5.1](CHANGELOG.md#051-beta) was not seen in a car yet. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but what is new in [0.5](CHANGELOG.md#05-beta) and [0.5.2](CHANGELOG.md#052-beta) was not seen in a car yet. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -41,7 +41,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 <td valign="top"><img src="docs/images/icons/tune.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Engine tuning</b><br>Changes the map of an MHD, BM3 or MGFlasher tune that is already in the car.<br><sub>Can change something in the car. It brings no tune of its own</sub></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now.<br><sub>Only reads</sub></td>
+<td valign="top"><img src="docs/images/icons/filter.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Diesel particulate filter</b><br>Soot, exhaust temperature, pressure, distance since the last burn-off, and whether soot is being burned off right now. It can ask the car for a burn-off.<br><sub>The button for a burn-off changes something in the car</sub></td>
 <td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each app that talks with the car: all but Car Info and Snow and rain. Passed once, it counts for all of them. The last test counts: if a later one fails, it has to pass again</sub></td>
 </tr>
 <tr>
@@ -149,6 +149,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
 | change the map | **Engine tuning**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
+| ask for a burn-off of the diesel filter | **Diesel particulate filter**, the flame at the side, standing, two presses. The connection test has to have passed. The car starts it itself on the next drive: 30 minutes, steadily, above 60 km/h. With a warning light on, go to a workshop instead |
 | see boost, or the air after the intercooler | **Turbo**. Boost is shown above the air pressure outside, turbo speed of a diesel in thousands of rpm |
 | see rail pressure, or whether one cylinder needs more fuel than the others | **Injection**, engine warm and idling. Cylinders are in firing order, so 2 is the second one that fires |
 | see the mixture of a petrol engine | **Injection**. Lambda 1.00 is the exact mixture, less is rich. A correction above 0 means that more fuel is added |
@@ -168,6 +169,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 - **The flap goes back to the car** when the engine stops, the program ends or the connection breaks. "Close" is also let go above 4000 rpm
 - **With an MHD tune** the flap command probably does not end by itself. If the connection breaks or the program is stopped by force, the flap stays as it is until the car can be reached again: open one of the apps that talk with the car, and it is given back
 - **Rear-wheel drive** only in P, standing, with the engine running, and with two presses. It means less grip, and stability control may do less
+- **A burn-off** is only asked for: standing, with two presses, and not if the car has locked it. The engine unit starts it itself, with its own checks. It makes the exhaust very hot, so do not stop over dry grass or in a garage. It cannot be taken back here
 - **One list** in the source holds everything that can be sent: [what is sent to the car](app/docs/what-is-sent.md)
 - Nothing is coded or flashed, no fault is deleted, and no VIN is asked for
 - An app that takes iDrive down at its start switches itself off. All but Car Info and Snow and rain are one file for iDrive, so they go off together
@@ -190,6 +192,7 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 7. Turbo, Injection and Battery with petrol engines, and the converter clutch while driving. On Battery it is not known whether a minus also means with a petrol engine that the battery is being discharged
 8. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
 9. Why iDrive went to its main menu in one car after reverse gear, instead of back to the page that was open
+10. Whether a diesel takes the wish for a burn-off, and how soon it then starts. No car has tried it yet
 
 <a name="troubleshooting"></a>
 ## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting
@@ -279,7 +282,7 @@ Required Notice: Copyright (c) 2026 CarsDone
 <a name="risk"></a>
 ## <img src="docs/images/icons/report.svg" width="28" align="top" alt=""> Use at your own risk
 
-This changes files on your head unit, and three of the apps can change how the car drives and sounds. It may stop working, or stop the head unit from working, and nobody here can repair it for
+This changes files on your head unit, and four of the apps can change how the car drives, sounds or burns off its filter. It may stop working, or stop the head unit from working, and nobody here can repair it for
 you. Set it up while parked. Open exhaust flaps may not be allowed on the road where you live.
 
 BMW, MINI and iDrive are trademarks of BMW AG. Android Auto is a trademark of Google LLC, Apple CarPlay of Apple Inc. MHD, BM3 (bootmod3) and MGFlasher belong to their owners. This project is not

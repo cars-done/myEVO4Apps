@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), the converter clutch while driving (C7), and the engine and gearbox in the installer of 0.5.1 beta (H1a). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), the converter clutch while driving (C7), and the button for a burn-off, new in 0.5.2 beta (I1 to I4). The engine and gearbox in the installer (H1a) were seen in one car, where xDrive was wrong. The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -22,13 +22,13 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 |---|---|---|
 | B1 | Engine running, open Exhaust flap, xDrive or Engine tuning and wait 10 seconds | The first line says that the car is connected |
 | B2 | Open each app and take a photo | The picture on the right is in its place and covers no text |
-| B3 | Press the first line, in the apps that only read the button at the side: the connection test. Then Start. Take a photo of the result, then turn the knob to the last line | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
+| B3 | Press the first line, in the others the button at the side (the circle with a tick): the connection test. Then Start. Take a photo of the result, then turn the knob to the last line | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
 | B4 | Go back and open another of these apps | Its first line says that the test has passed |
 | B5 | Save the logs before the next restart | The zip has `nbt-car-control.log` |
 
 **If the result is not "passed", stop here** and send photo and logs. That answers our biggest question. Also if it has passed, best send this first and wait for an answer before the next tables.
 
-**C. Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. They only read**
+**C. Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil, only the values. This only reads**
 
 C1, C2 and C4 are for diesels, C5 is for petrol engines. The others are for both: Turbo and Battery with petrol engines are new in 0.5 beta, and not seen in a car yet.
 
@@ -105,6 +105,17 @@ Car standing. If anything looks wrong, switch it off on its page.
 | H2 | Start it again without the cable, type the password, press Connect, then plug in the cable | It connects by itself as soon as it has found the head unit |
 | H3 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
 | H4 | Remove all, restart | All entries are gone, and iDrive is as before |
+
+**I. Diesel: ask for a burn-off. It changes something in the car**
+
+Not tried in a car yet. Only without a warning light, with at least 10 litres of fuel, and with time for a drive of 30 minutes. **The exhaust gets very hot: do not stop over dry grass or leaves, nor in a garage.**
+
+| | Do this | Should happen |
+|---|---|---|
+| I1 | Standing, engine running, connection test passed: Diesel particulate filter, press the flame at the side once | A text says what it means. Nothing is sent yet. After 30 seconds, or after BACK, it is gone |
+| I2 | Press it twice. Take a photo of the line at the top | "Accepted: it starts on the road", then "Burn-off asked for". If it says something else, stop here and send the logs: they show why |
+| I3 | Drive 30 minutes, steadily, above 60 km/h (the passenger looks) | After some minutes "Soot is being burned off now", exhaust about 600 °C. Soot goes down, then "Burn-off completed", and the distance starts again from 0 |
+| I4 | Save the logs before the next restart, whatever happened | The zip has `nbt-car-control.log` |
 
 Afterwards read the car's fault memory. In a report, name:
 

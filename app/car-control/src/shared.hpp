@@ -21,24 +21,24 @@ static const char kStatusFile[] = CAR_CONTROL_RAM "nbt-car-control-status";
 enum { kFreshMs = 3000 };                 // older: the other side is gone. A press is never carried out later than this.
 
 enum Page { kPageNone, kPageMain, kPageFlap, kPageDrive, kPageTune, kPageFilter, kPageTurbo, kPageInjection, kPageBattery, kPageGearbox, kPageTest };
-enum Command { kNothing, kTest, kFlapAuto, kFlapOpen, kFlapClose, kAllWheels, kRearWheels, kMap, kBurbles, kCooling, kSound };
+enum Command { kNothing, kTest, kFlapAuto, kFlapOpen, kFlapClose, kAllWheels, kRearWheels, kMap, kBurbles, kCooling, kSound, kBurnOff };
 enum Tune { kNoTune, kMhd, kBm3, kMgFlasher, kTunes };
 enum FlapType { kVacuum, kElectric, kFlapTypes };
 
 // Why something is as it is; also the answer to a press.
 enum Why { kFine, kWorking, kDone, kNoConnection, kTestFirst, kNotThisCar, kNoAnswer, kRefused, kNotNow, kNotConfirmed, kMoving, kNotInPark,
-           kEngineOff, kEngineFast, kCaseWorn, kCaseBusy, kStateUnknown, kAlready, kPaused, kWrongRom, kWhys };
+           kEngineOff, kEngineFast, kCaseWorn, kCaseBusy, kStateUnknown, kAlready, kPaused, kWrongRom, kLocked, kWhys };
 enum Way { kConnecting, kByMost, kByEthernet, kNoWay };
 enum Step { kNotTried, kStepOk, kStepSilent, kStepWrong };         // one line of the connection test
 enum TestState { kNoTest, kTesting, kPassed, kFailed };
 enum FlapState { kCarDecides, kHeldOpen, kHeldClosed };
 enum DriveState { kDriveUnknown, kDriveAll, kDriveRear, kDriveFallback, kDriveAsleep };
 enum ClutchState { kClutchOpen, kClutchSlips, kClutchLocked };      // the converter's clutch in an automatic gearbox
-enum FilterState { kFilterUnknown, kFilterNormal, kFilterBurning, kFilterDone, kFilterInterrupted, kFilterBlocked };
+enum FilterState { kFilterUnknown, kFilterNormal, kFilterBurning, kFilterDone, kFilterInterrupted, kFilterBlocked, kFilterAskedFor };
 
 enum Field {
     sWay, sEngine, sIndex, sPassed, sTest, sStepEngine, sStepRepeat, sStepRefusal, sStepSpeed, sStepBrakes, sStepCase, sStepGearbox,
-    sFlapKind, sFlap, sFlapWhy, sDrive, sDriveWhy, sMap, sBurbles, sCooling, sSound, sTuneWhy,
+    sFlapKind, sFlap, sFlapWhy, sDrive, sDriveWhy, sMap, sBurbles, sCooling, sSound, sTuneWhy, sBurnWhy,
     sFilter, sSoot10, sExhaust, sPressure, sSinceKm, sAverageKm, sCount,
     // the other values; a number at the end: times ten or a hundred. Pressures in mbar above the air outside. Diesels tell the turbo's speed, petrol engines how far the boost control is driven, in percent
     sBoost, sBoostWant, sTurboRpm, sBoostDrive10, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sFuelTemp, sCylinder100, sCylinderLast = sCylinder100 + 5,

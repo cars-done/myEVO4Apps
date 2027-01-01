@@ -388,9 +388,10 @@ class Choice(Base):
         state = headunit.State()
         state.on, state.same = ['info', 'flap', 'drive'], ['info']
         text = app.question(state, ['info', 'flap', 'filter'])
-        for line in ('New: Diesel particulate filter', 'Updated: Exhaust flap', 'Stays as it is: Car Info', 'REMOVED: xDrive', 'Exhaust flap can change something in the car'):
+        for line in ('New: Diesel particulate filter', 'Updated: Exhaust flap', 'Stays as it is: Car Info', 'REMOVED: xDrive', '%s can change something in the car' % headunit.titles(['flap', 'filter'])):
             self.assertIn(line, text)
-        self.assertNotIn('can change', app.question(state, ['info', 'filter']))
+        self.assertNotIn('can change', app.question(state, ['info', 'turbo']))
+        self.assertIn('Diesel particulate filter can change', app.question(state, ['info', 'filter']))
 
 
 class Safety(Base):
