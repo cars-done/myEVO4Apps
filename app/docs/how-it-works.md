@@ -1,6 +1,6 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. It is car tested up to 0.3.2 beta ([reports from owners](../../README.md#reports)). For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. It is car tested up to 0.4 beta ([reports from owners](../../README.md#reports)). For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
@@ -54,7 +54,7 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 
 They come from iDrive's own data service. **(open)**: whether engine speed and torque arrive at all and how often, and whether the speed is in km/h in every car.
 
-- Fuel consumption: `driving.averageConsumption` has two averages and their unit (1 l/100 km, 2 and 3 mpg, 4 km/l). iDrive sends 4093 and more for "no value". **(open)**: whether they arrive.
+- Fuel consumption: `driving.averageConsumption` has two averages and their unit (1 l/100 km, 2 and 3 mpg, 4 km/l). iDrive sends 4093 and more for "no value". In one car they arrive in l/100 km and are the same as in the instrument cluster. **(open)**: the other units.
 - `engine.consumption` is a whole number without a unit, and inside iDrive it has the name of an injected volume, so it may be a counter. It is not shown. The app writes the first 60 changes into its log, with engine speed and road speed beside them **(open)**.
 
 ## Values of the engine

@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** It is car tested up to 0.3.2 beta ([reports from owners](#reports)). What is [new in 0.4 beta](CHANGELOG.md#04-beta) was tested on a PC only. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but not everything that is [new in 0.4](CHANGELOG.md#04-beta) was seen in a car. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -104,7 +104,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | Car | Software | Cluster | What was tried |
 |---|---|---|---|
 | BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not confirmed in this car yet. The correction for each cylinder stayed at 0.00, cause not known yet. After a drive of 1.5 hours, version not said: all five apps look good, but the load of the alternator stays at 0 ([report](../../discussions/6)) |
-| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../discussions/7)) |
+| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.4: the average fuel consumption is the same as in the instrument cluster. Turbo speed in thousands of rpm, outside temperature and fuel temperature are shown, and so are the load of the alternator and the correction for each cylinder. Nothing was said about Gearbox oil in 0.4. With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../discussions/7)) |
 | BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../discussions/5)) |
 
 [![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../discussions/new?category=show-and-tell)
@@ -181,11 +181,11 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 
 1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries appear under Vehicle information with every software
-3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do, but the fuel consumption was not seen in a car yet
+3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do. The average fuel consumption was seen in one car, in l/100 km
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
-6. Whether the values of the apps for diesels are right with every engine. In three cars with a B47 they work, see [the reports](#reports), with two open points in one of them: the correction for each cylinder stayed at 0.00, and the load of the alternator at 0. There is no report from an N47, N57, B37 or B57. The values are asked for one after the other, so the numbers change about once a second, not faster
-7. Everything that is new in 0.4 beta: the average fuel consumption, Injection with petrol engines, fuel and outside temperature, and the oil and the converter clutch from the gearbox itself
+6. Whether the values of the apps for diesels are right with every engine. In three cars with a B47 they work, see [the reports](#reports), with two open points in one of them: the correction for each cylinder stayed at 0.00, and the load of the alternator at 0. In another one both show values. There is no report from an N47, N57, B37 or B57. The values are asked for one after the other, so the numbers change about once a second, not faster
+7. Two things that are new in 0.4 beta: Injection with petrol engines, and the oil and the converter clutch from the gearbox itself
 8. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
 
 <a name="troubleshooting"></a>

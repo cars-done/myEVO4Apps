@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested up to 0.3.2 beta:** [reports from owners](README.md#reports). What is new in 0.4 beta was not seen in a car yet: steps A5, and in C3 to C7 turbo speed, fuel and outside temperature, Injection with petrol engines and the converter clutch. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: Injection with petrol engines (C5) and the converter clutch (C7). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.

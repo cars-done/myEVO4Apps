@@ -2,7 +2,7 @@
 
 | Version | State |
 |---|---|
-| 0.4 beta | Tested on a PC only so far |
+| 0.4 beta | Car tested in part: fuel consumption, turbo speed, outside and fuel temperature work in one car ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). No report yet on Injection with petrol engines and on the converter clutch |
 | 0.3.2 beta | Car tested: all installed apps are in the menu and work ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). A second car probably has it too, and all that was tried works there ([discussion 5](https://github.com/cars-done/myEVO4Apps/discussions/5)) |
 | 0.3.1 beta | No report on this version itself. With six or more of the eight apps that talk with the car, they may be missing in the menu: 0.3.2 is for that |
 | 0.3 beta | Tested in a car, with the faults that 0.3.1 is for ([discussion 6](https://github.com/cars-done/myEVO4Apps/discussions/6)). In a second car the five apps for diesels were not in the menu, because together they are too large for iDrive ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
@@ -14,7 +14,7 @@
 
 ## 0.4 beta
 
-Mostly wishes of the owners in [discussion 6](https://github.com/cars-done/myEVO4Apps/discussions/6). None of it was seen in a car yet.
+Mostly wishes of the owners in [discussion 6](https://github.com/cars-done/myEVO4Apps/discussions/6). Seen in a car since ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)): the average fuel consumption, which is the same as in the instrument cluster, the new turbo speed, and the outside and fuel temperature. Not seen in a car yet: Injection with petrol engines, and the oil and the converter clutch from the gearbox itself.
 
 - **Car Info** has a third page, **Fuel consumption**: the two averages of the car's on-board computer, in the unit that the car is set to, for petrol and diesel. What the car uses at this moment is not shown: iDrive has a number for it, but it is not known what it counts. It is written into the log, so a log from a car can tell
 - **Turbo**: the speed is in thousands of rpm, such as 152.6. That is easier to read
