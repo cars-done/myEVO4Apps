@@ -19,13 +19,13 @@ Nothing of BMW's is changed. Everything goes into three new folders in iDrive's 
 1. Download the installer from the [Releases](../../releases) page. Compare its SHA-256 with the one on that page:
 
    ```powershell
-   Get-FileHash .\myEVO4Apps-Installer-0.5-beta.exe
+   Get-FileHash .\myEVO4Apps-Installer-0.5.1-beta.exe
    ```
 
 2. Start it. It is not signed, so Windows warns you: *More info*, then *Run anyway*.
 3. Connect the laptop to the car with the ENET cable.
 4. Type the head unit's root password and press Enter or **Connect**. You need not wait: the installer looks for the head unit on the cable, fills in its IP address (`169.254.199.99` is the usual one)
-   and connects as soon as it has found it. That only reads, and shows what is installed. The full search takes about a minute. If the head unit does not answer any more, for example because the
+   and connects as soon as it has found it. That only reads. It shows what is installed, which engine and gearbox the car has (ignition on), and which apps do not fit it. The full search takes about a minute. If the head unit does not answer any more, for example because the
    cable is in another car now, it searches again. You can also type the address: then it is not changed any more.
 5. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
 6. The installer copies the files next to the old ones, reads every one back, and only then switches over.
@@ -37,7 +37,7 @@ An update works the same way. Your choices in the car are kept; after an update 
 
 ## B. By hand
 
-For people who are at home on a command line. Take `myEVO4Apps-0.5-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
+For people who are at home on a command line. Take `myEVO4Apps-0.5.1-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
 in **Git Bash**.
 
 **1. Connect.** Log in once and leave this window open. `ADDRESS` is the head unit's IP address:

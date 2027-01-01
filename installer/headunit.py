@@ -22,6 +22,7 @@ FOLDERS = (INFO, CONTROL, SNOW)
 MARKER = '.installed-by-nbt-aad'            # the same as car-apps.sh's: only folders with it are ours
 RAM = '/dev/shmem'
 LOGS = ('nbt-car-info.log', 'nbt-car-control-menu.log', 'nbt-car-control.log', 'nbt-snow-rain-menu.log', 'nbt-snow-rain.log')
+WHO = RAM + '/nbt-car-who'                 # our program for a moment, to ask the car which engine and gearbox it has: in RAM, and gone afterwards
 SOFTWARE = '/fs/sda0/opt/sys/etc/nbt_version.txt'
 DISK = '/fs/sda1'                           # where DATA is
 SPARE = 1024                                # KB that stay free after copying: settings, and what iDrive writes itself
@@ -112,6 +113,7 @@ def wanted(files, choice):
 
 class Report:
     """Where a job tells how far it is. The window has its own."""
+    car = None                              # a Car, once it was asked
 
     def log(self, text):
         print(text)
@@ -252,6 +254,74 @@ def free_space(unit, disk=DISK):
     """KB free on a disk, or on the one our files go to. None: the head unit did not say"""
     found = re.search(r'^\S+\s+\d+\s+\d+\s+(\d+)\s+\d+%%\s+%s/?\s*$' % disk, words(unit.on_omap('df -k', check=False)[1]), re.M)
     return int(found.group(1)) if found else None
+
+
+class Car:
+    """What the car's own units say about themselves. said: the output of nbt-car-control --who (car-control/src/who.hpp)"""
+    WHY = {'drive': 'Not for this car', 'gearbox': 'No automatic gearbox found'}     # the others depend on the engine
+
+    def __init__(self, software='unknown', said=''):
+        self.software, self.said = software, said
+        rows = [line.split()[1:] for line in said.splitlines() if line.startswith('who: ')]
+        rows = [row for row in rows if row] if ['end'] in rows else []       # without its last line it did not get through
+        self.way = next((row[1] for row in rows if row[0] == 'way' and len(row) == 2), '')
+        self.units = {row[0]: (row[1], row[2] == 'known') for row in rows if row[0] in ('engine', 'gearbox', 'case', 'brakes') and len(row) == 3}
+        self.name = next((' '.join(row[1:]) for row in rows if row[0] == 'name'), '')
+        self.fits = {row[1]: row[2] for row in rows if row[0] == 'fits' and len(row) == 3 and row[1] in KEYS}
+        self.reached = 'engine' in self.units
+
+    def misfit(self, key):
+        """why an app is not for this car. Empty: it is, or nobody knows"""
+        return self.WHY.get(key, 'Not for this engine') if self.fits.get(key) == 'no' else ''
+
+    def engine(self):
+        if not self.reached:
+            return 'not known'
+        return self.name[:1].upper() + self.name[1:] if self.name else 'not in our list (%s)' % self.units['engine'][0]
+
+    def gearbox(self):
+        if not self.reached:
+            return 'not known'
+        if 'gearbox' not in self.units:
+            return 'no automatic gearbox found'
+        number, known = self.units['gearbox']
+        return 'automatic' if known else 'not in our list (%s)' % number
+
+    def drive(self):
+        return 'not known' if not self.reached else 'xDrive' if 'case' in self.units else 'no xDrive found'
+
+    def words(self):
+        """for the log"""
+        if self.way == 'busy':
+            return ['Engine and gearbox: not asked, because one of our pages is open on the head unit or holds the flap. Leave it and press Connect again.']
+        if not self.reached:
+            return ['Engine and gearbox: the car did not answer. Is the ignition on? You can install all the same.']
+        lines = ['Engine: %s. Gearbox: %s. Drive: %s.' % (self.engine(), self.gearbox(), self.drive()),
+                 'Their numbers: ' + ', '.join('%s %s' % (unit, number) for unit, (number, _) in self.units.items()) + '.']
+        if not self.units['engine'][1]:
+            lines.append('This engine is not in our list yet. Please save the logs and send them to us.')
+        wrong = [app.title for app in APPS if self.misfit(app.key)]
+        if wrong:
+            lines.append('Not for this car, as far as we know: %s.' % ', '.join(wrong))
+        return lines
+
+
+def detect(unit, report, files, version='unknown'):
+    """Only reads: asks the engine, the gearbox, the transfer case and the brakes for the number of their type. Returns a Car.
+    The program runs from the head unit's RAM and is removed again. If anything goes wrong the car is just not known."""
+    report.progress(None, 'Asking the car for its engine and gearbox')
+    said = ''
+    try:
+        unit.write(WHO, files[CONTROL + '/nbt-car-control'])
+        unit.on_omap('chmod 755 ' + WHO)
+        said = words(unit.on_omap('%s --who %s/%s' % (WHO, PLUGINS, CONTROL), timeout=60, check=False)[1])
+    except Problem:
+        pass                                # if the connection is gone, the next line says so
+    unit.remove(WHO)
+    report.car = Car(version, said)
+    for line in report.car.words():
+        report.log(line)
+    return report.car
 
 
 class State:
@@ -455,6 +525,8 @@ def save_logs(unit, report, target):
                 lines += ['Entries: ' + ', '.join(entries(pages)), 'test.passed: ' + (words(unit.read(PLUGINS + '/' + CONTROL + '/test.passed')).strip() or 'no')]
         for title, command in (('System', 'uname -a'), ('Space', 'on -f %s df -k' % OMAP), ('Programs', 'on -f %s pidin ar' % OMAP)):
             lines += ['', '--- ' + title, words(unit.run(command, check=False)[1]).rstrip()]
+        if report.car and report.car.said:
+            archive.writestr('engine-and-gearbox.txt', without_private(report.car.said.encode('utf-8')))
         archive.writestr('overview.txt', without_private('\n'.join(lines).encode('utf-8')))
     report.log('Saved %d logs: %s' % (saved, target))
     if not saved:

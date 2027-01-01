@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, fits, gauge, glass, image_xml, number,
                         run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.5 beta"
+NAME, VERSION = "NbtCarControl4", "0.5.1 beta"
 EVENT_1, EVENT_N = 1400, 10              # events for each connection test page: iDrive takes each about 11 times, so it opens 100 times until the next start
 VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # pictures, no rows; the first one for diesels only
 APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on

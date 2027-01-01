@@ -45,7 +45,7 @@ WELCOME = '''Before you start:
   -  SSH has to be open on the head unit. This installer does not open it.
 
 The installer finds the head unit's IP address by itself. Type the root password and press Enter or Connect, at any time: it connects as \
-soon as the head unit is found. Then switch on the apps you want and press Install / Update.'''
+soon as the head unit is found, and shows which engine and gearbox the car has. Then switch on the apps you want and press Install / Update.'''
 ABOUT = '''%s %s
 
 New menu entries for the BMW NBT Evo with iDrive 4. Free, for noncommercial use.
@@ -77,7 +77,7 @@ def can_open(link):
         return False
 
 
-def question(state, choice):
+def question(state, choice, car=None):
     """what is about to happen, before anything is changed"""
     there = state.on + state.hidden
     lines = (('New', [key for key in choice if key not in there]), ('Updated', [key for key in choice if key in there and key not in state.same]),
@@ -86,6 +86,9 @@ def question(state, choice):
              ('Stays as it is', [key for key in choice if key in state.on and key in state.same and key not in state.crashed]),
              ('REMOVED', [key for key in there if key not in choice]))
     text = '\n'.join('%s: %s' % (what, titles(keys)) for what, keys in lines if keys) + '\n\n' + UNPROVEN
+    wrong = [key for key in choice if car and car.misfit(key)]
+    if wrong:
+        text += '\n\nProbably not for this car: %s. They would show nothing or do nothing here.' % titles(wrong)
     risky = [key for key in choice if key in CHANGES]
     if risky:
         text += '\n\n' + CAREFUL % titles(risky)
@@ -103,14 +106,17 @@ def do(job, unit, report, choice=(), target=None, agree=lambda text: True):
         return headunit.State()
     package = headunit.load_package(PACKAGE)
     if job == 'install':
-        headunit.install(unit, report, package, choice, lambda state: agree(question(state, choice)))
+        def ready(state):
+            return agree(question(state, choice, report.car or headunit.detect(unit, report, package[1], headunit.software(unit))))
+        headunit.install(unit, report, package, choice, ready)
         return headunit.look(unit, package[1])
-    headunit.check(unit, report)
+    version = headunit.check(unit, report)
     report.progress(None, 'Looking for installed apps')
     state = headunit.look(unit, package[1])
     report.log('On the head unit now: %s.' % (titles(state.on + state.hidden) or 'nothing of this project'))
     for note in state.notes:
         report.log(note)
+    headunit.detect(unit, report, package[1], version)
     return state
 
 
@@ -266,6 +272,16 @@ class Window(headunit.Report):
 
         foot = tk.Frame(root, bg=self.PAGE, padx=px(28))
         foot.pack(side='bottom', fill='x', pady=(0, px(12)))
+        about = tk.Frame(head, bg=self.HEAD)        # what the car says about itself, after Connect
+        about.pack(side='right', anchor='n', pady=(px(4), 0))
+        self.facts = {}
+        for row, name in enumerate(('Head unit', 'Engine', 'Gearbox', 'Drive')):
+            left = tk.Label(about, bg=self.HEAD, fg='#8d97a8', font=self.font(12), anchor='w')
+            right = tk.Label(about, bg=self.HEAD, fg='white', font=self.font(12, 'bold'), anchor='w')
+            left.grid(row=row, column=0, sticky='w', padx=(0, px(12)))
+            right.grid(row=row, column=1, sticky='w')
+            self.facts[name] = left, right
+
         self.link(foot, 'About and licences', self.about).pack(side='right')
         self.link(foot, 'cars-done.com', lambda: webbrowser.open(WEBSITE)).pack(side='left')
         tk.Label(foot, text='Questions? Write to us:', bg=self.PAGE, fg=self.SOFT, font=self.font(12)).pack(side='left', padx=(px(24), px(4)))
@@ -509,6 +525,9 @@ class Window(headunit.Report):
         if job == 'connect' and self.known is False and host == self.filled and not self.waiting:
             self.wait(host)
             return
+        if job == 'connect' or not self.tried or self.tried[0] != host:
+            self.car = None                 # it may be another one
+            self.show_car()
         self.waiting, self.tried = False, (host, password)
         self.busy = True
         self.halt.set()
@@ -550,14 +569,27 @@ class Window(headunit.Report):
     def tell(self, state, choose):
         """beside each app: is it on the head unit? The switches then stand as it is there"""
         self.connected = True
+        self.show_car()
         there = state.on + state.hidden
         for key in KEYS:
             text, colour = (('Not installed', self.SOFT) if key not in there else ('Switched off', self.SOFT) if key in state.hidden else
                             ('Switched itself off', self.RED) if key in state.crashed else ('Installed', self.GREEN) if key in state.same else ('Another version', self.BLUE))
+            wrong = self.car.misfit(key) if self.car else ''
+            if wrong and key not in there:
+                text = wrong
+            elif wrong and key in state.on and key not in state.crashed:
+                text, colour = 'Installed, not for this car', self.RED
             self.states[key].configure(text=text, fg=colour)
             if choose and there and self.chosen[key].get() != (key in there):
                 self.chosen[key].set(key in there)
                 self.switches[key].slide()
+
+    def show_car(self):
+        car = self.car
+        rows = {'Head unit': car.software, 'Engine': car.engine(), 'Gearbox': car.gearbox(), 'Drive': car.drive()} if car else {}
+        for name, (left, right) in self.facts.items():
+            left.configure(text=name if rows else '')
+            right.configure(text=rows[name][:1].upper() + rows[name][1:] if rows else '')
 
     def finish(self, good, text):
         self.busy = False

@@ -17,6 +17,7 @@ Unit 12 is the engine, 29 the brakes (DSC), 19 the transfer case, 18 the gearbox
 | MGFlasher | `2E 6945 / 6946 / 6947` with a check sum: map, burbles, cooling | map, burbles: standing |
 | BM3 | `3E 14 address 02 map 01`, read back | B38, B48 and B58 only, standing, ROM in the list, the present map is a sensible value |
 | Diesel filter, Turbo, Injection, Battery, Gearbox oil | only `22`, or on older diesels a reading list (`2C`, `22 F303`) with the values of the page that is open. Gearbox oil also asks the gearbox: `22 F150`, `22 DA12`, `22 DA22` | |
+| The installer, after Connect | `22 F150` to the engine, gearbox, transfer case and brakes: the number of their type. No VIN | each at most twice |
 
 The engine forgets a flap command after 20 s, so it is repeated every 12 s. "Closed" is let go above 4000 rpm and taken again below 3500. Without the engine running, without
 answers, or when the program ends or is killed, the car has its flap back. MHD's own flap command probably does not lapse: if it could not be taken back (`2F 02 00`), that is sent again when the car can be

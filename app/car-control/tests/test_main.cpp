@@ -13,12 +13,13 @@
 static uint32_t ms() { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint32_t)(t.tv_sec * 1000u + t.tv_nsec / 1000000); }
 static Want g_want;
 static Status g_status;
-static pid_t start(const char* program) {
+static pid_t start(const char* program, const char* mode = NULL) {
     const pid_t p = fork();
     if (!p) {
         const int fd = open("log", O_WRONLY | O_CREAT | O_APPEND, 0644);
         dup2(fd, 1); dup2(fd, 2);
-        execl(program, program, ".", (char*)NULL);
+        if (mode) execl(program, program, mode, ".", (char*)NULL);
+        else execl(program, program, ".", (char*)NULL);
         _exit(9);
     }
     return p;
@@ -88,11 +89,16 @@ int main(int, char** argv) {
         FILE* f = fopen("gateway", "w"); fputs("127.0.0.1\n", f); fclose(f);
         setenv("CAR_MOST", "no", 1);
     }
+    // for the installer: who is there? It reads that and ends, and leaves nothing behind
+    CHECK(ended(start(argv[1], "--who"), 150) && logged(most ? "who: way most" : "who: way ethernet") == 1 && logged("who: engine 0F1D22 known") == 1);
+    CHECK(logged("who: gearbox silent") == 1 && logged("who: fits flap yes") == 1 && logged("who: fits filter no") == 1 && logged("who: end") == 1);
+    CHECK(!logged("CMD") && !logged("FAILED tests") && access("test.passed", F_OK) != 0 && access("flap.back", F_OK) != 0 && access(kStatusFile, F_OK) != 0);
     g_want.page = kPageTest; g_want.seq = 100; g_want.command = kFlapOpen; g_want.pressMs = ms();      // a press from before
     put(g_want);
     pid_t p = start(argv[1]);
     CHECK(until(sIndex, 0x0F1D22, 120) && g_status.v[sWay] == (most ? kByMost : kByEthernet) && g_status.v[sDone] == 100);
     CHECK(ended(start(argv[1]), 20) && logged("already running") == 1);
+    CHECK(ended(start(argv[1], "--who"), 20) && logged("who: way busy") == 1 && logged("who: end") == 2);
     CHECK(press(kTest, 200) && g_status.v[sTest] == kPassed && access("test.passed", F_OK) == 0);
     g_want.page = kPageFlap;
     CHECK(press(kFlapOpen) && until(sFlap, kHeldOpen, 20));
@@ -118,7 +124,7 @@ int main(int, char** argv) {
         CHECK(g_car.count("12:2F60FD0303E8") == 1);
         g_cut = 1;                                       // the gateway hangs up: connected again, and the flap still held
         page(150);
-        CHECK(g_accepted == 2 && g_status.v[sFlap] == kHeldOpen && g_car.count("12:2F60FD0303E8") >= 2);
+        CHECK(g_accepted == 3 && g_status.v[sFlap] == kHeldOpen && g_car.count("12:2F60FD0303E8") >= 2);
         kill(p, SIGTERM);
         CHECK(ended(p, 30) && g_car.commands.back() == "12:2F60FD00");
     }

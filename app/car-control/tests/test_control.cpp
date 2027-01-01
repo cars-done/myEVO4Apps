@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // The program's logic against pretend cars. Every message goes through one place (Car::ask), which also checks what has to hold at all times.
 #include "car.hpp"
+#include "../src/who.hpp"
 
 struct Run {
     Car& car;
@@ -395,6 +396,41 @@ static void lists() {
         for (int i = 0; i < 20; ++i) { c.did[n ? 0x58EF : 0x4205] = be16(n ? (60 + 7 * i) / .005 : (900 + 90 * i) * 12.8); r.go(500); CHECK(r.v(n ? sRail : sBoost) == (n ? 60 + 7 * i : 90 * i - 100)); }
     }
 }
+// ---- what the installer is told ----
+static std::string fits(const std::string& s) {          // y, n or ? for flap drive tune filter turbo injection battery gearbox
+    static const char* const k[] = {"flap", "drive", "tune", "filter", "turbo", "injection", "battery", "gearbox"};
+    std::string out;
+    for (int i = 0; i < 8; ++i) {
+        const std::string line = std::string("who: fits ") + k[i] + " ";
+        const size_t at = s.find(line);
+        out += at == std::string::npos ? '-' : s[at + line.size()] == 'u' ? '?' : s[at + line.size()];
+    }
+    return out;
+}
+static bool has(const std::string& s, const char* line) { return s.find(std::string("who: ") + line + "\n") != std::string::npos; }
+static void whoTests() {
+    static const struct { uint32_t index; const char* fits; const char* name; } k[] = {
+        {0x0F13E0, "nyynnnny", "petrol, N52"}, {0x0F1370, "yyynnnny", "petrol, N54"}, {0x0F13F0, "yyynyyyy", "petrol, N55"}, {0x0F1090, "yyynnnny", "petrol, N63"},
+        {0x0F1380, "yynnnnny", "petrol, N74"}, {0x0F1A20, "yynnyyyy", "petrol, N63"}, {0x0F1A10, "yynnyyyy", "petrol, S63"}, {0x0F1810, "yyynyyyy", "petrol, N20 or N26"},
+        {0x0F17F0, "nyynyyyy", "petrol, N13"}, {0x0F1EA0, "yyynyyyy", "petrol, S55"}, {0x0F2428, "yyynyyyy", "petrol, B38, B48 or B58"},
+        {0x0F1F90, "nynyyyyy", "diesel, N47, N57, B37 or B47"}, {0x0F1FF4, "nynyyyyy", "diesel, B47 or B57"}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; ++i) {
+        Car c = xdrive(); c.index = k[i].index;
+        const std::string s = who(c);
+        CHECK(fits(s) == k[i].fits && has(s, (std::string("name ") + k[i].name).c_str()) && has(s, "way most") && has(s, "gearbox 0F14B0 known") && has(s, "case 0F1480 known") && has(s, "brakes 0F1060 known"));
+        CHECK(c.asked == 4 && c.commands.empty() && s.substr(s.size() - 9) == "who: end\n");
+    }
+    { Car c(0x0F2428); c.others[kBrakes] = 0x0F1060; c.others[kGearbox] = 0x0F14B8; const std::string s = who(c); CHECK(fits(s) == "ynynyyyy" && has(s, "case silent") && c.asked == 5); }      // rear-wheel drive
+    { Car c(0x0F2428); c.others[kBrakes] = 0x0F1060; const std::string s = who(c); CHECK(fits(s) == "ynynyyyn" && has(s, "gearbox silent")); }                      // a manual gearbox
+    { Car c(0x0F2428); c.others[kBrakes] = 0x0F1060; c.others[kGearbox] = 0x0F1111; const std::string s = who(c); CHECK(fits(s) == "ynynyyy?" && has(s, "gearbox 0F1111 other")); }
+    { Car c(0x0F2428); c.others[kBrakes] = 0x0F2222; c.others[kGearbox] = 0x0F14B8; c.others[kTransferCase] = 0x0F1480; CHECK(fits(who(c)) == "ynynyyyy"); }          // brakes that xDrive does not know
+    { Car c(0x0F2428); const std::string s = who(c); CHECK(fits(s) == "y?ynyyyn" && has(s, "brakes silent")); }
+    { Car c = xdrive(); c.index = 0x0F9999; const std::string s = who(c); CHECK(fits(s) == "?y?????y" && has(s, "engine 0F9999 other") && s.find("name") == std::string::npos); }
+    { Car c = xdrive(); c.silentAfter = 0; const std::string s = who(c); CHECK(fits(s) == "????????" && has(s, "engine silent") && c.asked == 2 && has(s, "end")); }      // the ignition is off
+    { Car c = xdrive(); c.wayNow = kNoWay; const std::string s = who(c); CHECK(s == "who: way none\nwho: end\n" && !c.asked); }
+    { Car c = xdrive(); c.wayNow = kByEthernet; CHECK(has(who(c), "way ethernet")); }
+}
+
 int main(int argc, char** argv) {              // with a part's number only that part
     const int part = argc > 1 ? atoi(argv[1]) : 0;
     if (!part || part == 1) { forms(); files(); connection(); drive(); tunes(); }
@@ -402,7 +438,7 @@ int main(int argc, char** argv) {              // with a part's number only that
     if (!part || part == 3) flap();
     if (!part || part == 4) { diesel(true); diesel(false); }
     if (!part || part == 5) values();
-    if (!part || part == 6) lists();
+    if (!part || part == 6) { lists(); whoTests(); }
     printf(g_failed ? "test_control: %d of %d FAILED\n" : "test_control: all OK (%d failed, %d checks)\n", g_failed, g_checks);
     return g_failed != 0;
 }

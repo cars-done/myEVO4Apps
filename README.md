@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but what is [new in 0.5](CHANGELOG.md#05-beta) was not seen in a car yet. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but what is new in [0.5](CHANGELOG.md#05-beta) and [0.5.1](CHANGELOG.md#051-beta) was not seen in a car yet. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -120,7 +120,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 1. Download `myEVO4Apps-Installer` from the [Releases](../../releases) page and start it. It is not signed, so Windows warns: *More info*, then *Run anyway*.
 2. Park the car, gear in P, ignition on, with a battery charger if you have one. Connect the ENET cable.
-3. Type the root password and press Enter or **Connect**, at any time. The installer finds the head unit's IP address on the cable by itself and connects as soon as it is there.
+3. Type the root password and press Enter or **Connect**, at any time. The installer finds the head unit's IP address on the cable by itself and connects as soon as it is there. With the ignition on it also shows the engine and the gearbox, and marks apps that do not fit your car.
 4. **Switch on the apps you want** and press **Install / Update**. It says what will be new, updated or removed, and asks before it changes anything.
 5. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
 6. Open **Vehicle information** and choose an app. In all but Car Info and Snow and rain, start with the **connection test**.

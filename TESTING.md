@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), and the converter clutch while driving (C7). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), the converter clutch while driving (C7), and the engine and gearbox in the installer of 0.5.1 beta (H1a). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -101,6 +101,7 @@ Car standing. If anything looks wrong, switch it off on its page.
 | | Do this | Should happen |
 |---|---|---|
 | H1 | Start it, plug in the ENET cable, ignition on | It finds the head unit's IP address by itself |
+| H1a | Ignition on, press Connect. Take a photo of the window | At the top right: the right engine (or its group), automatic gearbox or not, xDrive or not. Apps that do not fit your car are marked. With the ignition off it says that the car did not answer, and you can install all the same |
 | H2 | Start it again without the cable, type the password, press Connect, then plug in the cable | It connects by itself as soon as it has found the head unit |
 | H3 | Switch one app off, Install / Update, restart | That app is gone, the others stay |
 | H4 | Remove all, restart | All entries are gone, and iDrive is as before |

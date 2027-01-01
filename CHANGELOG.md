@@ -2,6 +2,7 @@
 
 | Version | State |
 |---|---|
+| 0.5.1 beta | Tested on a PC only. No report from a car yet |
 | 0.5 beta | Tested on a PC only. No report from a car yet |
 | 0.4 beta | Car tested in part: fuel consumption, turbo speed, outside and fuel temperature work in one car ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). In a second car, with petrol engine and other software, the connection test passes and the exhaust flap works ([discussion 9](https://github.com/cars-done/myEVO4Apps/discussions/9)). No report yet on Injection with petrol engines, and on the converter clutch while driving |
 | 0.3.2 beta | Car tested: all installed apps are in the menu and work ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). A second car probably has it too, and all that was tried works there ([discussion 5](https://github.com/cars-done/myEVO4Apps/discussions/5)) |
@@ -12,6 +13,13 @@
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.5.1 beta
+
+Tested on a PC only so far, not in a car. The apps themselves are the same as in 0.5 beta.
+
+- **The installer shows which car it is connected to:** the head unit's software, the engine, the gearbox, and whether it has xDrive. Apps that do not fit are marked, such as Diesel particulate filter in a petrol car. You can still choose them, in case the installer is wrong. It only reads the type numbers of four control units, no VIN, and needs the ignition on. Some engines share a control unit, so it can only tell the group, such as B38, B48 or B58
+- **Save logs** adds these type numbers to the zip
 
 ## 0.5 beta
 

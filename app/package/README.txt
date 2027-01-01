@@ -1,8 +1,8 @@
-MYEVO4APPS 0.5 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.5.1 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Ten new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. Earlier versions are car tested, also 0.4 beta, but not with every engine, tune and software. What is new in 0.5 was tested on a PC only.
+  This is a beta. Earlier versions are car tested, also 0.4 beta, but not with every engine, tune and software. What is new in 0.5 and 0.5.1 was tested on a PC only.
   Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.

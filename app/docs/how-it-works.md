@@ -15,9 +15,15 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 |---|---|---|
 | `libNbtCarInfo4.so` | `app/car-info` | Menu entry. Shows iDrive's own values as pictures. Sends nothing |
 | `libNbtCarControl4.so` | `app/car-control/nbt_car_control_app.cpp` | Eight menu entries. Shows pages, takes presses, starts the program |
-| `nbt-car-control` | `app/car-control/src` | Talks with the control units. Ends 10 s after the last page was left, unless it holds the exhaust flap |
+| `nbt-car-control` | `app/car-control/src` | Talks with the control units. Ends 10 s after the last page was left, unless it holds the exhaust flap. With `--who` it only tells the installer which engine and gearbox are in the car, and ends (`who.hpp`) |
 | `libNbtSnowRain4.so` | `app/snow-rain/nbt_snow_rain_app.cpp` | Menu entry. Switch and choices; hands over gear, parking view, speed, temperature and wipers as iDrive knows them |
 | `nbt-snow-rain` | `app/snow-rain/src` | Draws. Runs only while the switch is on, and ends 3 s after the entry falls silent. Only listens to the car |
+
+## The installer asks the car
+
+After Connect the installer copies `nbt-car-control` to the head unit's RAM (`/dev/shmem/nbt-car-who`), runs it once with `--who`, reads its answer and removes it. So it also works before any app is installed.
+The program asks for the type numbers of the engine, gearbox, transfer case and brakes (`22 F150`), each at most twice, and says for each app whether it fits. It does not do that while one of our pages is open
+or holds the flap. Everything about it is **(open)**: no car has shown yet that the program reaches the gateway when it is started over SSH.
 
 ## Menu entries
 

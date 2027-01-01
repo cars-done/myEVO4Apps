@@ -81,7 +81,7 @@ class Car:
 
     def __init__(self, folder, address='127.0.0.1'):
         self.root = Path(folder)
-        self.commands, self.transports = [], []
+        self.commands, self.transports, self.asked = [], [], []
         self.damage, self.pull = lambda command, data: data, lambda command: False
         self.silent_restart = False
         for path in (DATA, '/fs/sda0/opt/hmi/ID4', '/fs/sda0/opt/sys/etc', '/fs/sda0/lib', '/dev/i2c/i2c_1/acp', '/dev/shmem'):
@@ -108,7 +108,7 @@ class Car:
         return (self.root / 'calls').read_text().split() if (self.root / 'calls').exists() else []
 
     def files(self):
-        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob('*') if p.is_file() and p.name != 'calls'}
+        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob('*') if p.is_file() and p.name not in ('calls', 'who')}
 
     def serve(self):
         while True:
@@ -148,6 +148,10 @@ class Car:
         else:
             there = re.sub(r'(^|\s)/opt/', r'\1%s/jacinto/opt/' % root, there)     # the other processor's
         there = there.replace('/net/hu-omap', root)
+        if '/nbt-car-who --who ' in command:            # our program cannot run here: its answer is in the file who
+            program = self.path('/dev/shmem/nbt-car-who')
+            self.asked.append(program.read_bytes())
+            there = 'cat "$ROOT/who"'
         done = subprocess.run([SHELL, '-c', PRELUDE + there], input=self.damage(command, bytes(data)), capture_output=True,
                               env={**os.environ, 'ROOT': root})
         try:
@@ -211,7 +215,18 @@ class Base(unittest.TestCase):
         self.before = self.car.files()
         self.addCleanup(self.check_commands)
         self.addCleanup(self.car.close)
-        self.report = Quiet()
+        self.report, self.pulled = Quiet(), False
+
+    def says(self, **other):
+        """what the car's units answer: a B48 with automatic gearbox and rear-wheel drive, unless told otherwise"""
+        facts = {'way': 'most', 'engine': '0F2428 known', 'gearbox': '0F14B8 known', 'case': 'silent', 'brakes': '0F1860 known', 'name': 'petrol, B38, B48 or B58'}
+        facts.update(other)
+        fits = dict.fromkeys(('flap', 'drive', 'tune', 'filter', 'turbo', 'injection', 'battery', 'gearbox'), 'yes')
+        fits.update(drive='no', filter='no')
+        fits.update(facts.pop('fits', {}))
+        text = 'gateway by MOST: 1002\n' + ''.join('who: %s %s\n' % item for item in facts.items()) + ''.join('who: fits %s %s\n' % item for item in fits.items()) + 'who: end\n'
+        (self.car.root / 'who').write_text(text)
+        return text
 
     def new_package(self, version, name='package'):
         built = build_output(self.folder / (name + '-built'), version)
@@ -224,7 +239,8 @@ class Base(unittest.TestCase):
             self.assertNotIn('shutdown', command)
             for path in re.findall(r"(?:cat > |rm -r?f |mkdir |mv -f |chmod \d+ |> )'?([^\s';]+)", command):
                 path = path.replace('/net/hu-omap', '')
-                self.assertTrue(path == PLUGINS or path.startswith((PLUGINS + '/NbtCarInfo4', PLUGINS + '/NbtCarControl4', PLUGINS + '/NbtSnowRain4', PLUGINS + '/.installed')), command)
+                self.assertTrue(path == PLUGINS or path.startswith((PLUGINS + '/NbtCarInfo4', PLUGINS + '/NbtCarControl4', PLUGINS + '/NbtSnowRain4', PLUGINS + '/.installed')) or path == '/dev/shmem/nbt-car-who', command)
+        self.assertFalse(self.car.path('/dev/shmem/nbt-car-who').exists() and not self.pulled)         # our question to the car leaves nothing behind
 
     def unit(self, password=PASSWORD):
         unit = headunit.HeadUnit('127.0.0.1', password, self.car.port)
@@ -470,6 +486,60 @@ class Safety(Base):
         (built / FILES[0]).write_bytes(b'MZ a program for Windows')
         with self.assertRaisesRegex(SystemExit, 'ARM'):
             make_package.make(built, built, built, self.folder / 'none')
+
+
+class EngineAndGearbox(Base):
+    def ask(self):
+        return headunit.detect(self.unit(), self.report, self.package[1], 'NBTevo_X')
+
+    def test_a_car_that_answers(self):
+        self.says()
+        car = self.ask()
+        self.assertEqual((car.software, car.engine(), car.gearbox(), car.drive()), ('NBTevo_X', 'Petrol, B38, B48 or B58', 'automatic', 'no xDrive found'))
+        self.assertEqual([key for key in KEYS if car.misfit(key)], ['drive', 'filter'])
+        self.assertEqual((car.misfit('drive'), car.misfit('filter'), car.misfit('info')), ('Not for this car', 'Not for this engine', ''))
+        self.assertEqual(self.car.asked, [self.package[1]['NbtCarControl4/nbt-car-control']])
+        there = [command for command in self.car.commands if 'nbt-car-who' in command]
+        self.assertEqual(there, ['cat > /net/hu-omap/dev/shmem/nbt-car-who', 'on -f /net/hu-omap chmod 755 /dev/shmem/nbt-car-who',
+                                 'on -f /net/hu-omap /dev/shmem/nbt-car-who --who ' + PLUGINS + '/NbtCarControl4', 'rm -f /net/hu-omap/dev/shmem/nbt-car-who'])
+        self.assertIn('engine 0F2428, gearbox 0F14B8, brakes 0F1860', '\n'.join(self.report.lines))
+        self.assertIn('Not for this car, as far as we know: xDrive, Diesel particulate filter.', self.report.lines)
+        self.assertEqual(self.car.files(), self.before)
+
+    def test_other_cars(self):
+        self.says(case='0F1480 known', gearbox='silent', fits={'drive': 'no', 'gearbox': 'no'})
+        car = self.ask()
+        self.assertEqual((car.gearbox(), car.drive(), car.misfit('gearbox')), ('no automatic gearbox found', 'xDrive', 'No automatic gearbox found'))
+        self.says(engine='0F9999 other', gearbox='0F1111 other', name='', fits=dict.fromkeys(KEYS[1:9], 'unknown'))
+        car = self.ask()
+        self.assertEqual((car.engine(), car.gearbox(), [key for key in KEYS if car.misfit(key)]), ('not in our list (0F9999)', 'not in our list (0F1111)', []))
+        self.assertTrue(any('not in our list yet' in line for line in self.report.lines))
+
+    def test_no_answer(self):
+        """ignition off, no way to the car, one of our pages open, a program that does not run or ends too early: nothing is known, and nothing fails"""
+        whole = self.says()
+        for said, text in (('who: way most\nwho: engine silent\nwho: fits flap unknown\nwho: end\n', 'ignition'), ('who: way none\nwho: end\n', 'ignition'),
+                           ('who: way busy\nwho: end\n', 'Leave it'), ('', 'ignition'), (whole[:-9], 'ignition'), ('who:\nwho: \nwho: end', 'ignition'), ('\x00\xff who: x', 'ignition')):
+            (self.car.root / 'who').write_text(said, encoding='utf-8')
+            self.report.lines.clear()
+            car = self.ask()
+            self.assertEqual((car.reached, car.engine(), car.gearbox(), car.drive(), [key for key in KEYS if car.misfit(key)]), (False, 'not known', 'not known', 'not known', []), said)
+            self.assertEqual(len(self.report.lines), 1)
+            self.assertIn(text, self.report.lines[0])
+
+    def test_cable_pulled(self):
+        self.pulled = True
+        for word in ('cat > /net/hu-omap/dev/shmem', '--who', 'chmod 755 /dev/shmem'):
+            self.car.pull = lambda command: word in command
+            with self.assertRaises(Problem):
+                self.ask()
+
+    def test_in_the_logs(self):
+        said = self.says()
+        self.report.car = self.ask()
+        headunit.save_logs(self.unit(), self.report, self.folder / 'logs.zip')
+        with zipfile.ZipFile(self.folder / 'logs.zip') as logs:
+            self.assertEqual(logs.read('engine-and-gearbox.txt').decode().split(), said.split())
 
 
 class RestartAndLogs(Base):
@@ -754,6 +824,28 @@ class WindowTest(Base):
         self.window.switches['info'].invoke()
         self.job('connect')
         self.assertEqual([key for key, (on, _) in self.shown().items() if on], ['drive', 'filter'])
+
+    def test_engine_and_gearbox(self):
+        """after Connect the window says which car it is, and which apps are not for it. They can be chosen all the same"""
+        window = self.window
+        facts = lambda: [right['text'] for _, right in window.facts.values()]
+        self.assertEqual(facts(), [''] * 4)
+        self.says()
+        window.password.insert(0, PASSWORD)
+        status, text = self.job('connect')
+        self.assertEqual((status, facts()), ('Done', ['NBTevo_D15252I', 'Petrol, B38, B48 or B58', 'Automatic', 'No xDrive found']), text)
+        self.assertEqual(self.car.files(), self.before)
+        self.assertEqual([self.shown()[key][1] for key in ('flap', 'drive', 'filter', 'turbo')], ['Not installed', 'Not for this car', 'Not for this engine', 'Not installed'])
+        for key in ('turbo', 'filter'):
+            window.switches[key].invoke()
+        self.no = ('Is the car parked?',)
+        self.assertEqual(self.job('install')[0], 'Done')
+        self.assertIn('Probably not for this car: Diesel particulate filter.', self.asked[0][1])
+        self.assertEqual([self.shown()[key][1] for key in ('drive', 'filter', 'turbo')], ['Not for this car', 'Installed, not for this car', 'Installed'])
+        self.assertEqual(len(self.car.asked), 1)                    # at Connect, and not again for the installation
+        (self.car.root / 'who').write_text('who: way most\nwho: engine silent\nwho: end\n')      # the ignition is off now: nothing is claimed
+        self.assertIn('ignition', self.job('connect')[1])
+        self.assertEqual((facts()[1:], self.shown()['filter'][1], self.shown()['drive'][1]), (['Not known'] * 3, 'Installed', 'Not installed'))
 
     def test_restart_failed(self):
         self.window.password.insert(0, PASSWORD)

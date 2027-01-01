@@ -2,6 +2,7 @@
 // nbt-car-control: asks the car's control units for the pages of the entries (nbt_car_control_app.cpp), which starts it.
 //   nbt-car-control FOLDER      FOLDER: the entry's own one. test.passed there: the connection test passed, with this engine unit.
 //                               gateway there (one line, an address such as 160.48.199.16): ask by Ethernet if it does not go by MOST.
+//   nbt-car-control --who FOLDER      for the installer: tells which engine and gearbox are in the car and ends (who.hpp). It only reads.
 // It ends 10 s after the last page was left, unless it holds the exhaust flap. When it ends or is killed the car has the flap back: at once,
 // or after 20 s by itself. MHD's own flap command does not lapse: the file flap.back tells the next program to take it back.
 // Output, by the menu entry: /dev/shmem/nbt-car-control.log. No VIN is ever asked for.
@@ -17,6 +18,7 @@
 #include <deque>
 #include "control.hpp"
 #include "most/client.hpp"
+#include "who.hpp"
 
 #ifdef CAR_CONTROL_HOST_TEST
 enum { kOnlyOnePort = CAR_CONTROL_HOST_TEST, kTestNet = 127 };      // several tests at the same time
@@ -285,11 +287,33 @@ bool alone() {
     a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     return fd >= 0 && !bind(fd, (struct sockaddr*)&a, sizeof a);
 }
+
+// Over SSH the other processor's search path for libraries comes along: start once more with the one that iDrive has on this one.
+void rightLibraries(char** argv) {
+    if (getenv("NBT_CAR_WHO")) return;
+    setenv("NBT_CAR_WHO", "1", 1);
+    setenv("LD_LIBRARY_PATH", "/boot/lib:/lib:/usr/lib:/opt/sys/lib:/opt/mm/lib:/opt/os/lib:/opt/car/lib", 1);
+    execv(argv[0], argv);
+}
+int tellWho(const char* folder) {
+    if (!alone()) { printf("who: way busy\nwho: end\n"); return 0; }
+    alarm(40);
+    static CarLink link;
+    char gateway[256];
+    snprintf(gateway, sizeof gateway, "%s/gateway", folder);
+    link.ethernet.use(gateway);
+    if (!link.most.start()) printf("MOST: not started\n");
+    while (link.way() == kConnecting) sleepMs(50);          // 6 s at most
+    printf("%s", who(link).c_str());
+    fflush(stdout);
+    _exit(0);
+}
 }  // namespace
 
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
-    if (argc != 2) { printf("usage: nbt-car-control FOLDER\n"); return 2; }
+    if (argc == 3 && !strcmp(argv[1], "--who")) { rightLibraries(argv); return tellWho(argv[2]); }
+    if (argc != 2) { printf("usage: nbt-car-control [--who] FOLDER\n"); return 2; }
     if (!alone()) { printf("already running\n"); return 0; }
     signal(SIGTERM, &onStop);
     signal(SIGINT, &onStop);
