@@ -589,7 +589,8 @@ class Window(headunit.Report):
         rows = {'Head unit': car.software, 'Engine': car.engine(), 'Gearbox': car.gearbox(), 'Drive': car.drive()} if car else {}
         for name, (left, right) in self.facts.items():
             left.configure(text=name if rows else '')
-            right.configure(text=rows[name][:1].upper() + rows[name][1:] if rows else '')
+            text = rows.get(name, '')
+            right.configure(text=text if text.startswith('xDrive') else text[:1].upper() + text[1:])
 
     def finish(self, good, text):
         self.busy = False

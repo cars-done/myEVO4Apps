@@ -19,7 +19,7 @@ Nothing of BMW's is changed. Everything goes into three new folders in iDrive's 
 1. Download the installer from the [Releases](../../releases) page. Compare its SHA-256 with the one on that page:
 
    ```powershell
-   Get-FileHash .\myEVO4Apps-Installer-0.5.2-beta.exe
+   Get-FileHash .\myEVO4Apps-Installer-0.5.3-beta.exe
    ```
 
 2. Start it. It is not signed, so Windows warns you: *More info*, then *Run anyway*.
@@ -37,7 +37,7 @@ An update works the same way. Your choices in the car are kept; after an update 
 
 ## B. By hand
 
-For people who are at home on a command line. Take `myEVO4Apps-0.5.2-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
+For people who are at home on a command line. Take `myEVO4Apps-0.5.3-beta-test.zip` from the [Releases](../../releases) page and unpack it, or make it yourself ([BUILDING.md](BUILDING.md)). Everything runs
 in **Git Bash**.
 
 **1. Connect.** Log in once and leave this window open. `ADDRESS` is the head unit's IP address:

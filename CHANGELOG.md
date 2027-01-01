@@ -2,6 +2,7 @@
 
 | Version | State |
 |---|---|
+| 0.5.3 beta | Tested on a PC only. No report from a car yet |
 | 0.5.2 beta | Tested on a PC only. No report from a car yet |
 | 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5 beta | Tested on a PC only. No report from a car yet |
@@ -14,6 +15,14 @@
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.5.3 beta
+
+Tested on a PC only so far, not in a car. The apps themselves are the same as in 0.5.2 beta.
+
+- **The installer showed xDrive for a car without it** ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). Most likely the car answers "refused" for a part that it does not have, and the installer took that for an answer of the part. Now only a part that tells its type number counts. The same for the gearbox
+- If a part refuses in another way, the installer says "Not known" instead of guessing
+- **Save logs** also shows such a refusal, so a log can tell if this was the cause
 
 ## 0.5.2 beta
 

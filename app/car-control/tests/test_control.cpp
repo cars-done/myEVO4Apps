@@ -473,6 +473,15 @@ static void whoTests() {
     { Car c(0x0F2428); c.others[kBrakes] = 0x0F1060; const std::string s = who(c); CHECK(fits(s) == "ynynyyyn" && has(s, "gearbox silent")); }                      // a manual gearbox
     { Car c(0x0F2428); c.others[kBrakes] = 0x0F1060; c.others[kGearbox] = 0x0F1111; const std::string s = who(c); CHECK(fits(s) == "ynynyyy?" && has(s, "gearbox 0F1111 other")); }
     { Car c(0x0F2428); c.others[kBrakes] = 0x0F2222; c.others[kGearbox] = 0x0F14B8; c.others[kTransferCase] = 0x0F1480; CHECK(fits(who(c)) == "ynynyyyy"); }          // brakes that xDrive does not know
+    {   // rear-wheel drive, and the gateway says itself that there is no transfer case. Then the same with the gearbox
+        Car c(0x0F1F90); c.others[kBrakes] = 0x0F1060; c.others[kGearbox] = 0x0F14B8; c.refuses[kTransferCase] = 0x25;
+        std::string s = who(c); CHECK(fits(s) == "nnnyyyyy" && has(s, "case silent") && has(s, "refused case 25") && c.asked == 5);
+        c.refuses[kGearbox] = 0x25; s = who(c); CHECK(fits(s) == "nnnyyyyn" && has(s, "gearbox silent") && has(s, "refused gearbox 25"));
+        c.refuses[kGearbox] = c.refuses[kTransferCase] = 0x31; s = who(c);                       // another refusal: nobody knows
+        CHECK(fits(s) == "nnnyyyy?" && has(s, "gearbox 000000 other") && has(s, "case 000000 other") && has(s, "refused case 31"));
+        c.refuses[kBrakes] = 0x25; s = who(c); CHECK(fits(s)[1] == '?' && has(s, "brakes silent"));
+        c.refuses[kEngineUnit] = 0x25; s = who(c); CHECK(fits(s) == "????????" && has(s, "engine silent") && !has(s, "brakes silent") && c.commands.empty());
+    }
     { Car c(0x0F2428); const std::string s = who(c); CHECK(fits(s) == "y?ynyyyn" && has(s, "brakes silent")); }
     { Car c = xdrive(); c.index = 0x0F9999; const std::string s = who(c); CHECK(fits(s) == "?y?????y" && has(s, "engine 0F9999 other") && s.find("name") == std::string::npos); }
     { Car c = xdrive(); c.silentAfter = 0; const std::string s = who(c); CHECK(fits(s) == "????????" && has(s, "engine silent") && c.asked == 2 && has(s, "end")); }      // the ignition is off

@@ -511,6 +511,15 @@ class EngineAndGearbox(Base):
         self.says(case='0F1480 known', gearbox='silent', fits={'drive': 'no', 'gearbox': 'no'})
         car = self.ask()
         self.assertEqual((car.gearbox(), car.drive(), car.misfit('gearbox')), ('no automatic gearbox found', 'xDrive', 'No automatic gearbox found'))
+        self.says(case='000000 other', gearbox='000000 other', refused='case 31', fits={'gearbox': 'unknown'})      # refused: that is no xDrive
+        car = self.ask()
+        self.assertEqual((car.engine(), car.gearbox(), car.drive()), ('Petrol, B38, B48 or B58', 'not known', 'not known'))
+        self.assertIn('Their numbers: engine 0F2428, brakes 0F1860.', self.report.lines)
+        self.says(case='silent', refused='case 25')
+        self.assertEqual(self.ask().drive(), 'no xDrive found')
+        self.says(engine='000000 other', gearbox='000000 other', brakes='silent', name='', fits=dict.fromkeys(KEYS[1:9], 'unknown'))
+        self.report.lines.clear()
+        self.assertEqual((self.ask().engine(), self.report.lines), ('not known', ['Engine: not known. Gearbox: not known. Drive: no xDrive found.']))
         self.says(engine='0F9999 other', gearbox='0F1111 other', name='', fits=dict.fromkeys(KEYS[1:9], 'unknown'))
         car = self.ask()
         self.assertEqual((car.engine(), car.gearbox(), [key for key in KEYS if car.misfit(key)]), ('not in our list (0F9999)', 'not in our list (0F1111)', []))
@@ -844,6 +853,9 @@ class WindowTest(Base):
         self.assertIn('Probably not for this car: Diesel particulate filter.', self.asked[0][1])
         self.assertEqual([self.shown()[key][1] for key in ('drive', 'filter', 'turbo')], ['Not for this car', 'Installed, not for this car', 'Installed'])
         self.assertEqual(len(self.car.asked), 1)                    # at Connect, and not again for the installation
+        self.says(case='0F1480 known', fits={'drive': 'yes'})
+        self.job('connect')
+        self.assertEqual((facts()[3], self.shown()['drive'][1]), ('xDrive', 'Not installed'))         # written as BMW writes it
         (self.car.root / 'who').write_text('who: way most\nwho: engine silent\nwho: end\n')      # the ignition is off now: nothing is claimed
         self.assertIn('ignition', self.job('connect')[1])
         self.assertEqual((facts()[1:], self.shown()['filter'][1], self.shown()['drive'][1]), (['Not known'] * 3, 'Installed', 'Not installed'))

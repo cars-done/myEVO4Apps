@@ -269,18 +269,19 @@ class Car:
         self.name = next((' '.join(row[1:]) for row in rows if row[0] == 'name'), '')
         self.fits = {row[1]: row[2] for row in rows if row[0] == 'fits' and len(row) == 3 and row[1] in KEYS}
         self.reached = 'engine' in self.units
+        self.unsure = [unit for unit, (number, _) in self.units.items() if number == '000000']        # it refused: no number, so no claim
 
     def misfit(self, key):
         """why an app is not for this car. Empty: it is, or nobody knows"""
         return self.WHY.get(key, 'Not for this engine') if self.fits.get(key) == 'no' else ''
 
     def engine(self):
-        if not self.reached:
+        if not self.reached or 'engine' in self.unsure:
             return 'not known'
         return self.name[:1].upper() + self.name[1:] if self.name else 'not in our list (%s)' % self.units['engine'][0]
 
     def gearbox(self):
-        if not self.reached:
+        if not self.reached or 'gearbox' in self.unsure:
             return 'not known'
         if 'gearbox' not in self.units:
             return 'no automatic gearbox found'
@@ -288,7 +289,7 @@ class Car:
         return 'automatic' if known else 'not in our list (%s)' % number
 
     def drive(self):
-        return 'not known' if not self.reached else 'xDrive' if 'case' in self.units else 'no xDrive found'
+        return 'not known' if not self.reached or 'case' in self.unsure else 'xDrive' if 'case' in self.units else 'no xDrive found'
 
     def words(self):
         """for the log"""
@@ -296,9 +297,11 @@ class Car:
             return ['Engine and gearbox: not asked, because one of our pages is open on the head unit or holds the flap. Leave it and press Connect again.']
         if not self.reached:
             return ['Engine and gearbox: the car did not answer. Is the ignition on? You can install all the same.']
-        lines = ['Engine: %s. Gearbox: %s. Drive: %s.' % (self.engine(), self.gearbox(), self.drive()),
-                 'Their numbers: ' + ', '.join('%s %s' % (unit, number) for unit, (number, _) in self.units.items()) + '.']
-        if not self.units['engine'][1]:
+        lines = ['Engine: %s. Gearbox: %s. Drive: %s.' % (self.engine(), self.gearbox(), self.drive())]
+        numbers = ['%s %s' % (unit, number) for unit, (number, _) in self.units.items() if unit not in self.unsure]
+        if numbers:
+            lines.append('Their numbers: %s.' % ', '.join(numbers))
+        if not self.units['engine'][1] and 'engine' not in self.unsure:
             lines.append('This engine is not in our list yet. Please save the logs and send them to us.')
         wrong = [app.title for app in APPS if self.misfit(app.key)]
         if wrong:

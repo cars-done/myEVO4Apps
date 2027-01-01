@@ -34,6 +34,7 @@ struct Car : Link, World {
     uint32_t savedIndex;
     int savedWay, awd, qualifier, caseState, caseFlags, park, wrongEcho;
     std::map<unsigned, Bytes> did, gear;                 // the engine's values, the gearbox's
+    std::map<unsigned, int> refuses;                     // this unit, or the gateway for it, refuses everything with this code
     std::map<unsigned, uint32_t> others;                 // index of the other units
     std::vector<std::string> commands;
     Bytes marker;
@@ -79,6 +80,7 @@ struct Car : Link, World {
         if (silentAfter > 0) --silentAfter;
         const unsigned id = q.size() > 2 ? q[1] << 8 | q[2] : 0;
         if (command && nrc && !(unit == kEngineUnit2 && secondNotNow)) return no(nrc);
+        if (refuses.count(unit)) return no(refuses[unit]);
         if (unit != kEngineUnit) {
             if (!others.count(unit)) { t += 1000; return Reply(); }
             if (id == 0xF150) return indexOf(others[unit]);

@@ -2,7 +2,8 @@
 // For the installer: which engine and gearbox are in this car, and which apps fit them. nbt-car-control --who FOLDER prints it and ends.
 // It asks up to four units for their index (22 F150), each at most twice. Nothing else is sent, and no file is read but FOLDER/gateway.
 //   who: way most|ethernet|none|busy          none: the car was not reached; busy: one of the pages is open, or holds the flap
-//   who: engine|gearbox|case|brakes INDEX known|other      or: silent
+//   who: engine|gearbox|case|brakes INDEX known|other      or: silent. INDEX 000000: it refused, so nobody knows what is there
+//   who: refused UNIT CODE                    only for the log. 25: the gateway says that nobody answers there, so the unit is silent
 //   who: name TEXT                            the engine, if it is known
 //   who: fits KEY yes|no|unknown              KEY: as in the installer (installer/headunit.py)
 //   who: end                                  without this line something went wrong
@@ -23,8 +24,10 @@ inline const char* engineName(int family) {                 // in the order of F
 struct Found {
     enum { kSilentUnit, kOther, kKnown } state;
     uint32_t index;
-    Found() : state(kSilentUnit), index(0) {}
+    int refused;
+    Found() : state(kSilentUnit), index(0), refused(0) {}
 };
+const int kNobodyThere = 0x25;                              // no response from subnet component
 inline Found whoIs(Link& link, uint8_t unit, bool (*known)(uint32_t)) {
     Found f;
     Bytes q(3, 0x22);
@@ -33,6 +36,8 @@ inline Found whoIs(Link& link, uint8_t unit, bool (*known)(uint32_t)) {
     for (int turn = 0; turn < 2 && mayAsk(unit, q); ++turn) {
         const Reply r = link.ask(unit, q, kReadMs);
         if (r.kind == Reply::kSilent || r.kind == Reply::kNotSent) continue;
+        f.refused = r.kind == Reply::kRefusal ? r.code : 0;
+        if (f.refused == kNobodyThere) continue;
         f.state = Found::kOther;
         if (r.kind != Reply::kOk || r.d.size() < 6) break;
         size_t at = 3;
@@ -59,6 +64,7 @@ inline std::string who(Link& link) {
             if (f[i].state == Found::kSilentUnit) snprintf(s, sizeof s, "who: %s silent\n", kAll[i].name);
             else snprintf(s, sizeof s, "who: %s %06X %s\n", kAll[i].name, (unsigned)f[i].index, f[i].state == Found::kKnown ? "known" : "other");
             out += s;
+            if (f[i].refused) { snprintf(s, sizeof s, "who: refused %s %02X\n", kAll[i].name, f[i].refused); out += s; }
             if (!i && f[0].state == Found::kSilentUnit) break;      // the ignition is off: the others would say nothing that counts
         }
         const Engine* e = engineOf(f[0].index);
