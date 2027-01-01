@@ -2,7 +2,7 @@
 
 | Version | State |
 |---|---|
-| 0.5.4 beta | Tested on a PC only. No report from a car yet |
+| 0.5.4 beta | Car tested in part: the installer connects in the car where later versions than 0.2 did not ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)). No report yet on the apps in this version |
 | 0.5.3 beta | Tested on a PC only. No report from a car yet |
 | 0.5.2 beta | Tested on a PC only. No report from a car yet |
 | 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
@@ -19,9 +19,9 @@
 
 ## 0.5.4 beta
 
-Tested on a PC only so far, not in a car. The apps themselves are the same as in 0.5.3 beta.
+Seen in a car since: the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)). The apps themselves are the same as in 0.5.3 beta.
 
-- **Connect tries the address in the window straight away**, as in 0.2 beta. Since 0.2.1 it first waited until the search had found the head unit. If the search found nothing, it looked as if the installer did not connect, although the head unit could be reached. That is probably what happened in [issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)
+- **Connect tries the address in the window straight away**, as in 0.2 beta. Since 0.2.1 it first waited until the search had found the head unit. If the search found nothing, it looked as if the installer did not connect, although the head unit could be reached. That was reported in [issue 11](https://github.com/cars-done/myEVO4Apps/issues/11), and 0.5.4 works there
 - If nobody answers at that address, the installer says so, goes on looking, and connects by itself as soon as it has found the head unit. Why the search finds nothing in some cars is not known yet
 
 ## 0.5.3 beta
