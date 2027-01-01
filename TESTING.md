@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), the converter clutch while driving (C7), and the button for a burn-off, new in 0.5.2 beta (I1 to I4). The engine and gearbox in the installer (H1a) were seen in one car, where xDrive was wrong. 0.5.3 beta is made to correct that, which no car has shown yet. The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested in part up to 0.5.4 beta:** [reports from owners](README.md#reports). Turbo, Injection and Battery with petrol engines (C3, C5, C6) were seen in one car, with a B58, where the rail pressure and a few other fields stay blank. Not seen in a car yet: the converter clutch while driving (C7), and the button for a burn-off, new in 0.5.2 beta (I1 to I4). The engine and gearbox in the installer (H1a) were seen in one car. xDrive was wrong there, and is right since 0.5.3 beta. The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -30,7 +30,7 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 **C. Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil, only the values. This only reads**
 
-C1, C2 and C4 are for diesels, C5 is for petrol engines. The others are for both: Turbo and Battery with petrol engines are new in 0.5 beta, and not seen in a car yet.
+C1, C2 and C4 are for diesels, C5 is for petrol engines. The others are for both: Turbo and Battery with petrol engines are new in 0.5 beta, and only one car has shown them so far.
 
 | | Do this | Should happen |
 |---|---|---|

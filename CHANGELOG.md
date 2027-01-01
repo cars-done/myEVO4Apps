@@ -2,8 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.5.4 beta | Car tested in part: the installer connects in the car where later versions than 0.2 did not ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)). No report yet on the apps in this version |
-| 0.5.3 beta | Tested on a PC only. No report from a car yet |
+| 0.5.4 beta | Car tested in part. In an F31 with a B47 the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and Car Info, Turbo, Injection, Battery, Gearbox oil and Snow and rain work ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). In a car with a B58 the newer pages mostly work, but the rail pressure and a few other fields stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2); version not said, probably this one) |
+| 0.5.3 beta | No report on this version itself. Its fix for the wrong xDrive works in 0.5.4 ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5.2 beta | Tested on a PC only. No report from a car yet |
 | 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5 beta | Tested on a PC only. No report from a car yet |
@@ -19,14 +19,14 @@
 
 ## 0.5.4 beta
 
-Seen in a car since: the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)). The apps themselves are the same as in 0.5.3 beta.
+Seen in cars since: the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and the apps that were tried work in an F31 with a B47 ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). Known, not corrected yet: in a car with a B58 the rail pressure and a few other fields stay blank, cause not known yet ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)). The apps themselves are the same as in 0.5.3 beta.
 
 - **Connect tries the address in the window straight away**, as in 0.2 beta. Since 0.2.1 it first waited until the search had found the head unit. If the search found nothing, it looked as if the installer did not connect, although the head unit could be reached. That was reported in [issue 11](https://github.com/cars-done/myEVO4Apps/issues/11), and 0.5.4 works there
 - If nobody answers at that address, the installer says so, goes on looking, and connects by itself as soon as it has found the head unit. Why the search finds nothing in some cars is not known yet
 
 ## 0.5.3 beta
 
-Tested on a PC only so far, not in a car. The apps themselves are the same as in 0.5.2 beta.
+Seen in a car since, with 0.5.4: the installer now says "No xDrive found" in the car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). The apps themselves are the same as in 0.5.2 beta.
 
 - **The installer showed xDrive for a car without it** ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). Most likely the car answers "refused" for a part that it does not have, and the installer took that for an answer of the part. Now only a part that tells its type number counts. The same for the gearbox
 - If a part refuses in another way, the installer says "Not known" instead of guessing
