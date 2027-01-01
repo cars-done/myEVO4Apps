@@ -4,7 +4,7 @@ Thank you for wanting to help. Nobody has reported from a car yet, so every car,
 
 ## Report how it works in your car
 
-No programming needed, and "it works" is as useful as "it does not". Go through [TESTING.md](TESTING.md) and open a [**Car report**](../../issues/new?template=car-report.yml):
+No programming needed, and "it works" is as useful as "it does not". Go through [TESTING.md](TESTING.md) and open a [**Car report**](../../discussions/new?category=show-and-tell) in Discussions:
 
 - the car, its engine, the tune if there is one, and the head unit software (for example `NBTevo_D15252I`)
 - the result of the connection test, best with a photo
@@ -22,6 +22,7 @@ If something is broken, use the form [**Bug report**](../../issues/new?template=
 | The connection test | It passes with `NBTevo_E16382A`. Nobody knows yet about other software. A photo of the result answers it, also if it fails |
 | Vacuum flaps: N54, N55, N20, N63, S63, N74 | "Open" and "Close" may be the wrong way round |
 | MHD, BM3, MGFlasher | Not tried from a head unit. MGFlasher is the least certain |
+| Petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | Whether the values of Injection are right, and which show a dash |
 | Diesels: N47, N57, B37, B47, B57 | Whether the values of the five apps for diesels are right, and which show a dash |
 | Car Info | Which values arrive, how quickly, and whether the pictures are in their places |
 

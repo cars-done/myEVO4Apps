@@ -33,16 +33,16 @@ struct Car : Link, World {
     bool general, plain, writesWork, saved, obeyDrive, loseWriteAnswer;
     uint32_t savedIndex;
     int savedWay, awd, qualifier, caseState, caseFlags, park, wrongEcho;
-    std::map<unsigned, Bytes> did;                       // the engine's values
+    std::map<unsigned, Bytes> did, gear;                 // the engine's values, the gearbox's
     std::map<unsigned, uint32_t> others;                 // index of the other units
     std::vector<std::string> commands;
     Bytes list, marker;
-    int bm3Map;
+    int bm3Map, lists;                                   // lists: questions about reading lists
     uint32_t bm3At;
     Status last;
     explicit Car(uint32_t i) : lines(0), t(1000), index(i), owed(kCarDecides), secondNotNow(0), turns(800), kmh(0), wayNow(kByMost), silentAfter(-1), nrc(0), general(true), plain(true),
         writesWork(true), saved(false), obeyDrive(true), loseWriteAnswer(false), savedIndex(0), savedWay(0), awd(1), qualifier(0x20), caseState(2),
-        caseFlags(0), park(1), wrongEcho(0), bm3Map(-1), bm3At(0) {}
+        caseFlags(0), park(1), wrongEcho(0), bm3Map(-1), lists(0), bm3At(0) {}
     uint32_t now() { return t; }
     void sleep(unsigned ms) { t += ms; }
     void publish(const Status& s) { last = s; }
@@ -87,6 +87,7 @@ struct Car : Link, World {
             }
             if (unit == kTransferCase && id == 0x4002) { Bytes v(4, 0); v[2] = qualifier; return value(id, v); }
             if (unit == kTransferCase && id == 0x4004) { Bytes v(2, 0); v[0] = caseState; v[1] = caseFlags; return value(id, v); }
+            if (unit == kGearbox && gear.count(id)) return value(id, gear[id]);
             if (unit == kGearbox && id == 0xDA27) { Bytes v(6, 0); v[1] = park; return value(id, v); }
             if (unit == kEngineUnit2 && q[0] == 0x2F && (secondNotNow == 2 || (secondNotNow && !isGiveBack(q)))) return no(0x22);
             if (unit == kEngineUnit2 && q[0] == 0x2F) { Bytes b(q.begin(), q.begin() + 4); b[0] = 0x6F; return yes(b); }
@@ -105,6 +106,7 @@ struct Car : Link, World {
             return plain && did.count(id) ? value(id, did[id]) : no(0x31);
         }
         if (q[0] == 0x2C) {
+            ++lists;
             if (q[1] == 3) { const bool had = !list.empty(); list.clear(); return had ? yes(hex("6C 03 F3 03")) : no(0x31); }
             if (q[1] == 2) return no(0x31);
             const unsigned d = q[4] << 8 | q[5];
@@ -140,7 +142,7 @@ static void engineValues(Car& c, uint32_t index, bool six = false) {
     const bool newest = index >= 0x0F1FE8, early = isEarlyDde7(index);
     c.did[0x4CF0] = be16(1000 / .03051804); c.did[0x4841] = be16(2250 / (early ? .09155413 : .15259022)); c.did[0x42C8] = be16(2300 / .09155413);
     c.did[0x4D67] = be16(40000); c.did[0x47DC] = be16(4120); c.did[0x4846] = be16((24 + 273.14) * 10); c.did[0x4843] = be16(14100);
-    c.did[0x4748] = be16(812 / .04577707); c.did[0x4715] = be16(820 / .04577707);
+    c.did[0x4748] = be16(812 / .04577707); c.did[0x4715] = be16(820 / .04577707); c.did[0x4459] = be16((47 + 50) * 100); c.did[0x50A6] = be16((-8 + 273.14) * 10);
     const double cylinders[] = {.25, -.12, 0, -1.4, six ? .5 : 0, six ? -.5 : 0};
     for (int i = -1; i < 6; ++i) {
         const double x = i < 0 ? 18.4 : cylinders[i];
@@ -148,6 +150,14 @@ static void engineValues(Car& c, uint32_t index, bool six = false) {
     }
     c.did[0x428D] = be16((14.3 - 6) / .00025); c.did[0x4286] = be16((12.5 + 200) / .08); c.did[0x428C] = be16((19 + 50) / .00923705);
     c.did[0x4290] = hex("2E"); c.did[0x425A] = be16(38 / .0030518); c.did[0x46F0] = hex("7C");
+}
+// The page Injection of a petrol engine
+static void petrolValues(Car& c) {
+    c.did[0x58EF] = be16(198.4 / .005); c.did[0x5837] = be16(200 / .005); c.did[0x4522] = be16(21.3 / .02119478); c.did[0x4AD5] = hex("7C");      // 45 degrees
+    c.did[0x5889] = be16(.99 * 4096); c.did[0x5816] = be16(4096); c.did[0x5806] = be16(1.0325 * 32768); c.did[0x4A85] = be16(.985 * 32768);
+}
+static void gearboxValues(Car& c, int oil, int clutch) {   // an automatic one that tells its own
+    c.others[kGearbox] = 0x0F14B8; c.gear[0xDA12] = be16(oil + 48); c.gear[0xDA22] = be16(clutch);
 }
 static Car passed(uint32_t index) { Car k(index); k.saved = true; k.savedIndex = index; k.savedWay = kByMost; return k; }
 static Car xdrive(uint32_t index = 0x0F13F0) {

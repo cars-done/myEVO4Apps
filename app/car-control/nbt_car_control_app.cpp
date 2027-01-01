@@ -347,14 +347,16 @@ void drawFilter(const int* v) {
     showNumber(kAverageNumber, some ? v[sAverageKm] : kUnknown);
     showNumber(kCountNumber, some ? v[sCount] : kUnknown);
 }
-// The other pages for diesels. Without a connection, or with another engine, none of the values counts.
-int value(int field) { return alive() && g_status.v[sIndex] && isDiesel(g_status.v[sEngine]) ? g_status.v[field] : kUnknown; }
+// The other pages for diesels, and Injection for most petrol engines too. Without a connection, or with another engine, none of the values counts.
+bool petrol() { return g_page == kPageInjection && g_status.v[sIndex] && tellsInjection(g_status.v[sIndex]); }
+bool fits() { return isDiesel(g_status.v[sEngine]) || petrol(); }
+int value(int field) { return alive() && g_status.v[sIndex] && fits() ? g_status.v[field] : kUnknown; }
 void drawWord(const unsigned short* word, int first, int last) {
     const int* v = g_status.v;
     const int way = link() - kTLink;
     bool some = false;
     for (int i = first; i <= last; ++i) some = some || value(i) != kUnknown;
-    show(word[0], word[1 + (way == 2 || way == 3 || way == 7 ? 3 : alive() && v[sIndex] && !isDiesel(v[sEngine]) ? 2 : some ? 1 : 0)]);
+    show(word[0], word[1 + (way == 2 || way == 3 || way == 7 ? 3 : alive() && v[sIndex] && !fits() ? 2 : some ? 1 : 0)]);
 }
 int bar100(int mbar) { return mbar == kUnknown ? kUnknown : (mbar + (mbar < 0 ? -5 : 5)) / 10; }      // mbar to hundredths of a bar
 void drawTurbo() {
@@ -362,21 +364,30 @@ void drawTurbo() {
     showGauge(kTurboRing, value(sBoost), 0, 3000);
     showDecimal(kTurboDial, kTurboDialPart, bar100(value(sBoost)));
     showDecimal(kBoostWant, kBoostWantPart, bar100(value(sBoostWant)));
-    showNumber(kTurboRpm, value(sTurboRpm));
+    const int turns = value(sTurboRpm);                    // in thousands: the last digits of the whole number only flicker
+    showDecimal(kTurboRpm, kTurboRpmPart, turns == kUnknown ? kUnknown : (turns + 50) / 100);
     showNumber(kAirMass, value(sAirMass));
     showNumber(kIntake, value(sIntake));
     showNumber(kCooled, value(sCooled));
 }
 void drawInjection() {
-    drawWord(kInjectionWord, sRail, sCylinderLast);
-    showGauge(kInjectionRing, value(sRail), 0, 2500);
+    // Petrol: another scale, and lambda and its correction instead of the cylinders. All names are in the picture below the numbers; the diesel's is there from the start
+    const bool other = petrol();
+    drawWord(kInjectionWord, sRail, sMixLearned100);
+    if (other || g_now[kInjectionGround[0]]) show(kInjectionGround[0], kInjectionGround[other ? 2 : 1]);
+    showGauge(kInjectionRing, value(sRail), 0, other ? 400 : 2500);
     showNumber(kInjectionDial, value(sRail));
     showNumber(kRailWant, value(sRailWant));
     showDecimal(kQuantity, kQuantityPart, value(sQuantity10));
+    showNumber(kFuelTemp, value(sFuelTemp));
     static const Number* const kCylinders[6][2] = {{&kCylinder1, &kCylinder1Part}, {&kCylinder2, &kCylinder2Part}, {&kCylinder3, &kCylinder3Part},
                                                    {&kCylinder4, &kCylinder4Part}, {&kCylinder5, &kCylinder5Part}, {&kCylinder6, &kCylinder6Part}};
-    for (int i = 0; i < 6; ++i) showDecimal(*kCylinders[i][0], *kCylinders[i][1], value(sCylinder100 + i), i < 4);
-    lay(kLastCylinders, value(sCylinder100 + 4) != kUnknown);
+    static const int kPetrolFields[] = {sLambda100, sLambdaWant100, 0, 0, sMix100, sMixLearned100};
+    for (int i = 0; i < 6; ++i) {
+        const int field = other ? kPetrolFields[i] : sCylinder100 + i;
+        showDecimal(*kCylinders[i][0], *kCylinders[i][1], field ? value(field) : (int)kUnknown, other ? field != 0 : i < 4);
+    }
+    lay(kLastCylinders, !other && value(sCylinder100 + 4) != kUnknown);
 }
 void drawBattery() {
     drawWord(kBatteryWord, sVolt10, sAlternator);
@@ -384,13 +395,15 @@ void drawBattery() {
     showDecimal(kBatteryDial, kBatteryDialPart, value(sVolt10));
     showDecimal(kAmpere, kAmperePart, value(sAmpere10));
     showNumber(kBatteryTemp, value(sBatteryTemp));
+    showNumber(kOutsideTemp, value(sOutsideTemp));
     showNumber(kAlternator, value(sAlternator));
     showNumber(kLoad, value(sLoad));
 }
 void drawGearbox() {
-    drawWord(kGearboxWord, sGearboxOil, sGearboxOil);
+    drawWord(kGearboxWord, sGearboxOil, sClutch);
     showGauge(kGearboxRing, value(sGearboxOil), 0, 150);
     showNumber(kGearboxDial, value(sGearboxOil));
+    show(kClutch[0], kClutch[1 + (value(sClutch) == kUnknown ? 0 : 1 + within(value(sClutch), 3))]);
 }
 void draw() {
     const int* v = g_status.v;

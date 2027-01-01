@@ -33,15 +33,17 @@ enum Step { kNotTried, kStepOk, kStepSilent, kStepWrong };         // one line o
 enum TestState { kNoTest, kTesting, kPassed, kFailed };
 enum FlapState { kCarDecides, kHeldOpen, kHeldClosed };
 enum DriveState { kDriveUnknown, kDriveAll, kDriveRear, kDriveFallback, kDriveAsleep };
+enum ClutchState { kClutchOpen, kClutchSlips, kClutchLocked };      // the converter's clutch in an automatic gearbox
 enum FilterState { kFilterUnknown, kFilterNormal, kFilterBurning, kFilterDone, kFilterInterrupted, kFilterBlocked };
 
 enum Field {
     sWay, sEngine, sIndex, sPassed, sTest, sStepEngine, sStepRepeat, sStepRefusal, sStepSpeed, sStepBrakes, sStepCase, sStepGearbox,
     sFlapKind, sFlap, sFlapWhy, sDrive, sDriveWhy, sMap, sBurbles, sCooling, sSound, sTuneWhy,
     sFilter, sSoot10, sExhaust, sPressure, sSinceKm, sAverageKm, sCount,
-    // the diesel's other values; a number at the end: times ten or a hundred. Pressures in mbar above the air outside
-    sBoost, sBoostWant, sTurboRpm, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sCylinder100, sCylinderLast = sCylinder100 + 5,
-    sVolt10, sAmpere10, sBatteryTemp, sLoad, sAlternator, sGearboxOil,
+    // the other values, of a diesel, and for Injection of a petrol engine too; a number at the end: times ten or a hundred. Pressures in mbar above the air outside
+    sBoost, sBoostWant, sTurboRpm, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sFuelTemp, sCylinder100, sCylinderLast = sCylinder100 + 5,
+    sLambda100, sLambdaWant100, sMix100, sMixLearned100,          // petrol: the mixture and what is corrected, in percent
+    sVolt10, sAmpere10, sBatteryTemp, sOutsideTemp, sLoad, sAlternator, sGearboxOil, sClutch,
     sDone, sCode, kFields
 };
 const int kUnknown = -100000;
@@ -52,7 +54,7 @@ struct Status {
     Status() : ms(0) {
         for (int i = 0; i < kFields; ++i) v[i] = 0;
         v[sMap] = v[sBurbles] = v[sCooling] = v[sSound] = kUnknown;
-        for (int i = sSoot10; i <= sGearboxOil; ++i) v[i] = kUnknown;
+        for (int i = sSoot10; i <= sClutch; ++i) v[i] = kUnknown;
     }
 };
 struct Want {

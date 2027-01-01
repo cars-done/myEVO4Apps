@@ -1,6 +1,6 @@
 # How it works
 
-For developers: how the parts work together, and what is known about this head unit. It is car tested, also 0.3.2 beta ([reports from owners](../../README.md#reports)). For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
+For developers: how the parts work together, and what is known about this head unit. It is car tested up to 0.3.2 beta ([reports from owners](../../README.md#reports)). For points marked **(open)** there is no detailed report yet, and only a car can answer them. If you
 can, please [tell us](../../CONTRIBUTING.md).
 
 ## The parts
@@ -54,9 +54,16 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 
 They come from iDrive's own data service. **(open)**: whether engine speed and torque arrive at all and how often, and whether the speed is in km/h in every car.
 
-## Values for diesels
+- Fuel consumption: `driving.averageConsumption` has two averages and their unit (1 l/100 km, 2 and 3 mpg, 4 km/l). iDrive sends 4093 and more for "no value". **(open)**: whether they arrive.
+- `engine.consumption` is a whole number without a unit, and inside iDrive it has the name of an injected volume, so it may be a counter. It is not shown. The app writes the first 60 changes into its log, with engine speed and road speed beside them **(open)**.
+
+## Values of the engine
 
 - Turbo, Injection, Battery and Gearbox oil ask the engine unit for one value at a time, always the one that is the most behind its time: boost and rail pressure come most often, a temperature every few seconds.
+- The gearbox is asked itself for its oil (`DA12`) and its converter clutch (`DA22`), if it is one of the five in `knownGearbox`. Without an answer it is asked again after 30 s, as it may be a manual one. Then the oil comes from the engine unit (`46F0`) **(open)**.
+- Turbo speed is shown in thousands of rpm.
+- Injection with petrol engines: `tellsInjection` in `units.hpp` says which units. All have the same numbers and scales: rail pressure `58EF`, target `5837`, quantity `4522` (cylinder 1; not the first N55), fuel temperature `4AD5`,
+  lambda `5889`, target `5816`, correction now `5806` and learned `4A85`. With two banks it is the first one. The page is the same one: all names on it are one picture, and the app puts the one for petrol engines there **(open)**.
 - Older diesels refuse the plain question and want a reading list, which takes about 0.2 s for each value (seen in a car).
 - Boost is the pressure before the engine minus the air pressure outside. Without one of the two there is a dash.
 - The scale of a value can differ from unit to unit (`valuesTick` in `control.cpp`): boost on the older DDE 7, quantity and correction on the DDE 8. **(open)**: whether every scale is right in a car.

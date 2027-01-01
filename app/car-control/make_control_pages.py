@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, fits, gauge, glass, image_xml, number,
                         run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.3.2 beta"
+NAME, VERSION = "NbtCarControl4", "0.4 beta"
 EVENT_1, EVENT_N = 1400, 10              # events for each connection test page: iDrive takes each about 11 times, so it opens 100 times until the next start
 VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # diesels only: pictures, no rows
 APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on
@@ -73,6 +73,8 @@ for app in APPS:                             # the same page in each entry: a pa
     ROWS["Test" + app] = [("-",) if row == "-" else ("b" if row == "TestStart" else "i", row + app, row) for row in TEST_ROWS]
 FILTER_WORDS = ["No values yet", "Soot is not being burned off now", "Soot is being burned off now: keep driving", "Burn-off completed", "The last burn-off was interrupted",
                 "The car does not allow a burn-off now", "This car has no diesel engine", "No connection to the car"]
+CLUTCH = ["\u2013", "open", "slipping", "locked"]      # no value, then as ClutchState
+INJECTION_WORDS = ["No values yet", "Values from the engine unit", "Not for this engine", "No connection to the car"]
 VALUE_WORDS = ["No values yet", "Values from the engine unit", "This car has no diesel engine", "No connection to the car"]
 
 
@@ -83,6 +85,7 @@ def enum(file, first, last):
 
 
 assert len(enum("shared.hpp", "kFine", "kWhys")) == len(WHYS)
+assert len(enum("shared.hpp", "kClutchOpen", "kClutchLocked")) == len(CLUTCH) - 2
 assert len(enum("units.hpp", "kUnknownEngine", "kFamilies")) == len(ENGINES)
 
 
@@ -132,16 +135,22 @@ class Ground:
     """All that never changes on a page, as one picture: iDrive draws only so many parts (MOST). Its place comes before the numbers, so it lies under them."""
 
     def __init__(self, book, page, top, height):
-        self.book, self.page, self.top, self.pic = book, page, top, Pic(WIDTH, height)
+        self.book, self.page, self.top, self.pic, self.petrol = book, page, top, Pic(WIDTH, height), Pic(WIDTH, height)
         self.model = book.place(page, 0, top, (WIDTH, height), book.blank)
 
-    def put(self, x, y, pic):
-        self.pic.im.alpha_composite(pic.im, (round(x), round(y) - self.top))
+    def put(self, x, y, pic, petrol=None):
+        """petrol: what stands there with a petrol engine; None: the same, False: nothing. Likewise pic False: only with a petrol engine"""
+        for ground, p in ((self.pic, pic), (self.petrol, pic if petrol is None else petrol)):
+            if p:
+                ground.im.alpha_composite(p.im, (round(x), round(y) - self.top))
 
     def done(self):
         entry = '<imageIdModel id="%d" imageId="%%d"/>' % self.model
         i = self.book.models.index(entry % self.book.blank)
-        self.book.models[i] = entry % self.book.pic(self.pic)
+        pic = self.book.pic(self.pic)
+        self.book.models[i] = entry % pic
+        if self.page == "Injection":
+            self.book.table("kInjectionGround", [self.model, pic, self.book.pic(self.petrol)])
 
 
 def filter_page(book, digits):
@@ -173,16 +182,21 @@ def filter_page(book, digits):
 DIAL_AT, ROWS_AT = 62, 282                   # top of a dial, left edge of the rows beside it
 
 
-def dial(book, ground, page, x, marks, unit, title, digits, whole, tenths):
-    """A ring as in Car Info, over marks (its numbers, evenly spread), with the value in it: whole and tenths are the cells before and after the point"""
-    p = glass(Pic(RING, RING + 6), R, R, R - THICK - 3)
-    for i, mark in enumerate(marks):
-        a = math.radians(A0 + SWEEP * i / (len(marks) - 1))
-        q = R - THICK - 17 - 2 * max(0, len(mark) - 3) * abs(math.cos(a)) * 2
-        p.text(R + q * math.cos(a), R + q * math.sin(a), mark, 17, 500, SOFT)
-    ground.put(x, DIAL_AT, p.text(R, R + 40, unit, 21, 400, SOFT).text(R, RING - 13, title, 23, 500, INK))
+def dial(book, ground, page, x, marks, unit, title, digits, whole, tenths, few=False, petrol=None):
+    """A ring as in Car Info, over marks (its numbers, evenly spread), with the value in it: whole and tenths are the cells before and after the point.
+    few: one row of cells for three and four digits, each a quarter of a cell beside the middle, where a page has no parts left. petrol: marks for these engines"""
+    def face(marks):
+        p = glass(Pic(RING, RING + 6), R, R, R - THICK - 3)
+        for i, mark in enumerate(marks):
+            a = math.radians(A0 + SWEEP * i / (len(marks) - 1))
+            q = R - THICK - 17 - 2 * max(0, len(mark) - 3) * abs(math.cos(a)) * 2
+            p.text(R + q * math.cos(a), R + q * math.sin(a), mark, 17, 500, SOFT)
+        return p.text(R, R + 40, unit, 21, 400, SOFT).text(R, RING - 13, title, 23, 500, INK)
+    ground.put(x, DIAL_AT, face(marks), face(petrol) if petrol else None)
     size = lambda b: (sector_box(b)[2] - sector_box(b)[0], sector_box(b)[3] - sector_box(b)[1])
     gauge(book, page, "k%sRing" % page, SECTORS, PER, [None], draw_sector, [(x + sector_box(b)[0], DIAL_AT + sector_box(b)[1]) for b in range(SECTORS)], size)
+    if few:
+        return number(book, page, "k%sDial" % page, digits, DIAL_AT + R - 4, run(x + R - (whole / 2 + .25) * digits.w, digits, whole))
     if not tenths:
         return number(book, page, "k%sDial" % page, digits, DIAL_AT + R - 4, centred(x + R, digits, 3), centred(x + R, digits, 4 if whole > 3 else 2))
     usual = whole - (tenths == 2)            # its first cell is only for a minus
@@ -220,43 +234,52 @@ def value_pages(book, digits):
     mid, low = Digits(book, "kMid", 56, 600, 88, False), Digits(book, "kLow", 31, 600, 92, False)
     foot = DIAL_AT + RING + 10
     for page in VALUES[1:]:
-        words(book, page, VALUE_WORDS)
+        words(book, page, VALUE_WORDS[:1] + ["Values from the car"] + VALUE_WORDS[2:] if page == "Gearbox" else INJECTION_WORDS if page == "Injection" else VALUE_WORDS)
     grounds = {page: Ground(book, page, DIAL_AT, foot + 34 - DIAL_AT) for page in VALUES[1:]}
-    note = lambda page, y, text, x=0: grounds[page].put(x, y, Pic(WIDTH - x, 30).text(0, 15, text, 20, 500, SOFT, "lm"))
+    small = lambda text, x=0: Pic(WIDTH - x, 30).text(0, 15, text, 20, 500, SOFT, "lm")
+    note = lambda page, y, text, x=0, petrol=None: grounds[page].put(x, y, small(text, x), petrol and small(petrol, x))
     rows = lambda n: [DIAL_AT + 26 + i * (RING - 40) / (n - 1) for i in range(n)]      # their middles, spread over the height of the dial
     page = "Turbo"
     dial(book, grounds[page], page, 0, ["0", "0.5", "1", "1.5", "2", "2.5", "3"], "bar", "Boost", mid, 2, 2)
-    for y, (name, label, unit, whole, tenths) in zip(rows(5), (("BoostWant", "Target", "bar", 2, 2), ("TurboRpm", "Speed", "rpm", 6, 0), ("AirMass", "Air mass", "kg/h", 4, 0),
+    for y, (name, label, unit, whole, tenths) in zip(rows(5), (("BoostWant", "Target", "bar", 2, 2), ("TurboRpm", "Speed x1000", "rpm", 3, 1), ("AirMass", "Air mass", "kg/h", 4, 0),
                                                                ("Intake", "Intake air", "\u00b0C", 3, 0), ("Cooled", "Cooled air", "\u00b0C", 3, 0))):
         value_row(book, grounds[page], page, name, y, label, unit, digits, whole, tenths)
     note(page, foot, "Speed: calculated by the car. Cooled air: after the intercooler")
     page = "Injection"
-    dial(book, grounds[page], page, 0, ["0", "500", "1000", "1500", "2000", "2500"], "bar", "Rail pressure", mid, 4, 0)
-    value_row(book, grounds[page], page, "RailWant", DIAL_AT + 20, "Target", "bar", digits, 4)
-    value_row(book, grounds[page], page, "Quantity", DIAL_AT + 64, "Quantity", "mg", digits, 3, 1)
-    note(page, DIAL_AT + 92, "Correction by cylinder, mg", ROWS_AT)
+    dial(book, grounds[page], page, 0, ["0", "500", "1000", "1500", "2000", "2500"], "bar", "Rail pressure", mid, 4, 0, True, ["0", "100", "200", "300", "400"])
+    for i, row in enumerate((("RailWant", "Target", "bar", 4), ("Quantity", "Quantity", "mg", 3, 1), ("FuelTemp", "Fuel temp.", "\u00b0C", 3))):
+        value_row(book, grounds[page], page, row[0], DIAL_AT + 16 + i * 40, row[1], row[2], digits, *row[3:])
+    note(page, DIAL_AT + 118, "Correction by cylinder, mg", ROWS_AT, "Lambda: now, target")
+    first, step = DIAL_AT + 166, 40
     half, last = (WIDTH - ROWS_AT - 34) // 2, Pic(WIDTH - ROWS_AT, 40)
+    grounds[page].put(ROWS_AT, first + step - 15, False, small("Correction: now, learned, %", ROWS_AT))      # petrol: lambda in the places of 1 and 2, this in those of 5 and 6
     for i in range(6):                       # names and points of 5 and 6 are a picture of their own, there only with six cylinders
-        x, y = i % 2 * (half + 34), DIAL_AT + 146 + i // 2 * 46
+        x, y = i % 2 * (half + 34), first + i // 2 * step
         name = Pic(20, 40).text(0, 20, str(i + 1), 22, 500, SOFT, "lm")
-        left, dot = decimal(book, grounds[page], page, "kCylinder%d" % (i + 1), low, y, ROWS_AT + x + half, 3, 2, i < 4)
+        left, dot = decimal(book, grounds[page], page, "kCylinder%d" % (i + 1), low, y, ROWS_AT + x + half, 3, 2, i < 2)
         assert left >= ROWS_AT + x + 13, (left, x)
         if i < 4:
-            grounds[page].put(ROWS_AT + x, y - 20, name)
-        else:
+            grounds[page].put(ROWS_AT + x, y - 20, name, False)
+        if i in (2, 3):
+            grounds[page].put(dot, y - low.h / 2, a_point(low), False)
+        elif i > 3:
+            grounds[page].put(dot, y - low.h / 2, False, a_point(low))
             last.im.alpha_composite(name.im, (x, 0))
             last.im.alpha_composite(a_point(low).im, (dot - ROWS_AT, round(20 - low.h / 2)))
-    book.table("kLastCylinders", [book.place(page, ROWS_AT, DIAL_AT + 146 + 92 - 20, last.im.size), book.pic(last)])
-    note(page, foot, "For each stroke. Cylinders in firing order")
+    book.table("kLastCylinders", [book.place(page, ROWS_AT, first + 2 * step - 20, last.im.size), book.pic(last)])
+    note(page, foot, "For each stroke. Cylinders in firing order", 0, "Quantity: for each stroke. Above 0: more fuel is added")
     page = "Battery"
     dial(book, grounds[page], page, 0, [str(v) for v in range(8, 17)], "V", "Battery voltage", mid, 2, 1)
-    for y, (name, label, unit, whole, tenths) in zip(rows(4), (("Ampere", "Current", "A", 4, 1), ("BatteryTemp", "Temperature", "\u00b0C", 3, 0), ("Alternator", "Alternator", "A", 3, 0),
+    for y, (name, label, unit, whole, tenths) in zip(rows(5), (("Ampere", "Current", "A", 4, 1), ("BatteryTemp", "Temperature", "\u00b0C", 3, 0), ("OutsideTemp", "Outside", "\u00b0C", 3, 0), ("Alternator", "Alternator", "A", 3, 0),
                                                                ("Load", "Its load", "%", 3, 0))):
         value_row(book, grounds[page], page, name, y, label, unit, digits, whole, tenths)
     note(page, foot, "Current: a minus means that the battery is being discharged")
     page = "Gearbox"
-    dial(book, grounds[page], page, (WIDTH - RING) // 2, [str(v) for v in range(0, 151, 25)], "\u00b0C", "Gearbox oil", mid, 3, 0)
-    note(page, foot, "From the engine unit. Not every gearbox tells it")
+    dial(book, grounds[page], page, 0, [str(v) for v in range(0, 151, 25)], "\u00b0C", "Gearbox oil", mid, 3, 0)
+    w = WIDTH - ROWS_AT - 10
+    grounds[page].put(ROWS_AT + 10, DIAL_AT + 86, Pic(w, 34).text(0, 17, "Converter clutch", 23, 500, SOFT, "lm"))
+    book.table("kClutch", [book.place(page, ROWS_AT + 10, DIAL_AT + 122, (w, 54))] + [book.pic(Pic(w, 54).text(0, 42, c, 44, 600, INK, "ls")) for c in CLUTCH])
+    note(page, foot, "From the gearbox or the engine unit. Not every car tells them")
     for ground in grounds.values():
         ground.done()
 

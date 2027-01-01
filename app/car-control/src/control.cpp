@@ -29,7 +29,7 @@ bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why =
 Control::Control(Link& link, World& world)
     : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
       driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0),
-      valuesMs_(0), quietMs_(0), valuesPage_(kPageNone), six_(false) {
+      valuesMs_(0), quietMs_(0), valuesPage_(kPageNone), gearbox_(0), gearboxMs_(0), six_(false) {
     memset(&flap_, 0, sizeof flap_);
     memset(toldMs_, 0, sizeof toldMs_);
     memset(toldTimes_, 0, sizeof toldTimes_);
@@ -165,7 +165,7 @@ void Control::test() {
     st_.v[sIndex] = 0;
     engine_ = NULL;
     plainRefused_ = false;
-    rpmWay_ = speedWay_ = 0;
+    rpmWay_ = speedWay_ = gearbox_ = 0;
     st_.v[sWay] = lastWay_ = link_.way();
     world_.publish(st_);
     struct Line { static int of(const Reply& r) { return r.kind == Reply::kOk || r.kind == Reply::kRefusal ? kStepWrong : kStepSilent; } };
@@ -212,7 +212,7 @@ void Control::test() {
         // for the log only: what the pages will need
         if (st_.v[sStepBrakes] == kStepOk) read(kBrakes, 0xDBE1);
         if (st_.v[sStepCase] == kStepOk) { read(kTransferCase, 0x4002); read(kTransferCase, 0x4004); }
-        if (st_.v[sStepGearbox] == kStepOk) read(kGearbox, 0xDA27);
+        if (st_.v[sStepGearbox] == kStepOk) { read(kGearbox, 0xDA27); read(kGearbox, 0xDA12); read(kGearbox, 0xDA22); }
         if (engine_ && engine_->second) index(kEngineUnit2, i);
         if (engine_ && engine_->flap == kFlapPercent) read(kEngineUnit, 0x62FD);
         unsigned soot;
@@ -578,32 +578,56 @@ void Control::filterTick() {
     st_.v[sFilter] = state;
 }
 
-// ---- turbo, injection, battery, gearbox oil: only read, diesels only ----
+// The gearbox tells its oil's temperature and its converter clutch itself. Only one that we know is asked; one that says nothing may be a manual one,
+// so it is not asked again for half a minute.
+bool Control::gearboxThere() {
+    if (!gearbox_ && due(gearboxMs_, 30000)) {
+        uint32_t i = 0;
+        Reply r;
+        if (index(kGearbox, i, &r)) gearbox_ = knownGearbox(i) ? 1 : 2;
+        else if (r.kind == Reply::kRefusal) gearbox_ = 2;
+    }
+    return gearbox_ == 1;
+}
+bool Control::gearboxTells(unsigned id, unsigned& out) {
+    const Reply r = read(kGearbox, id);
+    if (r.kind == Reply::kSilent) gearbox_ = 0;
+    if (!r.ok(4) && !r.ok(5)) return false;
+    out = be(r.d, 3, r.d.size() - 3);                      // two bytes by the description; its range would fit into one
+    return true;
+}
+
+// ---- turbo, injection, battery, gearbox oil: only read, diesels only; injection for petrol engines too ----
 // One value at a time, the one that is the most behind its time, so that boost moves while a temperature waits. The scales are those of BMW's descriptions.
 void Control::valuesForget() {
     memset(askedMs_, 0, sizeof askedMs_);
     memset(refused_, 0, sizeof refused_);
     quietMs_ = 0;
-    boostNow_ = boostWant_ = outside_ = excited_ = load_ = kUnknown;
+    boostNow_ = boostWant_ = outside_ = excited_ = load_ = engineOil_ = ownOil_ = kUnknown;
     for (int i = 0; i < 6; ++i) cylinder_[i] = learned_[i] = kUnknown;
-    for (int i = sBoost; i <= sGearboxOil; ++i) st_.v[i] = kUnknown;
+    for (int i = sBoost; i <= sClutch; ++i) st_.v[i] = kUnknown;
 }
 void Control::valuesTick(int page) {
-    enum { kOutside = -1, kNow = -2, kWanted = -3, kExcited = -4, kRawLoad = -5, kLearned = -20 };       // fields that are not shown as they are; kLearned and the five after it
+    enum { kOutside = -1, kNow = -2, kWanted = -3, kExcited = -4, kRawLoad = -5, kEngineOil = -6, kOwnOil = -7, kLearned = -20, kPetrol = 100 };       // fields that are not shown as they are; kLearned and the five after it. kPetrol: a page
     static const struct { int page, field; unsigned id; int bytes; double per, plus; uint32_t every; } k[kValues] = {
         {kPageTurbo, kOutside, 0x4CF0, 2, .03051804, 0, 60000}, {kPageTurbo, kNow, 0x4841, 2, .15259022, 0, 400}, {kPageTurbo, kWanted, 0x42C8, 2, .09155413, 0, 800},
         {kPageTurbo, sTurboRpm, 0x4D67, 2, 3.81475547, 0, 1200}, {kPageTurbo, sAirMass, 0x47DC, 2, .1, 0, 1200}, {kPageTurbo, sIntake, 0x4846, 2, .1, -273.14, 5000},
         {kPageTurbo, sCooled, 0x4843, 2, .01, -100, 3000},
         {kPageInjection, sRail, 0x4748, 2, .04577707, 0, 600}, {kPageInjection, sRailWant, 0x4715, 2, .04577707, 0, 1200}, {kPageInjection, sQuantity10, 0x45D4, 2, .030518044, -1000, 1200},
+        {kPageInjection, sFuelTemp, 0x4459, 2, .01, -50, 5000},
         {kPageInjection, sCylinder100, 0x5570, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 1, 0x5571, 2, .30518044, -10000, 2500},
         {kPageInjection, sCylinder100 + 2, 0x5572, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 3, 0x5573, 2, .30518044, -10000, 2500},
         {kPageInjection, sCylinder100 + 4, 0x5574, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 5, 0x5575, 2, .30518044, -10000, 2500},
         {kPageInjection, kLearned, 0x5598, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 1, 0x5599, 2, .15259022, -5000, 4000},
         {kPageInjection, kLearned + 2, 0x559A, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 3, 0x559B, 2, .15259022, -5000, 4000},
         {kPageInjection, kLearned + 4, 0x559C, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 5, 0x559D, 2, .15259022, -5000, 4000},
+        {kPetrol, sRail, 0x58EF, 2, .005, 0, 600}, {kPetrol, sRailWant, 0x5837, 2, .005, 0, 1200}, {kPetrol, sQuantity10, 0x4522, 2, .2119478, 0, 1200},
+        {kPetrol, sFuelTemp, 0x4AD5, 1, .75, -48, 5000}, {kPetrol, sLambda100, 0x5889, 2, .0244140625, 0, 800}, {kPetrol, sLambdaWant100, 0x5816, 2, .0244140625, 0, 1200},
+        {kPetrol, sMix100, 0x5806, 2, .30517578, -10000, 1200}, {kPetrol, sMixLearned100, 0x4A85, 2, .30517578, -10000, 5000},
         {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 1000}, {kPageBattery, sAmpere10, 0x4286, 2, -.8, 2000, 1000}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
+        {kPageBattery, sOutsideTemp, 0x50A6, 2, .1, -273.14, 10000},
         {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 1500}, {kPageBattery, kExcited, 0x5356, 2, .005, 0, 1500}, {kPageBattery, kRawLoad, 0x425A, 2, .0030518, 0, 1500},
-        {kPageGearbox, sGearboxOil, 0x46F0, 1, 1, -40, 2000}};
+        {kPageGearbox, kEngineOil, 0x46F0, 1, 1, -40, 2000}, {kPageGearbox, kOwnOil, 0xDA12, 2, 1, -48, 2000}, {kPageGearbox, sClutch, 0xDA22, 2, 1, 0, 400}};
     const uint32_t now = world_.now();
     if (page != valuesPage_ || now - valuesMs_ > (uint32_t)kFreshMs) valuesForget();      // what was shown long ago is not now
     valuesPage_ = page;
@@ -616,13 +640,16 @@ void Control::valuesTick(int page) {
             told = told && askedMs_[i];
             some = some || (cylinder_[k[i].field - sCylinder100] != kUnknown && cylinder_[k[i].field - sCylinder100]);
         }
+    const bool gearbox = page == kPageGearbox && gearboxThere();
+    const int rows = page == kPageInjection && !isDiesel(engine_->family) ? (int)kPetrol : page;
     int next = -1;
     double most = 1;
     for (int i = 0; i < kValues && most < 1e9; ++i) {
-        if (k[i].page != page) continue;
+        if (k[i].page != rows) continue;
         const int f = k[i].field, cylinder = f >= sCylinder100 && f <= sCylinderLast ? f - sCylinder100 : f >= kLearned && f < kLearned + 6 ? f - kLearned : -1;
         if (cylinder >= 0 && f < 0 && (!told || some)) continue;
         if (f == kRawLoad && excited_ != kUnknown) continue;       // the other one is the better
+        if (f == kEngineOil ? ownOil_ != kUnknown : (f == kOwnOil || f == sClutch) && !gearbox) continue;
         const uint32_t every = refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && f >= 0 && told && !some ? 10000 : k[i].every;
         const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / every : 1e9;
         if (late >= most) { most = late; next = i; }
@@ -637,10 +664,11 @@ void Control::valuesTick(int page) {
     const uint32_t before = silentMs_;
     unsigned raw = 0;
     brief_ = brief(toldMs_[next], toldTimes_[next]);
-    const bool there = listed(k[next].id, k[next].bytes, raw);
+    const bool fromGearbox = field == kOwnOil || field == sClutch;
+    const bool there = fromGearbox ? gearboxTells(k[next].id, raw) : listed(k[next].id, k[next].bytes, raw);
     brief_ = false;
     valuesMs_ = mark(world_.now());
-    if (!there && silentMs_ != before) {                   // the unit has gone: nothing of this page is true any more
+    if (!there && silentMs_ != before && !fromGearbox) {                   // the unit has gone: nothing of this page is true any more
         valuesForget();
         quietMs_ = mark(world_.now());
         return;
@@ -656,9 +684,15 @@ void Control::valuesTick(int page) {
     else if (field == kWanted) boostWant_ = value;
     else if (field == kExcited) excited_ = value > 100 ? (int)kUnknown : value;
     else if (field == kRawLoad) load_ = value;
+    else if (field == kEngineOil) engineOil_ = value;
+    else if (field == kOwnOil) ownOil_ = value > 205 ? (int)kUnknown : value;      // the end of its scale
+    else if (field == sClutch) st_.v[sClutch] = value == 0 ? kClutchOpen : value == 1 || value == 2 ? kClutchSlips : value == 3 || value == 4 ? kClutchLocked : (int)kUnknown;
     else if (field >= sCylinder100 && field <= sCylinderLast) cylinder_[field - sCylinder100] = value;
     else if (field >= kLearned && field < kLearned + 6) learned_[field - kLearned] = value;
     else st_.v[field] = value;
+    if (fromGearbox && gearbox_ != 1) ownOil_ = st_.v[sClutch] = kUnknown;      // it has gone
+    if (ownOil_ != kUnknown) engineOil_ = kUnknown;        // no longer asked for
+    st_.v[sGearboxOil] = ownOil_ != kUnknown ? ownOil_ : engineOil_;
     st_.v[sBoost] = boostNow_ == kUnknown || outside_ == kUnknown ? kUnknown : boostNow_ - outside_;
     st_.v[sBoostWant] = boostWant_ == kUnknown || outside_ == kUnknown ? kUnknown : boostWant_ - outside_;
     // The same unit is on engines with four and with six cylinders. On four the last two stay 0 or are refused: they are shown only once there is something
@@ -748,7 +782,7 @@ void Control::tick(const Want& w) {
         }
         if (w.page == kPageTune) tuneTick();
         if (w.page == kPageFilter && isDiesel(engine_->family)) filterTick();
-        if (w.page >= kPageTurbo && w.page <= kPageGearbox && isDiesel(engine_->family)) valuesTick(w.page);
+        if (w.page >= kPageTurbo && w.page <= kPageGearbox && (isDiesel(engine_->family) || (w.page == kPageInjection && tellsInjection(engine_->index)))) valuesTick(w.page);
     }
 }
 void Control::stop() { if (holding() || flap_.owed) flapBack(kFine); }

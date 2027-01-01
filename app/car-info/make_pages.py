@@ -22,7 +22,7 @@ import zipfile
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME, VERSION = "NbtCarInfo4", "0.3.2 beta"
+NAME, VERSION = "NbtCarInfo4", "0.4 beta"
 K = 4                                   # drawn larger, then made smaller: smooth edges
 INK, SOFT, DIM = (244, 246, 248), (158, 168, 180), (47, 54, 64)
 BLUE, RED, RED_DIM, PANEL = (74, 168, 255), (255, 72, 66), (92, 34, 36), (22, 26, 32)
@@ -31,6 +31,7 @@ LEFT = (75, 10)                         # the page's left edge: full width, with
 WIDTH = 560                             # of a page with buttons at the side
 RPM = ((8, 7), (6, 5))                  # x 1000: end of the scale, start of the red part; petrol, diesel
 TORQUE = ((600, 100), (900, 150))       # Nm: end of the scale, step of its numbers
+USE = (("l/100 km", 20, 5), ("mpg", 80, 10), ("km/l", 40, 10))   # fuel consumption: unit, end of the scale, step of its numbers
 TEMPS = {"Coolant": (20, 130, 117), "Oil": (20, 160, 150)}   # start, end, red from
 COLD = 70
 
@@ -82,7 +83,7 @@ class Book:
         self.pics, self.by_hash = {}, {}
         self.next_id = 100              # models and components have numbers of one row
         self.models, self.header = [], []
-        self.places = {"dials": [], "bars": []}
+        self.places = {"dials": [], "bars": [], "use": []}
         self.blank = self.pic(Pic(2, 2).im)
 
     def pic(self, im):
@@ -307,6 +308,32 @@ def bars(book):
             book.table("k%sTileWord" % name, [book.place(page, x + pad, y + 48, (50, 28))] + cold)
 
 
+def use_face(unit, top, step, name, digits, right):
+    """a dial's ground with the point of its number; without a unit there are no numbers on the scale"""
+    p = glass(Pic(RING, RING + 6), R, R, R - THICK - 3)
+    for v in range(0, top + 1, step) if unit else ():
+        a = math.radians(A0 + SWEEP * v / top)
+        p.text(R + (R - THICK - 18) * math.cos(a), R + (R - THICK - 18) * math.sin(a), str(v), 16, 500, SOFT)
+    p.text(right - digits.w * 1.25, R - 4 + 50 * .35, ".", 50, 600, INK, "ms", 88)
+    return p.text(R, R + 34, unit or " ", 18, 400, SOFT).text(R, RING - 12, name, 20, 500, INK)
+
+
+def use(book):
+    """the two averages of the on-board computer, in the unit that the car is set to"""
+    page, y0 = "use", 30
+    mid = Digits(book, "kUse", 50, 600, 88, False)
+    size = lambda b: (sector_box(b)[2] - sector_box(b)[0], sector_box(b)[3] - sector_box(b)[1])
+    end = R + 1.5 * mid.w                    # of the number: with one or two cells before the point a quarter of a cell beside the middle; a third one is for 100 and more
+    for i in range(2):
+        x, name = i * (WIDTH - RING), "kUse%d" % (i + 1)
+        faces = [book.pic(use_face(*spec, "Average %d" % (i + 1), mid, end)) for spec in ((None, 0, 1),) + USE]
+        book.table(name + "Face", [book.place(page, x, y0, (RING, RING + 6))] + faces)
+        gauge(book, page, name + "Ring", SECTORS, PER, [None], draw_sector, [(x + sector_box(b)[0], y0 + sector_box(b)[1]) for b in range(SECTORS)], size)
+        number(book, page, name + "Whole", mid, y0 + R - 4, run(x + end - 4.5 * mid.w, mid, 3))
+        number(book, page, name + "Tenth", mid, y0 + R - 4, run(x + end - mid.w, mid, 1))
+    book.still(page, 0, y0 + RING + 26, Pic(WIDTH, 30).text(0, 15, "Fuel consumption, from the car's on-board computer", 20, 500, SOFT, "lm"))
+
+
 def icon(bars_icon=False):
     """61 x 45 with the sign in the middle 40 x 40, as our other menu entries have it"""
     p = Pic(61, 45)
@@ -320,11 +347,11 @@ def icon(bars_icon=False):
 
 TEXTS = {1: "Car Info", 2: "Performance: dials", 3: "Performance: bars", 4: "Performance", 5: "Other style",
          10: "Engine: Petrol (to 8000 rpm)", 11: "Engine: Diesel (to 6000 rpm)",
-         12: "Torque scale: 600 Nm", 13: "Torque scale: 900 Nm", 14: "Version: " + VERSION}
+         12: "Torque scale: 600 Nm", 13: "Torque scale: 900 Nm", 14: "Version: " + VERSION, 15: "Fuel consumption"}
 LANGS = {"de": "Deutsch", "en-UK": "English (UK)", "en-US": "English (US)", "es-ES": "Espanol", "es-US": "Espanol (US)",
          "fr-FR": "Francais", "fr-CA": "Francais (CA)", "it": "Italiano", "pt": "Portugues", "ru": "Русский",
          "pl": "Polski", "hu": "Hungarian", "tr": "Turkce"}
-EVENTS = {"dials": (500, 11), "bars": (540, 12)}     # first event, page; EVENT_N of each (iDrive takes each about 11 times)
+EVENTS = {"dials": (500, 11), "bars": (540, 12), "use": (580, 13)}     # first event, page; EVENT_N of each (iDrive takes each about 11 times)
 EVENT_N = 40
 
 
@@ -344,25 +371,26 @@ def page_xml(book, menu_icon, icons):
            '  <pluginApp applicationType="VehicleInformation" applicationWeight="202" text="Car Info">', "    <comment/>",
            '    <entryButton action="5" id="1" model="3" imageModel="4">', "      <properties/>", "    </entryButton>",
            "    <actions>", '      <hmiAction id="5" target="10"/>']
-    out += ['      <raAction id="%d"/>' % a for a in (31, 32, 33, 34, 35, 36, 37)]
+    out += ['      <raAction id="%d"/>' % a for a in (31, 32, 33, 34, 35, 36, 37, 38, 39)]
     out += ["    </actions>", "    <models>"]
-    out += [text(m, t) for m, t in ((3, 1), (40, 2), (41, 3), (42, 4), (43, 5), (44, 10), (45, 12), (46, 14))]
+    out += [text(m, t) for m, t in ((3, 1), (40, 2), (41, 3), (42, 4), (43, 5), (44, 10), (45, 12), (46, 14), (47, 15))]
     out += ['      <imageIdModel id="%d" imageId="%d"/>' % (m, i) for m, i in ((4, menu_icon), (6, icons[1]), (7, icons[0]))]
     out += ["      " + m for m in book.models]
     out += ["    </models>", "    <events>"]
     out += ['      <focusEvent id="%d" target="%d"/>' % (first + i, state) for first, state in EVENTS.values() for i in range(EVENT_N)]
     out += ["    </events>", "    <hmiStates>", '      <hmiState id="10" text="Car Info" textModel="3">', "        <components>",
             '          <button action="31" id="61" model="40" text="Dials"/>', '          <button action="32" id="62" model="41" text="Bars"/>',
+            '          <button action="38" id="68" model="47" text="Consumption"/>',
             '          <separator id="63"/>', '          <button action="33" id="64" model="44" text="Engine"/>',
             '          <button action="34" id="65" model="45" text="Torque scale"/>', '          <separator id="66"/>',
             '          <button action="37" id="67" model="46" text="Version"/>',         # a button that does nothing: iDrive scrolls only to what can be selected
             "        </components>", "      </hmiState>"]
-    for page, state, action, comp, other in (("dials", 11, 35, 70, 6), ("bars", 12, 36, 71, 7)):
-        out += ['      <toolbarHmiState id="%d" parentId="10" text="Performance" textModel="42">' % state, "        <components>"]
+    for page, state, action, comp, other, title, tip in (("dials", 11, 35, 70, 6, 42, 43), ("bars", 12, 36, 71, 7, 42, 43), ("use", 13, 39, 72, 7, 47, 40)):
+        out += ['      <toolbarHmiState id="%d" parentId="10" text="%s" textModel="%d">' % (state, "Consumption" if page == "use" else "Performance", title), "        <components>"]
         out += [image_xml(*p) for p in book.places[page]]
         out += ["        </components>", "        <toolbarComponents>",
-                '          <button action="%d" id="%d" imageModel="%d" tooltipModel="43"><tooltipText>Other style</tooltipText></button>'
-                % (action, comp, other), "        </toolbarComponents>", "      </toolbarHmiState>"]
+                '          <button action="%d" id="%d" imageModel="%d" tooltipModel="%d"><tooltipText>%s</tooltipText></button>'
+                % (action, comp, other, tip, "Dials" if page == "use" else "Other style"), "        </toolbarComponents>", "      </toolbarHmiState>"]
     return "\n".join(out + ["    </hmiStates>", "  </pluginApp>", "</pluginApps>", ""])
 
 
@@ -390,6 +418,7 @@ def main(out):
     dials(book)
     book.dial_models = book.next_id
     bars(book)
+    use(book)
     menu_icon = book.pic(icon())
     icons = [book.pic(icon()), book.pic(icon(True))]
     assert book.next_id < 500, "the events begin at 500"
@@ -405,7 +434,9 @@ def main(out):
             "// ...Face, ...Scale, ...Word: the model, then the pictures to choose from",
             "enum { kGlyphMinus = 10, kGlyphDash = 11 };", "const unsigned short kBlank = %d;" % book.blank,
             "const int kFirstModel = 100, kLastDialModel = %d, kLastModel = %d;" % (book.dial_models, book.next_id),
-            "const unsigned kEvDials = %d, kEvBars = %d, kEvN = %d;" % (EVENTS["dials"][0], EVENTS["bars"][0], EVENT_N),
+            "const unsigned kEvDials = %d, kEvBars = %d, kEvUse = %d, kEvN = %d;" % (EVENTS["dials"][0], EVENTS["bars"][0], EVENTS["use"][0], EVENT_N),
+            "// fuel consumption: ...Face has the model, a face without a unit, then one for each of these ends of the scale",
+            "const int kUseEnd[%d] = {%s};" % (len(USE), ", ".join(str(top) for _, top, _ in USE)),
             "const int kRpmEnd[2] = {%s}, kRpmRed[2] = {%s};" % tuple(", ".join(str(r[i] * 1000) for r in RPM) for i in (0, 1)),
             "const int kNmEnd[2] = {%s};" % ", ".join(str(t[0]) for t in TORQUE), "const int kColdBelow = %d;" % COLD]
     head += ["const int k%sStart = %d, k%sEnd = %d, k%sRed = %d;" % (n, s[0], n, s[1], n, s[2]) for n, s in TEMPS.items()]
@@ -413,9 +444,9 @@ def main(out):
     write_zip(os.path.join(out, NAME + "_ALL_Texts.zip"),
               [(c + ".txt", ("100000=%s\n" % n + "".join("%d=%s\n" % t for t in sorted(TEXTS.items()))).encode("utf-8")) for c, n in LANGS.items()])
     write_zip(os.path.join(out, NAME + "_ALL_Images.zip"), [("%d.png" % i, d) for i, (d, _) in sorted(book.pics.items())])
-    print("%d pictures (%d KB as files, %d KB unpacked), places: %d dials, %d bars" % (
+    print("%d pictures (%d KB as files, %d KB unpacked), places: %d dials, %d bars, %d consumption" % (
         len(book.pics), sum(len(d) for d, _ in book.pics.values()) // 1024,
-        sum(s[0] * s[1] * 4 for _, s in book.pics.values()) // 1024, len(book.places["dials"]), len(book.places["bars"])))
+        sum(s[0] * s[1] * 4 for _, s in book.pics.values()) // 1024, len(book.places["dials"]), len(book.places["bars"]), len(book.places["use"])))
 
 
 if __name__ == "__main__":

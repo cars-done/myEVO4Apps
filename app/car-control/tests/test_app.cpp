@@ -206,28 +206,44 @@ int main() {
         end(sFilterPage);
     }
     {   // the diesel's other pages, on the unit of issue 1: it wants its values asked for by list
-        Car c = passed(0x0F1F90); c.t = 9000000; c.plain = false; engineValues(c, 0x0F1F90);
+        Car c = passed(0x0F1F90); c.t = 9000000; c.plain = false; engineValues(c, 0x0F1F90); gearboxValues(c, 77, 2);
         begin(c, sTurboPage);
         run(20); dump("turbo", sTurboPage);
-        CHECK(reads(kTurboDial, &kTurboDialPart) == "1.25" && reads(kBoostWant, &kBoostWantPart) == "1.30" && reads(kTurboRpm) == "152590" && reads(kAirMass) == "412");
+        CHECK(reads(kTurboDial, &kTurboDialPart) == "1.25" && reads(kBoostWant, &kBoostWantPart) == "1.30" && reads(kTurboRpm, &kTurboRpmPart) == "152.6" && reads(kAirMass) == "412");
         CHECK(reads(kIntake) == "24" && reads(kCooled) == "41" && litOf(kTurboRing) == 20 && bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 1]);
         c.did[0x4841] = be16(980 / .15259022); c.did[0x42C8] = be16(1000 / .09155413); run(20);      // less than the air outside
         CHECK(reads(kTurboDial, &kTurboDialPart) == "-0.02" && litOf(kTurboRing) == 0);
         test(sTurboPage, kOpenTestTurboAction); CHECK(text(kEngineTurboRow) == kTEngine + kDde7); go(sTurboTest, sInjectionPage);
         run(40); dump("injection", sInjectionPage);
-        CHECK(reads(kInjectionDial) == "812" && reads(kRailWant) == "820" && reads(kQuantity, &kQuantityPart) == "18.4" && litOf(kInjectionRing) == 16);
+        CHECK(reads(kInjectionDial) == "812" && reads(kRailWant) == "820" && reads(kQuantity, &kQuantityPart) == "18.4" && litOf(kInjectionRing) == 16 && reads(kFuelTemp) == "47");
         CHECK(reads(kCylinder1, &kCylinder1Part) == "0.25" && reads(kCylinder2, &kCylinder2Part) == "-0.12" && reads(kCylinder3, &kCylinder3Part) == "0.00" &&
               reads(kCylinder4, &kCylinder4Part) == "-1.40" && reads(kCylinder5, &kCylinder5Part) == "." && reads(kCylinder6, &kCylinder6Part) == "." && !lies(kLastCylinders));
         c.did[0x4748] = be16(1650 / .04577707); run(20); CHECK(reads(kInjectionDial) == "1650");
         engineValues(c, 0x0F1F90, true); run(150); dump("injection-six", sInjectionPage);
         CHECK(reads(kCylinder5, &kCylinder5Part) == "0.50" && reads(kCylinder6, &kCylinder6Part) == "-0.50" && lies(kLastCylinders));
         go(sInjectionPage, sBatteryPage); run(20); dump("battery", sBatteryPage);
-        CHECK(reads(kBatteryDial, &kBatteryDialPart) == "14.3" && reads(kAmpere, &kAmperePart) == "-12.5" && reads(kBatteryTemp) == "19" && reads(kAlternator) == "46" && reads(kLoad) == "38");
+        CHECK(reads(kBatteryDial, &kBatteryDialPart) == "14.3" && reads(kAmpere, &kAmperePart) == "-12.5" && reads(kBatteryTemp) == "19" && reads(kAlternator) == "46" && reads(kLoad) == "38" && reads(kOutsideTemp) == "-8");
         go(sBatteryPage, sGearboxPage); run(10); dump("gearbox", sGearboxPage);
-        CHECK(reads(kGearboxDial) == "84" && litOf(kGearboxRing) == 27);
+        CHECK(reads(kGearboxDial) == "77" && litOf(kGearboxRing) == 25 && bmw::g_image[kClutch[0]] == kClutch[1 + 1 + kClutchSlips]);
+        c.gear[0xDA22] = be16(4); run(10); dump("gearbox-locked", sGearboxPage); CHECK(bmw::g_image[kClutch[0]] == kClutch[1 + 1 + kClutchLocked]);
+        c.others.erase(kGearbox); run(60); dump("gearbox-engine", sGearboxPage);
+        CHECK(reads(kGearboxDial) == "84" && litOf(kGearboxRing) == 27 && bmw::g_image[kClutch[0]] == kClutch[1]);
         c.silentAfter = 0; run(40); CHECK(reads(kGearboxDial) == "-" && litOf(kGearboxRing) == 0); dump("no-values", sGearboxPage);
         CHECK(c.commands.empty());
         end(sGearboxPage);
+    }
+    for (int n = 0; n < 2; ++n) {   // Injection with petrol: another scale, and lambda and its correction instead of the cylinders; an old unit tells nothing
+        Car c = passed(n ? 0x0F1370 : 0x0F1D22); c.t = 9500000 + n * 100000; petrolValues(c);
+        begin(c, sInjectionPage); run(40); dump(n ? "injection-old" : "injection-petrol", sInjectionPage);
+        if (n) CHECK(reads(kInjectionDial) == "-" && bmw::g_image[kInjectionWord[0]] == kInjectionWord[1 + 2]);
+        else {
+            CHECK(reads(kInjectionDial) == "198" && reads(kRailWant) == "200" && reads(kQuantity, &kQuantityPart) == "21.3" && reads(kFuelTemp) == "45" && litOf(kInjectionRing) == 24);
+            CHECK(reads(kCylinder1, &kCylinder1Part) == "0.99" && reads(kCylinder2, &kCylinder2Part) == "1.00" && reads(kCylinder3, &kCylinder3Part) == "." && reads(kCylinder4, &kCylinder4Part) == ".");
+            CHECK(reads(kCylinder5, &kCylinder5Part) == "3.25" && reads(kCylinder6, &kCylinder6Part) == "-1.50" && !lies(kLastCylinders));
+            CHECK(bmw::g_image[kInjectionGround[0]] == kInjectionGround[2] && bmw::g_image[kInjectionWord[0]] == kInjectionWord[1 + 1]);
+        }
+        CHECK(c.commands.empty());
+        end(sInjectionPage);
     }
     printf("#handlers");
     for (std::map<unsigned, bmw::ActionDelegate>::iterator i = bmw::g_action.begin(); i != bmw::g_action.end(); ++i) printf(" %u", i->first);

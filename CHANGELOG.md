@@ -2,6 +2,7 @@
 
 | Version | State |
 |---|---|
+| 0.4 beta | Tested on a PC only so far |
 | 0.3.2 beta | Car tested: all installed apps are in the menu and work ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)). A second car probably has it too, and all that was tried works there ([issue 4](https://github.com/cars-done/myEVO4Apps/issues/4)) |
 | 0.3.1 beta | No report on this version itself. With six or more of the eight apps that talk with the car, they may be missing in the menu: 0.3.2 is for that |
 | 0.3 beta | Tested in a car, with the faults that 0.3.1 is for ([issue 3](https://github.com/cars-done/myEVO4Apps/issues/3)). In a second car the five apps for diesels were not in the menu, because together they are too large for iDrive ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
@@ -10,6 +11,18 @@
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([issue 1](https://github.com/cars-done/myEVO4Apps/issues/1)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.4 beta
+
+Mostly wishes of the owners in [issue 3](https://github.com/cars-done/myEVO4Apps/issues/3). None of it was seen in a car yet.
+
+- **Car Info** has a third page, **Fuel consumption**: the two averages of the car's on-board computer, in the unit that the car is set to, for petrol and diesel. What the car uses at this moment is not shown: iDrive has a number for it, but it is not known what it counts. It is written into the log, so a log from a car can tell
+- **Turbo**: the speed is in thousands of rpm, such as 152.6. That is easier to read
+- **Injection** now also works with petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63. It shows rail pressure and its target, injected quantity, fuel temperature, lambda and its target, and the mixture correction, now and learned. The first N55 has no quantity
+- **Injection** of diesels: fuel temperature
+- **Battery**: outside temperature
+- **Gearbox oil**: the temperature comes from the gearbox itself, if it is one that the app knows, else from the engine unit as before. New is the converter clutch: open, slipping or locked
+- The connection test also reads these two values of the gearbox, for the log. It has to pass again after the update
 
 ## 0.3.2 beta
 

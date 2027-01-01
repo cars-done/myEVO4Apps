@@ -1,6 +1,6 @@
 # What the apps send to the car
 
-Car Info and Snow and rain send nothing. This is about Exhaust flap, xDrive, Engine tuning and the apps for diesels.
+Car Info and Snow and rain send nothing. This is about Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil.
 
 `mayAsk` in [units.hpp](../car-control/src/units.hpp) is the list of all that can be sent. Everything else is stopped there. Before the connection test has passed, only reading requests get through.
 
@@ -16,7 +16,7 @@ Unit 12 is the engine, 29 the brakes (DSC), 19 the transfer case, 18 the gearbox
 | MHD | `2F 01 map`, `2F 02 flap`, `2F 03 cooling` | map: standing |
 | MGFlasher | `2E 6945 / 6946 / 6947` with a check sum: map, burbles, cooling | map, burbles: standing |
 | BM3 | `3E 14 address 02 map 01`, read back | B38, B48 and B58 only, standing, ROM in the list, the present map is a sensible value |
-| Diesel filter, Turbo, Injection, Battery, Gearbox oil | only `22`, or on older diesels a reading list (`2C`, `22 F303`) | |
+| Diesel filter, Turbo, Injection, Battery, Gearbox oil | only `22`, or on older diesels a reading list (`2C`, `22 F303`). Gearbox oil also asks the gearbox: `22 F150`, `22 DA12`, `22 DA22` | |
 
 The engine forgets a flap command after 20 s, so it is repeated every 12 s. "Closed" is let go above 4000 rpm and taken again below 3500. Without the engine running, without
 answers, or when the program ends or is killed, the car has its flap back. MHD's own flap command probably does not lapse: if it could not be taken back (`2F 02 00`), that is sent again when the car can be

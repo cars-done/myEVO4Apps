@@ -36,7 +36,7 @@ CONTACT = (('WhatsApp', 'https://wa.me/359895653175', '#25d366'), ('Viber', 'vib
 
 PARKED = ('Restart the head unit%s?\n\nThe screen goes dark for about a minute, and there are no parking sensors and no reversing camera until it '
           'is back.\n\nOnly say Yes if the car is parked, with the gear in P.')
-UNPROVEN = 'This is a beta. 0.1 to 0.3 beta are car tested, 0.3.2 beta so far only on a PC. You can remove the apps again.'
+UNPROVEN = 'This is a beta. Earlier versions are car tested, what is new so far only on a PC. You can remove the apps again.'
 CAREFUL = ('%s can change something in the car. Until the connection test has passed in your car, these apps only read. Do not use them if you '
            'cannot do without the car, or if you cannot read and clear its fault memory. Never use them while you drive yourself.')
 WELCOME = '''Before you start:
@@ -536,7 +536,7 @@ class Window(headunit.Report):
                                 'It is installed' if job == 'install' else 'The apps are removed', problem)) from problem
                         if job == 'install':
                             self.log('Then: Vehicle information in the menu of iDrive.' + (
-                                ' Start with the connection test: the first line of each page, or the button at the side of the pages for diesels.' if set(choice) - {'info', 'snow'} else ''))
+                                ' Start with the connection test: the first line of each page, or the button at the side.' if set(choice) - {'info', 'snow'} else ''))
                     else:
                         self.log('The menu changes after the next restart of the head unit. Restart it the way you normally do, never with /sbin/shutdown.')
             self.inbox.put(lambda: self.finish(True, 'Done'))

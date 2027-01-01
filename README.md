@@ -26,14 +26,14 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** It is car tested, also 0.3.2 beta ([reports from owners](#reports)), but there are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested up to 0.3.2 beta ([reports from owners](#reports)). What is [new in 0.4 beta](CHANGELOG.md#04-beta) was tested on a PC only. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/icons/cluster.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Car Info</b><br>Engine speed, speed, torque, coolant and oil temperature, as dials or bars. For petrol and diesel.<br><sub>Only reads</sub></td>
+<td width="50%" valign="top"><img src="docs/images/icons/cluster.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Car Info</b><br>Engine speed, speed, torque, coolant and oil temperature, as dials or bars, and the average fuel consumption. For petrol and diesel.<br><sub>Only reads</sub></td>
 <td width="50%" valign="top"><img src="docs/images/icons/flap.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Exhaust flap</b><br>Open, closed or automatic, as the car decides.<br><sub>Can change something in the car</sub></td>
 </tr>
 <tr>
@@ -46,11 +46,11 @@ The installer lets you choose which ones go into your car, and takes them out ag
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/turbo.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Turbo</b><br>Boost and its target, turbo speed, air mass, and the air before the turbo and after the intercooler.<br><sub>Only reads. For diesels</sub></td>
-<td valign="top"><img src="docs/images/icons/injection.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Injection</b><br>Rail pressure and its target, injected quantity, and the correction for each cylinder.<br><sub>Only reads. For diesels</sub></td>
+<td valign="top"><img src="docs/images/icons/injection.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Injection</b><br>Rail pressure and its target, injected quantity, fuel temperature. Diesels: the correction for each cylinder. Petrol: lambda and the mixture correction.<br><sub>Only reads. For diesels and most petrol engines</sub></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/images/icons/battery.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Battery</b><br>Voltage, current and temperature of the battery, current and load of the alternator.<br><sub>Only reads. For diesels</sub></td>
-<td valign="top"><img src="docs/images/icons/gearbox.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Gearbox oil</b><br>Temperature of the gearbox oil, if the gearbox tells it.<br><sub>Only reads. For diesels</sub></td>
+<td valign="top"><img src="docs/images/icons/battery.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Battery</b><br>Voltage, current and temperature of the battery, outside temperature, current and load of the alternator.<br><sub>Only reads. For diesels</sub></td>
+<td valign="top"><img src="docs/images/icons/gearbox.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Gearbox oil</b><br>Temperature of the gearbox oil, and whether the converter clutch is open, slipping or locked, if the car tells it.<br><sub>Only reads. For diesels</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/snow.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Snow and rain</b><br>Snow or rain falls over iDrive's pages, with an on/off switch. Three strengths, or automatic by the wipers and the outside temperature.<br><sub>Only for the eyes. Off until you switch it on. Hidden in reverse gear, with the parking view and cameras, and while driving</sub></td>
@@ -62,18 +62,26 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 ![Car Info with dials](app/package/pictures/car-info-dials.png)
 
-![Exhaust flap, connection test, xDrive, engine tuning, diesel particulate filter, turbo, injection, battery and gearbox oil](app/package/pictures/car-control.png)
+![Car Info with the average fuel consumption](app/package/pictures/car-info-use.png)
+
+![Exhaust flap, connection test, xDrive, engine tuning, diesel particulate filter, turbo, injection of a diesel and of a petrol engine, battery and gearbox oil](app/package/pictures/car-control.png)
 
 ![Snow and rain: its page with snow, and with rain](app/package/pictures/snow-and-rain.png)
 
 *Drawn on a PC from the apps' own files, with example values. Not photos from a car.*
+
+**Not in it:**
+
+- Fuel consumption at this moment. iDrive has a number for it, but it is not known what it counts. The app writes it into its log, so the logs of a drive can tell
+- Fault codes and engine load. The apps would have to send more kinds of questions to the car than they may now
+- Tyre pressures, and a full-screen view of the pages
 
 <a name="is-it-for-my-car"></a>
 ## <img src="docs/images/icons/check.svg" width="28" align="top" alt=""> Is it for my car?
 
 | Head unit | Works? | |
 |---|:---:|---|
-| **NBT Evo with iDrive 4** | ![works](https://img.shields.io/badge/works-2ea44f?style=flat-square) | Software `NBTevo_E16382A` |
+| **NBT Evo with iDrive 4** | ![works](https://img.shields.io/badge/works-2ea44f?style=flat-square) | Software `NBTevo_E16382A`, in all [three cars with a report](#reports) |
 | NBT Evo with iDrive 4, other software | ![no report yet](https://img.shields.io/badge/no%20report%20yet-6e7781?style=flat-square) | It is made for it too. Your report would be the first for your software |
 | NBT Evo with iDrive 5 or 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | The installer stops there and changes nothing |
 | Original NBT, EntryNav2, CIC | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
@@ -84,7 +92,8 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | **Exhaust flap** | B38, B48, B58, N20, N54, N55, S55, N63, S63, N74 | diesels, N13, N52 |
 | **xDrive** | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
 | **Engine tuning** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
-| **Diesel particulate filter**, **Turbo**, **Injection**, **Battery**, **Gearbox oil** | N47, N57, B37, B47, B57 | petrol engines |
+| **Injection** | N47, N57, B37, B47, B57, B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | N52, N54, N74, the first N63 |
+| **Diesel particulate filter**, **Turbo**, **Battery**, **Gearbox oil** | N47, N57, B37, B47, B57 | petrol engines |
 | **Snow and rain** | every NBT Evo with iDrive 4 | |
 
 **You also need SSH access to the head unit as root.** This project does not open it for you. Some programs open it only until the head unit restarts. Then open it again each time you need the installer, also for **Save logs**.
@@ -98,7 +107,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../issues/1)) |
 | BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../issues/4)) |
 
-[![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
+[![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../discussions/new?category=show-and-tell)
 
 <a name="install"></a>
 ## <img src="docs/images/icons/install.svg" width="28" align="top" alt=""> Install
@@ -114,6 +123,8 @@ The installer lets you choose which ones go into your car, and takes them out ag
 5. Say yes to the restart when the car is parked. The screen goes dark for about a minute.
 6. Open **Vehicle information** and choose an app. In all but Car Info and Snow and rain, start with the **connection test**.
 
+**To update,** start the new installer and do the same. Your choices stay. After an update the connection test has to pass again.
+
 To change your choice, switch apps on or off and press **Install / Update** again. **Remove all** takes everything out: first set the flap to automatic and the drive to all-wheel.
 
 [![What to try, step by step](https://img.shields.io/badge/What%20to%20try%2C%20step%20by%20step-2ea44f?style=for-the-badge)](TESTING.md)
@@ -128,6 +139,7 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | I want to ... | Where |
 |---|---|
 | see dials or bars | **Car Info** > **Performance**. Press the controller there to change between the two |
+| see the average fuel consumption | **Car Info** > **Fuel consumption**. Both averages are those of the car's on-board computer |
 | have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
 | know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Engine tuning**, or the button at the side of the apps for diesels. Then **Start**. About 10 seconds, only reads |
 | hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
@@ -135,8 +147,10 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
 | change the map | **Engine tuning**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
-| see boost, or the air after the intercooler, of a diesel | **Turbo**. Boost is shown above the air pressure outside |
+| see boost, or the air after the intercooler, of a diesel | **Turbo**. Boost is shown above the air pressure outside, turbo speed in thousands of rpm |
 | see rail pressure, or whether one cylinder needs more fuel than the others | **Injection**, engine warm and idling. Cylinders are in firing order, so 2 is the second one that fires |
+| see the mixture of a petrol engine | **Injection**. Lambda 1.00 is the exact mixture, less is rich. A correction above 0 means that more fuel is added |
+| see whether the converter clutch is locked | **Gearbox oil**, with an automatic gearbox |
 | know whether battery and alternator are fine | **Battery**. A minus means that the battery is being discharged |
 | have snow or rain on the screen | **Snow and rain**: the switch at the top. It stays on until you switch it off, also after a restart |
 | choose what falls | **Snow and rain** > **Weather**: snow, rain or automatic. **Strength** and **Over the menu text** are below it |
@@ -167,11 +181,12 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 
 1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries appear under Vehicle information with every software
-3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do
+3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do, but the fuel consumption was not seen in a car yet
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
-6. Whether the values of the apps for diesels are right with every engine. In one B47 most of them look right, see [the reports](#reports). They are asked for one after the other, so the numbers change about once a second, not faster
-7. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
+6. Whether the values of the apps for diesels are right with every engine. In three cars with a B47 they work, see [the reports](#reports), with two open points in one of them: the correction for each cylinder stayed at 0.00, and the load of the alternator at 0. There is no report from an N47, N57, B37 or B57. The values are asked for one after the other, so the numbers change about once a second, not faster
+7. Everything that is new in 0.4 beta: the average fuel consumption, Injection with petrol engines, fuel and outside temperature, and the oil and the converter clutch from the gearbox itself
+8. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
 
 <a name="troubleshooting"></a>
 ## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting
@@ -180,8 +195,11 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 |---|---|
 | **The installer finds no head unit** | Cable, ignition. Is SSH open? The full search takes about a minute. If you know the IP address, type it |
 | **No menu entry after the restart** | **Save logs**, then **Connect**: the installer says if an app has switched itself off. **Install / Update** gives it a new try |
+| **Only some of the apps are in the menu** | With 0.3 and 0.3.1 beta, many apps together were too large for iDrive. Use 0.3.2 beta or newer |
 | **"Save logs" finds nothing** | A restart empties the logs. Each app begins its log when iDrive starts with it, so with no log at all iDrive has not started our apps. Please tell us |
 | **A dash instead of a value** | The car did not send it. Please tell us which one, with your engine |
+| **No converter clutch in Gearbox oil** | A manual gearbox has none, and not every automatic one is known to the app. Please send the logs and tell us which gearbox you have |
+| **Every correction in Injection is 0.00** | On a diesel: let the engine get warm and idle. Still so: please send the logs |
 | **A press changes nothing** | Has the connection test passed? After an update it has to pass again |
 | **The connection test does not pass** | Stop there, and send us a photo of it and the logs. That helps a lot |
 | **The flap does nothing, or the wrong thing** | On later N55, N20, N63TU and S63TU: choose **Automatic**, change **Flap type** and try again |
@@ -198,9 +216,9 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 
 1. Press **Save logs** in the installer **before you restart the head unit**: they are empty after it. SSH has to be open for that.
 2. Look through the logs and photos and take private things out. **No VIN and no number plate**, please.
-3. Open a report. The form asks for the car, the engine and the software.
+3. Open a car report in Discussions. The form asks for the car, the engine and the software. Issues are only for something that is broken.
 
-[![It works, or not, in my car](https://img.shields.io/badge/It%20works,%20or%20not,%20in%20my%20car-2ea44f?style=for-the-badge)](../../issues/new?template=car-report.yml)
+[![It works, or not, in my car](https://img.shields.io/badge/It%20works,%20or%20not,%20in%20my%20car-2ea44f?style=for-the-badge)](../../discussions/new?category=show-and-tell)
 [![Something is broken](https://img.shields.io/badge/Something%20is%20broken-cf222e?style=for-the-badge)](../../issues/new?template=bug-report.yml)
 [![Questions and ideas](https://img.shields.io/badge/Questions%20and%20ideas-0a84ff?style=for-the-badge)](../../discussions)
 

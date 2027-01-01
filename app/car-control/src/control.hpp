@@ -73,6 +73,8 @@ private:
     void filterTick();
     void valuesTick(int page);
     void valuesForget();
+    bool gearboxThere();
+    bool gearboxTells(unsigned id, unsigned& out);
     bool brief(uint32_t& told, unsigned char& times);
 
     Link& link_;
@@ -90,12 +92,14 @@ private:
     int lastSince_, drops_;                  // regeneration: see filterTick
     bool burning_, blocked_;
     uint32_t hotMs_, doneMs_;
-    enum { kValues = 29 };
-    uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the diesel's values: when each was asked for last, the page's last turn, no answer since
+    enum { kValues = 41 };
+    uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the values of these pages: when each was asked for last, the page's last turn, no answer since
     bool refused_[kValues], brief_;                        // brief_: only what gets no answer goes into the log
     uint32_t toldMs_[kValues + 1];                        // for brief(): each value, and the filter's round
     unsigned char toldTimes_[kValues + 1];
-    int valuesPage_, boostNow_, boostWant_, outside_, cylinder_[6], learned_[6], excited_, load_;
+    int valuesPage_, boostNow_, boostWant_, outside_, cylinder_[6], learned_[6], excited_, load_, engineOil_, ownOil_;      // the gearbox oil as the engine unit and as the gearbox tells it
+    int gearbox_;                                         // 0 not known, 1 one that we know, 2 another one
+    uint32_t gearboxMs_;                                  // asked which one it is
     bool six_;                                            // a six-cylinder engine: its fifth or sixth has had a correction
 };
 }  // namespace control

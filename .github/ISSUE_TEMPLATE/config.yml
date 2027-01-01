@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Car report
+    url: https://github.com/cars-done/myEVO4Apps/discussions/new?category=show-and-tell
+    about: How the apps work in your car, good or bad
   - name: Question
     url: https://github.com/cars-done/myEVO4Apps/discussions/new?category=q-a
     about: Ask before or after installing

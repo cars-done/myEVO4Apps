@@ -30,6 +30,7 @@ assert len(ids) == len(set(ids)), "a number is used twice"
 assert set(still.values()) <= set(have)
 events = {int(e.get("id")): e.get("target") for e in root.iter("focusEvent")}
 assert all(events[e] == "11" for e in range(500, 540)) and all(events[e] == "12" for e in range(540, 580))
+assert all(events[e] == "13" for e in range(580, 620)) and len(events) == 120
 font = ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fonts", "UbuntuSans.ttf"), 24)
 
 
@@ -76,6 +77,6 @@ for name, page, shown in cases:
             assert pic.size == size, (model, pic.size, size)
             assert 0 <= x and x + size[0] <= RIGHT[split] and 0 <= y and y + size[1] <= 480 - ORIGIN[1], (name, page, split, model, x, y, size)
             im.alpha_composite(pic, (ORIGIN[0] + x, ORIGIN[1] + y))
-    frame(im, "Performance", font)
-    im.convert("RGB").save(os.path.join(out, "%s-%s.png" % ({"11": "dials", "12": "bars"}[page], name)))
+    frame(im, "Fuel consumption" if page == "13" else "Performance", font)
+    im.convert("RGB").save(os.path.join(out, "%s-%s.png" % ({"11": "dials", "12": "bars", "13": "use"}[page], name)))
 print("%d pictures made" % len(cases))

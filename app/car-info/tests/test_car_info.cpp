@@ -108,7 +108,7 @@ int main() {
     focus(10, false); focus(11, true);
     assert(exists("showing"));
     run(1);
-    assert(g_cds.size() == 4);
+    assert(g_cds.size() == 6);
     // --- no values: dashes, and each value asked for a few times only ---
     run(4); dump("none", 11);
     run(60);
@@ -135,6 +135,26 @@ int main() {
     values(1120, 0, -12, 38, 41); run(5); dump("cold", 12);
     values(6994, 9, -120, -12, 151); run(5); dump("odd", 12);
     assert(g_most <= 24);
+    // --- fuel consumption: the two averages, in the car's unit ---
+    g_events.clear(); press(38); run(1);
+    assert(g_events.size() == 1 && g_events[0] == 580);
+    focus(13, true); focus(12, false); run(4); dump("none", 13);
+    static const struct { const char* json; int unit, a, b; } kUses[] = {
+        {"{\"averageConsumption\":{\"averageConsumption1\":6.4,\"averageConsumption2\":11.8,\"unit\":1}}", 1, 64, 118},
+        {"{\"averageConsumption\":{\"averageConsumption1\":38.2,\"averageConsumption2\":9.0,\"unit\":2}}", 2, 382, 90},
+        {"{\"averageConsumption\":{\"averageConsumption1\":38,2,\"averageConsumption2\":120.5,\"unit\":3}}", 2, 382, 1205},
+        {"{\"averageConsumption\":{\"averageConsumption1\":15.6,\"averageConsumption2\":4095.0,\"unit\":4}}", 3, 156, kNone},
+        {"{\"averageConsumption\":{\"averageConsumption1\":0.0,\"averageConsumption2\":409.2,\"unit\":1}}", 1, 0, 4092},
+        {"{\"averageConsumption\":{\"averageConsumption1\":6.4,\"averageConsumption2\":7.1,\"unit\":9}}", 0, kNone, kNone},
+        {"{}", 0, kNone, kNone}};
+    static const char* const kNames[] = {"litres", "mpg", "comma", "km-l", "ends", "unit-unknown", "empty"};
+    for (size_t i = 0; i < sizeof kUses / sizeof *kUses; ++i) {
+        car("driving.averageConsumption", kUses[i].json); run(4); dump(kNames[i], 13);
+        assert(g_useUnit == kUses[i].unit && g_use10[0] == kUses[i].a && g_use10[1] == kUses[i].b);
+    }
+    car("engine.consumption", "{\"consumption\":51234}");  // only for the log
+    g_events.clear(); press(39); run(1); assert(g_events.size() == 1 && g_events[0] == 500);      // its own button: the dials
+    focus(12, true); focus(13, false);
     // --- iDrive never answers a question, but changes come soon after one: a steady value stays all the same ---
     for (int i = 0; i < 30; ++i) { values(800 + i * 10, 50 + i % 2, 20 + i, 60 + i, 60 + i); run(i % 3 ? 14 : 23); }
     values(800, 0, 20, 90, 90);
@@ -158,7 +178,7 @@ int main() {
     for (int i = 0; i < 450; ++i) { press(31); run(1); }
     std::map<unsigned, int> uses;
     for (size_t i = 0; i < g_events.size(); ++i) { assert(g_events[i] >= 500 && g_events[i] < 540); assert(++uses[g_events[i]] <= 10); }
-    assert(g_events.size() == 399);                      // one was used above
+    assert(g_events.size() == 398);                      // two were used above
     end(a);
     assert(g_baseFinal == 1);
     // --- choices are kept; a crash while the pages are first shown ---

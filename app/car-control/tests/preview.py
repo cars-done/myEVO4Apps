@@ -103,8 +103,9 @@ for name, page, shown, pics in cases:
             if pic.size == (2, 2):                           # empty at first: the app has to send one
                 assert model in pics, "%s: nothing was sent to place %d" % (name, model)
                 pic = have[pics[model]]
-            else:
-                assert model not in pics, "%s: a picture was sent to the fixed place %d" % (name, model)
+            elif model in pics:                              # only what lies under the numbers of Injection, for petrol engines
+                assert name.startswith("injection"), "%s: a picture was sent to the fixed place %d" % (name, model)
+                pic = have[pics[model]]
             if pic.size == (2, 2):
                 continue
             assert pic.size == size, (model, pic.size, size)

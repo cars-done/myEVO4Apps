@@ -218,13 +218,37 @@ static void values() {
           CHECK(r.v(sBoost) == 1250 && r.v(sBoostWant) == 1300 && r.v(sTurboRpm) == 152590 && r.v(sAirMass) == 412 && r.v(sIntake) == 24 && r.v(sCooled) == 41);
           CHECK(r.v(sRail) == kUnknown); }
         { Run r(c, kPageInjection); r.go(8000);
-          CHECK(r.v(sRail) == 812 && r.v(sRailWant) == 820 && r.v(sQuantity10) == 184);
+          CHECK(r.v(sRail) == 812 && r.v(sRailWant) == 820 && r.v(sQuantity10) == 184 && r.v(sFuelTemp) == 47);
           CHECK(r.v(sCylinder100) == 25 && r.v(sCylinder100 + 1) == -12 && r.v(sCylinder100 + 2) == 0 && r.v(sCylinder100 + 3) == -140);
           CHECK(r.v(sCylinder100 + 4) == (six ? 50 : kUnknown) && r.v(sCylinderLast) == (six ? -50 : kUnknown)); }
-        { Run r(c, kPageBattery); r.go(4000);
+        { Run r(c, kPageBattery); r.go(4000); CHECK(r.v(sOutsideTemp) == -8);
           CHECK(r.v(sVolt10) == 143 && r.v(sAmpere10) == -125 && r.v(sBatteryTemp) == 19 && r.v(sAlternator) == 46 && r.v(sLoad) == 38); }
-        { Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == 84); }
+        { Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == 84 && r.v(sClutch) == kUnknown); }      // nobody answers as a gearbox
+        gearboxValues(c, 77, 4);
+        { Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == 77 && r.v(sClutch) == kClutchLocked); }
         CHECK(c.commands.empty());                         // these pages never change anything
+    }
+    // Injection with petrol: every unit that tells these values, only with plain questions; the other pages and the older units ask nothing
+    static const uint32_t kPetrol[] = {0x0F13F0, 0x0F1910, 0x0F2220, 0x0F1810, 0x0F17F0, 0x0F1EA0, 0x0F1A20, 0x0F1A10, 0x0F1D20, 0x0F1D22, 0x0F1D26, 0x0F2424, 0x0F2428, 0x0F2429, 0x0F25A0, 0x0F25A2};
+    static const uint32_t kOthers[] = {0x0F13E0, 0x0F1370, 0x0F1090, 0x0F1380};
+    for (int n = 0; n < 16 + 4; ++n) {
+        const uint32_t index = n < 16 ? kPetrol[n] : kOthers[n - 16];
+        CHECK(tellsInjection(index) == (n < 16));
+        Car c = passed(index); petrolValues(c);
+        { Run r(c, kPageInjection); r.go(8000);
+          if (n < 16) {
+              CHECK(r.v(sRail) == 198 && r.v(sRailWant) == 200 && r.v(sQuantity10) == 213 && r.v(sFuelTemp) == 45);
+              CHECK(r.v(sLambda100) == 99 && r.v(sLambdaWant100) == 100 && r.v(sMix100) == 325 && r.v(sMixLearned100) == -150);
+          } else CHECK(r.v(sRail) == kUnknown && r.v(sLambda100) == kUnknown && r.v(sMix100) == kUnknown);
+          for (int i = sCylinder100; i <= sCylinderLast; ++i) CHECK(r.v(i) == kUnknown);
+          for (int i = 0; i < 20 && n < 16; ++i) { c.did[0x58EF] = be16((60 + 7 * i) / .005); r.go(1500); CHECK(r.v(sRail) == 60 + 7 * i); }
+          c.did.erase(0x4522); c.did[0x5889] = hex("FF FF"); r.go(8000); CHECK(r.v(sQuantity10) == kUnknown && r.v(sLambda100) == kUnknown && r.v(sRailWant) == (n < 16 ? 200 : kUnknown)); }
+        { Run r(c, kPageTurbo); r.go(3000); CHECK(r.v(sBoost) == kUnknown && r.v(sRail) == kUnknown); }
+        CHECK(c.commands.empty() && !c.lists);
+    }
+    {   // a diesel has no mixture values, and the other engine's numbers mean nothing there
+        Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); petrolValues(c); Run r(c, kPageInjection); r.go(20000);
+        CHECK(r.v(sRail) == 812 && r.v(sLambda100) == kUnknown && r.v(sMixLearned100) == kUnknown && !tellsInjection(0x0F1F90) && !tellsInjection(0x0F1FE8) && !tellsInjection(0x123456));
     }
     {   // boost has to move: at least every second, whatever else the page wants, by list too (40 ms for each question here, 70 in the car)
         Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); Run r(c, kPageTurbo); r.go(5000);
@@ -237,6 +261,20 @@ static void values() {
         c.did.erase(0x4CF0); r.go(70000); CHECK(r.v(sBoost) == kUnknown && r.v(sBoostWant) == kUnknown);      // without the air outside there is no boost
     }
     { Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); c.did[0x46F0] = hex("FF"); Run r(c, kPageGearbox); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); c.did[0x46F0] = hex("00"); r.go(3000); CHECK(r.v(sGearboxOil) == kUnknown); }
+    {   // the gearbox's own values: every state of the clutch, the ends of the oil's scale, values of one byte, and a gearbox that comes and goes
+        Car c = passed(0x0F1F90); c.plain = false; engineValues(c, 0x0F1F90); gearboxValues(c, 90, 0); Run r(c, kPageGearbox); r.go(2000);
+        static const int kStates[] = {kClutchOpen, kClutchSlips, kClutchSlips, kClutchLocked, kClutchLocked, kUnknown};
+        for (int i = 0; i < 6; ++i) { c.gear[0xDA22] = be16(i); r.go(1000); CHECK(r.v(sClutch) == kStates[i] && r.v(sGearboxOil) == 90); }
+        c.gear[0xDA22] = hex("FF FF"); c.gear[0xDA12] = hex("FF FF"); r.go(5000); CHECK(r.v(sClutch) == kUnknown && r.v(sGearboxOil) == 84);      // the engine unit's instead
+        c.gear[0xDA22] = hex("02"); c.gear[0xDA12] = hex("78"); r.go(5000); CHECK(r.v(sClutch) == kClutchSlips && r.v(sGearboxOil) == 72);
+        c.gear[0xDA12] = hex("FF"); r.go(5000); CHECK(r.v(sGearboxOil) == 84);
+        c.gear.erase(0xDA12); c.gear[0xDA22] = be16(3); r.go(5000); CHECK(r.v(sGearboxOil) == 84 && r.v(sClutch) == kClutchLocked);      // refused
+        c.others.erase(kGearbox); r.go(5000); CHECK(r.v(sClutch) == kUnknown && r.v(sGearboxOil) == 84);
+        gearboxValues(c, 60, 1); r.go(40000); CHECK(r.v(sClutch) == kClutchSlips && r.v(sGearboxOil) == 60);
+        r.w.page = kPageBattery; r.go(300); CHECK(r.v(sClutch) == kUnknown && r.v(sGearboxOil) == kUnknown);
+    }
+    { Car c = passed(0x0F1F90); engineValues(c, 0x0F1F90); gearboxValues(c, 60, 1); c.others[kGearbox] = 0x0F1111; Run r(c, kPageGearbox); r.go(5000);
+      CHECK(r.v(sClutch) == kUnknown && r.v(sGearboxOil) == 84); }                            // one that we do not know is not asked
     for (int n = 0; n < 8; ++n) {   // issue 3: every correction is 0. Then the learned ones count, if there are any; with four and with six cylinders, by list and plainly
         const bool six = n & 1, newest = n & 2, some = n & 4;
         const uint32_t index = newest ? 0x0F1FE8 : 0x0F1F90;

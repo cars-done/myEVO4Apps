@@ -1,11 +1,9 @@
-name: Car report
-description: It works, or it does not, in my car
 title: "[Car] "
 body:
   - type: markdown
     attributes:
       value: |
-        Good news is as useful as bad news. What to try is in [TESTING.md](https://github.com/cars-done/myEVO4Apps/blob/main/TESTING.md).
+        Tell us how the apps work in your car. Good news is as useful as bad news. What to try is in [TESTING.md](https://github.com/cars-done/myEVO4Apps/blob/main/TESTING.md).
         **Take names, addresses, the VIN and the number plate out of logs and pictures first.**
   - type: input
     id: car
@@ -21,7 +19,7 @@ body:
     validations: {required: true}
   - type: input
     id: version
-    attributes: {label: Version of this project, placeholder: "0.3.2 beta"}
+    attributes: {label: Version of this project, placeholder: "0.4 beta"}
     validations: {required: true}
   - type: checkboxes
     id: tried

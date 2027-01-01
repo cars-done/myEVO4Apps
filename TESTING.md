@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested, also 0.3.2 beta:** [reports from owners](README.md#reports). There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested up to 0.3.2 beta:** [reports from owners](README.md#reports). What is new in 0.4 beta was not seen in a car yet: steps A5, and in C3 to C7 turbo speed, fuel and outside temperature, Injection with petrol engines and the converter clutch. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -13,7 +13,8 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 | A2 | Engine running, Performance. Take a photo of the whole screen | It looks like [this picture](app/package/pictures/car-info-dials.png). Nothing is cut off or in the wrong place |
 | A3 | Press the throttle lightly | Every value shows a number and follows quickly, nothing flickers. Tell us which ones show a dash |
 | A4 | Press the controller, then switch iDrive's split screen on and off | [Bars](app/package/pictures/car-info-bars.png) instead of dials, and in both layouts nothing is cut off |
-| A5 | Leave the page open for 10 minutes, then select reverse gear | iDrive is as quick as before, and the camera comes |
+| A5 | BACK, then Fuel consumption, engine running, and drive a little (the passenger looks) | Both averages are the same as in the car's own on-board computer, with the right unit. Then please save the logs: they show what iDrive's number for the consumption at this moment counts |
+| A6 | Leave the page open for 10 minutes, then select reverse gear | iDrive is as quick as before, and the camera comes |
 
 **B. Connection test. It only reads**
 
@@ -27,16 +28,19 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 **If the result is not "passed", stop here** and send photo and logs. That answers our biggest question. Also if it has passed, best send this first and wait for an answer before the next tables.
 
-**C. The apps for diesels. They only read**
+**C. Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. They only read**
+
+For diesels. With petrol engines only C5.
 
 | | Do this | Should happen |
 |---|---|---|
 | C1 | A diesel, engine running, open Diesel particulate filter | Soot, exhaust temperature, pressure and distances make sense. Compare with another app if you have one |
 | C2 | Look at it again while the car burns off soot (the passenger, on a drive) | "Soot is being burned off now", and the filter glows |
-| C3 | Turbo, engine idling, then the passenger on a drive | Boost is near 0 at idle and close to its target under load. The air temperatures make sense |
-| C4 | Injection, engine warm and idling | Rail pressure is close to its target. 5 and 6 are only there with six cylinders. **Is every correction 0.00? Then please send the logs** |
-| C5 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. Engine off, the current has a minus. It changes when you switch on the heated rear window |
-| C6 | Gearbox oil, after a drive | A sensible temperature, or a dash. Tell us which gearbox you have |
+| C3 | Turbo, engine idling, then the passenger on a drive | Boost is near 0 at idle and close to its target under load. The air temperatures make sense. Speed is in thousands of rpm |
+| C4 | Injection, engine warm and idling | Rail pressure is close to its target, and the fuel temperature makes sense. 5 and 6 are only there with six cylinders. **Is every correction 0.00? Then please send the logs** |
+| C5 | Injection with a petrol engine (B38, B48, B58, N13, N20, N55, S55, later N63 and S63), warm and idling, then the passenger on a drive | Rail pressure is close to its target. Lambda is near its target, mostly 1.00. Both corrections are a few percent. Quantity and temperature make sense. Tell us which values show a dash |
+| C6 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. Engine off, the current has a minus. It changes when you switch on the heated rear window. The outside temperature is about that of the instrument cluster |
+| C7 | Gearbox oil, on a drive (the passenger looks) | A sensible temperature, or a dash. The converter clutch is open when the car stands, and locked at a steady speed. Tell us which gearbox you have |
 
 **D. Exhaust flap. It changes something in the car**
 
@@ -107,4 +111,4 @@ Afterwards read the car's fault memory. In a report, name:
 - the number of the step and what happened instead
 - new entries in the fault memory
 
-**Take private things out of logs and photos first:** names, addresses, the VIN and the number plate. Then open a [Car report](../../issues/new?template=car-report.yml).
+**Take private things out of logs and photos first:** names, addresses, the VIN and the number plate. Then open a [Car report](../../discussions/new?category=show-and-tell) in Discussions. If something is broken, open an [issue](../../issues/new?template=bug-report.yml) instead.
