@@ -50,15 +50,18 @@ void end(bmw::IPluginApp* a) {
 }
 int g_most = 0;
 void run(int ticks) {
-    while (ticks-- && bmw::g_posted) {
+    int all = 0;
+    for (ticks *= 2; ticks-- && bmw::g_posted;) {         // the app's turn is a tenth of a second
         bmw::Runnable* r = bmw::g_posted;
         bmw::g_posted = 0;
         bmw::g_sent = 0;
         void** vt = *reinterpret_cast<void***>(r);
         reinterpret_cast<void (*)(void*)>(vt[2])(r);
         if (bmw::g_sent > g_most) g_most = bmw::g_sent;
-        g_ms += 200;
+        g_ms += kTickMs;
+        all += bmw::g_sent;
     }
+    bmw::g_sent = all;
 }
 void focus(unsigned page, bool on) { bmw::Parcel p(on); bmw::g_focus[page].stub(0, p); }
 void press(unsigned action) { bmw::Parcel p; assert(bmw::g_action.count(action)); bmw::g_action[action].stub(0, p); }
@@ -134,7 +137,7 @@ int main() {
     values(7150, 164, 485, 118, 128); run(5); dump("full", 12);
     values(1120, 0, -12, 38, 41); run(5); dump("cold", 12);
     values(6994, 9, -120, -12, 151); run(5); dump("odd", 12);
-    assert(g_most <= 24);
+    assert(g_most <= kPerTick);
     // --- fuel consumption: the two averages, in the car's unit ---
     g_events.clear(); press(38); run(1);
     assert(g_events.size() == 1 && g_events[0] == 580);

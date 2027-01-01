@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import BLUE, INK, K, LANGS, Book, Pic, fits, write_zip  # noqa: E402
 
-NAME, VERSION = "NbtSnowRain4", "0.4 beta"
+NAME, VERSION = "NbtSnowRain4", "0.5 beta"
 TEXTS = [
     ("Title", ["Snow and rain"]),
     ("Switch", ["Snow and rain on the screen"]),

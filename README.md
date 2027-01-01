@@ -26,7 +26,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 > You install it **[at your own risk](#risk)**.
 
 > [!WARNING]
-> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but not everything that is [new in 0.4](CHANGELOG.md#04-beta) was seen in a car. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
+> **This is a beta.** It is car tested up to 0.4 beta ([reports from owners](#reports)), but what is [new in 0.5](CHANGELOG.md#05-beta) was not seen in a car yet. There are no reports for every app, engine, tune and software. Please read [what is not known yet](#not-known) before you try it. Testers are very welcome.
 
 <a name="features"></a>
 ## <img src="docs/images/icons/cluster.svg" width="28" align="top" alt=""> What you get
@@ -45,12 +45,12 @@ The installer lets you choose which ones go into your car, and takes them out ag
 <td valign="top"><img src="docs/images/icons/test.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Connection test</b><br>Shows which of the car's control units answer. Nothing can be changed before it has passed in your car.<br><sub>In each app that talks with the car: all but Car Info and Snow and rain. Passed once, it counts for all of them. The last test counts: if a later one fails, it has to pass again</sub></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/images/icons/turbo.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Turbo</b><br>Boost and its target, turbo speed, air mass, and the air before the turbo and after the intercooler.<br><sub>Only reads. For diesels</sub></td>
+<td valign="top"><img src="docs/images/icons/turbo.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Turbo</b><br>Boost and its target, air mass, and the air before the turbo and after the intercooler. Diesels: turbo speed. Petrol: the boost valve.<br><sub>Only reads. For diesels and most petrol engines</sub></td>
 <td valign="top"><img src="docs/images/icons/injection.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Injection</b><br>Rail pressure and its target, injected quantity, fuel temperature. Diesels: the correction for each cylinder. Petrol: lambda and the mixture correction.<br><sub>Only reads. For diesels and most petrol engines</sub></td>
 </tr>
 <tr>
-<td valign="top"><img src="docs/images/icons/battery.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Battery</b><br>Voltage, current and temperature of the battery, outside temperature, current and load of the alternator.<br><sub>Only reads. For diesels</sub></td>
-<td valign="top"><img src="docs/images/icons/gearbox.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Gearbox oil</b><br>Temperature of the gearbox oil, and whether the converter clutch is open, slipping or locked, if the car tells it.<br><sub>Only reads. For diesels</sub></td>
+<td valign="top"><img src="docs/images/icons/battery.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Battery</b><br>Voltage, current and temperature of the battery, outside temperature, current and load of the alternator.<br><sub>Only reads. For diesels and most petrol engines</sub></td>
+<td valign="top"><img src="docs/images/icons/gearbox.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Gearbox oil</b><br>Temperature of the gearbox oil, and whether the converter clutch is open, slipping or locked, if the car tells it.<br><sub>Only reads. For automatic gearboxes</sub></td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/icons/snow.svg" width="30" align="middle" alt="">&nbsp;&nbsp;<b>Snow and rain</b><br>Snow or rain falls over iDrive's pages, with an on/off switch. Three strengths, or automatic by the wipers and the outside temperature.<br><sub>Only for the eyes. Off until you switch it on. Hidden in reverse gear, with the parking view and cameras, and while driving</sub></td>
@@ -81,7 +81,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 | Head unit | Works? | |
 |---|:---:|---|
-| **NBT Evo with iDrive 4** | ![works](https://img.shields.io/badge/works-2ea44f?style=flat-square) | Software `NBTevo_E16382A`, in all [three cars with a report](#reports) |
+| **NBT Evo with iDrive 4** | ![works](https://img.shields.io/badge/works-2ea44f?style=flat-square) | Software `NBTevo_E16382A` and `NBTevo_E16202A`, in all [four cars with a report](#reports) |
 | NBT Evo with iDrive 4, other software | ![no report yet](https://img.shields.io/badge/no%20report%20yet-6e7781?style=flat-square) | It is made for it too. Your report would be the first for your software |
 | NBT Evo with iDrive 5 or 6 | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | The installer stops there and changes nothing |
 | Original NBT, EntryNav2, CIC | ![no](https://img.shields.io/badge/no-cf222e?style=flat-square) | |
@@ -92,8 +92,9 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | **Exhaust flap** | B38, B48, B58, N20, N54, N55, S55, N63, S63, N74 | diesels, N13, N52 |
 | **xDrive** | engine lengthwise and automatic gearbox | X1, 2 Series Active Tourer, MINI, manual gearboxes |
 | **Engine tuning** | an MHD, BM3 or MGFlasher tune that is already in the car. BM3 only B38, B48, B58 | diesels, engines with two control units |
-| **Injection** | N47, N57, B37, B47, B57, B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | N52, N54, N74, the first N63 |
-| **Diesel particulate filter**, **Turbo**, **Battery**, **Gearbox oil** | N47, N57, B37, B47, B57 | petrol engines |
+| **Turbo**, **Injection**, **Battery** | N47, N57, B37, B47, B57, B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | N52, N54, N74, the first N63 |
+| **Diesel particulate filter** | N47, N57, B37, B47, B57 | petrol engines |
+| **Gearbox oil** | automatic gearboxes, with every engine in this table | manual gearboxes |
 | **Snow and rain** | every NBT Evo with iDrive 4 | |
 
 **You also need SSH access to the head unit as root.** This project does not open it for you. Some programs open it only until the head unit restarts. Then open it again each time you need the installer, also for **Save logs**.
@@ -106,6 +107,7 @@ The installer lets you choose which ones go into your car, and takes them out ag
 | BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not confirmed in this car yet. The correction for each cylinder stayed at 0.00, cause not known yet. After a drive of 1.5 hours, version not said: all five apps look good, but the load of the alternator stays at 0 ([report](../../discussions/6)) |
 | BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.4: the average fuel consumption is the same as in the instrument cluster. Turbo speed in thousands of rpm, outside temperature and fuel temperature are shown, and so are the load of the alternator and the correction for each cylinder. Nothing was said about Gearbox oil in 0.4. With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../discussions/7)) |
 | BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../discussions/5)) |
+| BMW 4 Series F36, 2016, petrol, engine not said | `NBTevo_E16202A` | not said | With 0.4: the connection test passes. The exhaust flap works, and the sound changes. Car Info works, its dials a bit slow. After reverse gear iDrive went to its main menu instead of back to the dials, cause not known yet ([report](../../discussions/9)) |
 
 [![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../discussions/new?category=show-and-tell)
 
@@ -141,13 +143,13 @@ To change your choice, switch apps on or off and press **Install / Update** agai
 | see dials or bars | **Car Info** > **Performance**. Press the controller there to change between the two |
 | see the average fuel consumption | **Car Info** > **Fuel consumption**. Both averages are those of the car's on-board computer |
 | have the scale of a diesel, or more torque | **Car Info** > **Engine**, **Torque scale** |
-| know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Engine tuning**, or the button at the side of the apps for diesels. Then **Start**. About 10 seconds, only reads |
+| know whether the car answers | The first line of **Exhaust flap**, **xDrive** or **Engine tuning**, or the button at the side of the others. Then **Start**. About 10 seconds, only reads |
 | hear more or less of the exhaust | **Exhaust flap** > **Open** or **Close**, with the engine running |
 | give the flap back to the car | **Exhaust flap** > **Automatic**. It also happens when the engine is off for 5 seconds, also by automatic start-stop. Then press **Open** or **Close** again |
 | change between all-wheel and rear-wheel drive | **xDrive**, in P, standing, with the engine running. Rear-wheel drive needs two presses |
 | change the map | **Engine tuning**: first choose your tune, then the map |
 | see how full the diesel filter is | **Diesel particulate filter** |
-| see boost, or the air after the intercooler, of a diesel | **Turbo**. Boost is shown above the air pressure outside, turbo speed in thousands of rpm |
+| see boost, or the air after the intercooler | **Turbo**. Boost is shown above the air pressure outside, turbo speed of a diesel in thousands of rpm |
 | see rail pressure, or whether one cylinder needs more fuel than the others | **Injection**, engine warm and idling. Cylinders are in firing order, so 2 is the second one that fires |
 | see the mixture of a petrol engine | **Injection**. Lambda 1.00 is the exact mixture, less is rich. A correction above 0 means that more fuel is added |
 | see whether the converter clutch is locked | **Gearbox oil**, with an automatic gearbox |
@@ -181,12 +183,13 @@ For these points we have no report yet, or only [from a few cars](#reports), and
 
 1. **Whether the car's control units can be reached with every software.** If not, only Car Info and Snow and rain work there. The most useful thing you can send is a photo of the connection test, also if it fails
 2. Whether the entries appear under Vehicle information with every software
-3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` all of them do. The average fuel consumption was seen in one car, in l/100 km
+3. Which values arrive in Car Info with other software. With `NBTevo_E16382A` and `NBTevo_E16202A` all of them do. The average fuel consumption was seen in two cars, in l/100 km
 4. Whether "Open" and "Close" are the right way round on engines with a vacuum flap (N54, N55, N20, N63, S63, N74)
 5. Whether MHD, BM3 and MGFlasher answer to it. MGFlasher is the least certain
-6. Whether the values of the apps for diesels are right with every engine. In three cars with a B47 they work, see [the reports](#reports), with two open points in one of them: the correction for each cylinder stayed at 0.00, and the load of the alternator at 0. In another one both show values. There is no report from an N47, N57, B37 or B57. The values are asked for one after the other, so the numbers change about once a second, not faster
-7. Two things that are new in 0.4 beta: Injection with petrol engines, and the oil and the converter clutch from the gearbox itself
+6. Whether the values of the apps for diesels are right with every engine. In three cars with a B47 they work, see [the reports](#reports), with two open points in one of them: the correction for each cylinder stayed at 0.00, and the load of the alternator at 0. In another one both show values. There is no report from an N47, N57, B37 or B57. The values are asked for one after the other, so up to 0.4 beta the numbers change about once a second. 0.5 is made to be faster, which no car has shown yet
+7. Turbo, Injection and Battery with petrol engines, and the converter clutch while driving. On Battery it is not known whether a minus also means with a petrol engine that the battery is being discharged
 8. How smooth Snow and rain is over iDrive's own pages, and whether the reversing camera stays free of it in every car. **Try reverse gear first.** Automatic is the least certain
+9. Why iDrive went to its main menu in one car after reverse gear, instead of back to the page that was open
 
 <a name="troubleshooting"></a>
 ## <img src="docs/images/icons/help.svg" width="28" align="top" alt=""> Troubleshooting

@@ -45,6 +45,11 @@ private:
     int speed();
     int general(uint8_t pid, unsigned id, unsigned per, int& way);
     bool listed(unsigned id, size_t bytes, unsigned& out);
+    struct Listed { unsigned id; int bytes; unsigned raw; Listed(unsigned i, int n) : id(i), bytes(n), raw(0) {} };
+    Reply listClear();
+    Reply listAdd(unsigned id, int bytes);
+    bool listHas(unsigned id) const;
+    bool group(int page, const std::vector<Listed>& want);
     void identify();
     void test();
     void press(const Want& w);
@@ -73,6 +78,10 @@ private:
     void filterTick();
     void valuesTick(int page);
     void valuesForget();
+    bool valueWanted(int i, int rows, bool gearbox, bool told, bool some) const;
+    int valueSize(int i) const;
+    void valueTake(int i, bool there, unsigned raw);
+    void valuesSum();
     bool gearboxThere();
     bool gearboxTells(unsigned id, unsigned& out);
     bool brief(uint32_t& told, unsigned char& times);
@@ -83,6 +92,11 @@ private:
     Want want_;
     const Engine* engine_;
     bool started_, plainRefused_;            // the first wish has been seen; the diesel wants its values asked for by list
+    bool grouped_;                           // for this turn list_ has the values
+    int listPage_, noGroup_, listBad_;       // noGroup_: a bit for each page whose values the unit does not take in one list; listBad_: answers of another length
+    uint32_t listMs_, retryMs_;              // the list in the unit was made then (0: it is not ours); what was refused was last tried again
+    std::vector<Listed> list_;
+    std::vector<unsigned> missing_;          // refused
     int lastWay_;
     uint32_t publishMs_;
     int rpmWay_, speedWay_;                  // 0 not known yet, 1 general question, 2 the unit's own value
@@ -92,11 +106,11 @@ private:
     int lastSince_, drops_;                  // regeneration: see filterTick
     bool burning_, blocked_;
     uint32_t hotMs_, doneMs_;
-    enum { kValues = 41 };
+    enum { kValues = 57 };
     uint32_t askedMs_[kValues], valuesMs_, quietMs_;      // the values of these pages: when each was asked for last, the page's last turn, no answer since
     bool refused_[kValues], brief_;                        // brief_: only what gets no answer goes into the log
-    uint32_t toldMs_[kValues + 1];                        // for brief(): each value, and the filter's round
-    unsigned char toldTimes_[kValues + 1];
+    uint32_t toldMs_[kValues + 5];                        // for brief(): each value, and each page's round from the filter's on
+    unsigned char toldTimes_[kValues + 5];
     int valuesPage_, boostNow_, boostWant_, outside_, cylinder_[6], learned_[6], excited_, load_, engineOil_, ownOil_;      // the gearbox oil as the engine unit and as the gearbox tells it
     int gearbox_;                                         // 0 not known, 1 one that we know, 2 another one
     uint32_t gearboxMs_;                                  // asked which one it is

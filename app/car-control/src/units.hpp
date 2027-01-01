@@ -72,10 +72,16 @@ inline const Engine* engineOf(uint32_t index) {
     return NULL;
 }
 inline bool isDiesel(int family) { return family == kDde7 || family == kDde8; }
-// Petrol engines with direct injection whose unit tells the values of the page Injection, all under the same numbers. Not the older ones: N52, N54, N74 and the first N63.
-inline bool tellsInjection(uint32_t index) {
+// Petrol engines whose unit tells the values of the pages Turbo, Injection and Battery, all under the same numbers. Not the older ones: N52, N54, N74 and the first N63.
+inline bool tellsPetrol(uint32_t index) {
     const Engine* e = engineOf(index);
     return e && !isDiesel(e->family) && (e->rpmId == 0x4807 || index == 0x0F1A20 || index == 0x0F1A10);
+}
+inline bool isFirstN55(uint32_t index) { return index == 0x0F13F0; }
+// The newer half of the DME 8: the one that counts engine speed in halves.
+inline bool isLateDme8(uint32_t index) {
+    const Engine* e = engineOf(index);
+    return e && e->family == kB48 && e->rpmPer == 2;
 }
 // The older half of the DDE 7: they give the boost pressure in smaller steps than the others.
 inline bool isEarlyDde7(uint32_t i) {

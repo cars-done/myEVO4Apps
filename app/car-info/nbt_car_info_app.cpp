@@ -124,10 +124,10 @@ typedef void (*OnErrorFn)(void*, unsigned, const void*);
 typedef void (*OnFinalizeFn)(void*);
 typedef void (*DtorFn)(void*);
 enum { kNoPage = 0, kMenu = 10, kDials = 11, kBars = 12, kUsePage = 13 };
-const unsigned kHandlerFocus = 1, kTickMs = 200, kEvUses = 10;
+const unsigned kHandlerFocus = 1, kTickMs = 100, kEvUses = 10;
 const unsigned kEngineRow = 44, kTorqueRow = 45;   // text models of the menu's two choices
 const int kNone = -100000;            // no value
-const int kPerTick = 24;              // changed pictures sent to iDrive in one tick
+const int kPerTick = 16;              // changed pictures sent to iDrive in one tick
 const uint32_t kQuietMs = 2000, kGoneMs = 8000, kAnswerMs = 1500, kProofMs = 5000;
 
 void* g_base[kVtblSlots + 2];
@@ -217,8 +217,8 @@ struct Feed {                 // one CDS property
     char last[160];               // the last text
 };
 enum { kFeedRpm, kFeedSpeed, kFeedNm, kFeedTemp, kFeedUse, kFeedInjected, kFeeds };
-Feed g_feed[kFeeds] = {{"engine.RPMSpeed", 200, 0, 0, 0, 0, 0, ""}, {"driving.speedActual", 200, 0, 0, 0, 0, 0, ""},
-                       {"engine.torque", 200, 0, 0, 0, 0, 0, ""}, {"engine.temperature", 1000, 0, 0, 0, 0, 0, ""},
+Feed g_feed[kFeeds] = {{"engine.RPMSpeed", 100, 0, 0, 0, 0, 0, ""}, {"driving.speedActual", 100, 0, 0, 0, 0, 0, ""},
+                       {"engine.torque", 100, 0, 0, 0, 0, 0, ""}, {"engine.temperature", 1000, 0, 0, 0, 0, 0, ""},
                        {"driving.averageConsumption", 1000, 0, 0, 0, 0, 0, ""}, {"engine.consumption", 1000, 0, 0, 0, 0, 0, ""}};
 int g_rpm = kNone, g_speed = kNone, g_nm = kNone, g_coolant = kNone, g_oil = kNone;
 int g_use10[2] = {kNone, kNone}, g_useUnit = 0;   // the averages times ten; 0: no unit that we know, else the place in kUseEnd + 1

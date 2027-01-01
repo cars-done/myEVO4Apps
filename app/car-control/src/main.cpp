@@ -309,9 +309,10 @@ int main(int argc, char** argv) {
         get(w);
         if (w.page != kPageNone && fresh(w.ms, nowMs())) seenMs = nowMs();
         if (!c.holding() && nowMs() - seenMs > 10000) break;
+        const uint32_t from = nowMs();
         c.tick(w);
         world.publish(c.status());
-        sleepMs(100);
+        sleepMs(nowMs() - from > 30 ? 20 : 100);      // a page that is asking goes on at once
     }
     c.stop();
     unlink(kStatusFile);

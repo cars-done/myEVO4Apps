@@ -19,11 +19,11 @@ If something is broken, use the form [**Bug report**](../../issues/new?template=
 
 | What | Why |
 |---|---|
-| The connection test | It passes with `NBTevo_E16382A`. Nobody knows yet about other software. A photo of the result answers it, also if it fails |
+| The connection test | It passes with `NBTevo_E16382A` and `NBTevo_E16202A`. Nobody knows yet about other software. A photo of the result answers it, also if it fails |
 | Vacuum flaps: N54, N55, N20, N63, S63, N74 | "Open" and "Close" may be the wrong way round |
 | MHD, BM3, MGFlasher | Not tried from a head unit. MGFlasher is the least certain |
-| Petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | Whether the values of Injection are right, and which show a dash |
-| Diesels: N47, N57, B37, B47, B57 | Whether the values of the five apps for diesels are right, and which show a dash |
+| Petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63 | Whether the values of Turbo, Injection and Battery are right, and which show a dash |
+| Diesels: N47, N57, B37, B47, B57 | Whether the values of the apps that only read are right, which show a dash, and whether they follow the car quickly |
 | Car Info | Which values arrive, how quickly, and whether the pictures are in their places |
 
 [How it works](app/docs/how-it-works.md) marks everything that is still **(open)**.

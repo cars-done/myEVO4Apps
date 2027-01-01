@@ -1,9 +1,9 @@
-MYEVO4APPS 0.4 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
+MYEVO4APPS 0.5 BETA: TEST PACKAGE FOR AN INSTALLATION BY HAND
 For the BMW NBT Evo with iDrive 4. Ten new entries in the menu "Vehicle information".
 
 PLEASE READ THIS FIRST
-  This is a beta. Earlier versions are car tested, also 0.3.2 beta, but not with every engine, tune and software. What is new in 0.4 was tested on a PC only.
-  Car Info and the apps for diesels (filter, Turbo, Injection, Battery, Gearbox oil) only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
+  This is a beta. Earlier versions are car tested, also 0.4 beta, but not with every engine, tune and software. What is new in 0.5 was tested on a PC only.
+  Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil only read. Snow and rain only draws on the screen. Exhaust flap, xDrive and Engine tuning can change something in the car.
   Do not test those three if you cannot do without the car, or if you cannot read and clear its fault memory.
   You need root access over SSH; this package does not open it. Use it at your own risk.
 
@@ -67,7 +67,7 @@ TEST 2: THE OTHER APPS, ONLY LOOKING (nothing is changed)
   2. "Vehicle information" has Exhaust flap, xDrive, Engine tuning, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. Open the first, engine running.
      What does its first line say after 10 seconds? Take a photo of every app: is a picture on the right in its place, and does it
      cover any text?
-  3. Press that first line: the connection test. Then Start. (In the apps for diesels it is the button at the side.) Which engine? Take a photo of the result.
+  3. Press that first line: the connection test. Then Start. (In the apps that only read it is the button at the side.) Which engine? Take a photo of the result.
   4. Diesel: open "Diesel particulate filter", "Turbo", "Injection", "Battery" and "Gearbox oil". Do the values make sense? Which show a dash?
      "Gearbox oil", on a drive: the passenger looks whether the converter clutch changes between open, slipping and locked.
      Petrol: open "Injection". Is lambda near its target?

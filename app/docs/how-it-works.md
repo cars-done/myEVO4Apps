@@ -54,19 +54,21 @@ iDrive menu: Snow and rain                      --> two small files in RAM --> n
 
 They come from iDrive's own data service. **(open)**: whether engine speed and torque arrive at all and how often, and whether the speed is in km/h in every car.
 
-- Fuel consumption: `driving.averageConsumption` has two averages and their unit (1 l/100 km, 2 and 3 mpg, 4 km/l). iDrive sends 4093 and more for "no value". In one car they arrive in l/100 km and are the same as in the instrument cluster. **(open)**: the other units.
-- `engine.consumption` is a whole number without a unit, and inside iDrive it has the name of an injected volume, so it may be a counter. It is not shown. The app writes the first 60 changes into its log, with engine speed and road speed beside them **(open)**.
+- Fuel consumption: `driving.averageConsumption` has two averages and their unit (1 l/100 km, 2 and 3 mpg, 4 km/l). iDrive sends 4093 and more for "no value". In two cars they arrive in l/100 km, and in one of them they were compared: the same as in the instrument cluster. **(open)**: the other units.
+- `engine.consumption` is a whole number without a unit, and inside iDrive it has the name of an injected volume. In one car it only counted up: at idle 330 to 400 each second, which would be 1.2 to 1.4 l/h if 1 is 1 mm³. It is not shown. The app writes the first 60 changes into its log, with engine speed and road speed beside them **(open)**.
 
 ## Values of the engine
 
-- Turbo, Injection, Battery and Gearbox oil ask the engine unit for one value at a time, always the one that is the most behind its time: boost and rail pressure come most often, a temperature every few seconds.
-- The gearbox is asked itself for its oil (`DA12`) and its converter clutch (`DA22`), if it is one of the five in `knownGearbox`. Without an answer it is asked again after 30 s, as it may be a manual one. Then the oil comes from the engine unit (`46F0`) **(open)**.
+- Most engine units are asked for one value at a time, always the one that is the most behind its time: boost and rail pressure come most often, a temperature every few seconds.
+- The gearbox is asked itself for its oil (`DA12`) and its converter clutch (`DA22`), if it is one of the five in `knownGearbox`. Without an answer it is asked again after 30 s, as it may be a manual one. Then the oil comes from the engine unit (`46F0`, petrol `4650`), except with the engines that `tellsPetrol` leaves out **(open)**.
 - Turbo speed is shown in thousands of rpm.
-- Injection with petrol engines: `tellsInjection` in `units.hpp` says which units. All have the same numbers and scales: rail pressure `58EF`, target `5837`, quantity `4522` (cylinder 1; not the first N55), fuel temperature `4AD5`,
-  lambda `5889`, target `5816`, correction now `5806` and learned `4A85`. With two banks it is the first one. The page is the same one: all names on it are one picture, and the app puts the one for petrol engines there **(open)**.
-- Older diesels refuse the plain question and want a reading list, which takes about 0.2 s for each value (seen in a car).
+- Petrol engines: `tellsPetrol` in `units.hpp` says which units tell the values of Turbo, Injection and Battery. All have the same numbers and nearly the same scales (`valueTake` and `valueSize` in `control.cpp`).
+  On Turbo the boost valve (`4AAB`) takes the place of the turbo speed. None of it was seen in a car yet **(open)**, above all the sign of the battery's current (`5852`), which is turned around as with diesels. Injection: rail pressure `58EF`, target `5837`, quantity `4522` (cylinder 1; not the first N55), fuel temperature `4AD5`,
+  lambda `5889`, target `5816`, correction now `5806` and learned `4A85`. With two banks it is the first one. The pages Turbo and Injection are the same ones: all names on them are one picture, and the app puts the one for petrol engines there **(open)**.
+- Older diesels refuse the plain question and want a reading list. With a new list for each value that takes three questions of 70 ms (seen in a car). So the list of a page is made once, value by value, and then read with one question (`group` in `control.cpp`).
+  It is made again every minute, after an answer of another length, and when the unit was silent. What the unit refuses is tried again every 30 s. If it does not take several values, the page goes on as before, one by one **(open)**: whether the units in cars take it. The log tells.
 - Boost is the pressure before the engine minus the air pressure outside. Without one of the two there is a dash.
-- The scale of a value can differ from unit to unit (`valuesTick` in `control.cpp`): boost on the older DDE 7, quantity and correction on the DDE 8. **(open)**: whether every scale is right in a car.
+- The scale of a value can differ from unit to unit (`valueTake` in `control.cpp`): boost on the older DDE 7, quantity and correction on the DDE 8. **(open)**: whether every scale is right in a car.
 - One unit is built into engines with four and with six cylinders. Cylinders 5 and 6 are hidden until one of them has a correction.
 - In one car every correction was 0. Then the learned ones (`5598` to `559D`) are asked for too, and shown if there are any **(open)**.
 - The current of the battery is turned around: the unit counts what flows out as plus (seen in a car).

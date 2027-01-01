@@ -6,7 +6,7 @@ pages, texts, pictures, manifest, and the app's table.
     make_control_pages.py FOLDER      NbtCarControl4.xml, .manifest, _ALL_Texts.zip, _ALL_Images.zip, car_control_pages.h
 
 The rows' texts are lists here; the app picks one by its place in the list, so their order is that of the enums in src/shared.hpp and
-src/units.hpp (checked below). All are in one plug-in, each with a <pluginApp> block of its own, as in BMW's SecurityMenu. The diesel's pages (VALUES) are made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
+src/units.hpp (checked below). All are in one plug-in, each with a <pluginApp> block of its own, as in BMW's SecurityMenu. The pages with values (VALUES) are made of pictures, with the tools of ../car-info/make_pages.py. The others are rows of
 text, two of them with a large picture beside them (art/, drawn by art/render.cpp); with split screen there is no room for it and it is away.
 """
 import glob
@@ -22,9 +22,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "car-info"))
 from make_pages import (A0, BLUE, DIM, INK, K, LANGS, LEFT, PANEL, PER, R, RED, RING, SECTORS, SWEEP, THICK, WIDTH, Book, Digits, Pic, SOFT, bar_drawer, centred, draw_sector, fits, gauge, glass, image_xml, number,
                         run, sector_box, write_zip)  # noqa: E402
 
-NAME, VERSION = "NbtCarControl4", "0.4 beta"
+NAME, VERSION = "NbtCarControl4", "0.5 beta"
 EVENT_1, EVENT_N = 1400, 10              # events for each connection test page: iDrive takes each about 11 times, so it opens 100 times until the next start
-VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # diesels only: pictures, no rows
+VALUES = ["Filter", "Turbo", "Injection", "Battery", "Gearbox"]      # pictures, no rows; the first one for diesels only
 APPS = ["Flap", "Drive", "Tune"] + VALUES    # each an entry; its page is hmiState 11 and on, its connection test 21 and on
 PAGES = APPS + ["Test" + app for app in APPS]
 WHYS = ["", "Working...", "Done", "No connection to the car", "Run the connection test first", "Not for this car", "No answer from the car",
@@ -74,8 +74,7 @@ for app in APPS:                             # the same page in each entry: a pa
 FILTER_WORDS = ["No values yet", "Soot is not being burned off now", "Soot is being burned off now: keep driving", "Burn-off completed", "The last burn-off was interrupted",
                 "The car does not allow a burn-off now", "This car has no diesel engine", "No connection to the car"]
 CLUTCH = ["\u2013", "open", "slipping", "locked"]      # no value, then as ClutchState
-INJECTION_WORDS = ["No values yet", "Values from the engine unit", "Not for this engine", "No connection to the car"]
-VALUE_WORDS = ["No values yet", "Values from the engine unit", "This car has no diesel engine", "No connection to the car"]
+VALUE_WORDS = ["No values yet", "Values from the engine unit", "Not for this engine", "No connection to the car"]
 
 
 def enum(file, first, last):
@@ -149,8 +148,8 @@ class Ground:
         i = self.book.models.index(entry % self.book.blank)
         pic = self.book.pic(self.pic)
         self.book.models[i] = entry % pic
-        if self.page == "Injection":
-            self.book.table("kInjectionGround", [self.model, pic, self.book.pic(self.petrol)])
+        if self.page in ("Turbo", "Injection"):
+            self.book.table("k%sGround" % self.page, [self.model, pic, self.book.pic(self.petrol)])
 
 
 def filter_page(book, digits):
@@ -221,30 +220,37 @@ def a_point(digits):
     return Pic(round(digits.w * .5), digits.h).text(round(digits.w * .5) / 2, digits.h * .5 + size * .35, ".", round(size), 600, INK, "ms", 88)
 
 
-def value_row(book, ground, page, name, y, label, unit, digits, whole, tenths=0, x=ROWS_AT, right=WIDTH, unit_room=50):
-    """label, number, unit; y: the middle"""
-    p = Pic(right - x, 40).text(0, 20, label, 23, 500, INK, "lm")
-    end = p.im.getbbox()[2]
-    ground.put(x, y - 20, p.text(right - x - unit_room + 7, 20, unit, 20, 500, SOFT, "lm") if unit else p)
+def value_row(book, ground, page, name, y, label, unit, digits, whole, tenths=0, x=ROWS_AT, right=WIDTH, unit_room=50, petrol=None):
+    """label, number, unit; y: the middle. petrol: label and unit for these engines"""
+    def names(label, unit):
+        p = Pic(right - x, 40).text(0, 20, label, 23, 500, INK, "lm")
+        end = p.im.getbbox()[2]
+        return p.text(right - x - unit_room + 7, 20, unit, 20, 500, SOFT, "lm") if unit else p, end
+    (usual, end), (other, other_end) = names(label, unit), names(*petrol) if petrol else (None, 0)
+    ground.put(x, y - 20, usual, other)
     left, _ = decimal(book, ground, page, "k%s" % name, digits, y, right - unit_room, whole, tenths)
-    assert x + end <= left, ("the number runs into its name", page, label, x + end, left)
+    assert x + max(end, other_end) <= left, ("the number runs into its name", page, label, x + end, x + other_end, left)
 
 
 def value_pages(book, digits):
     mid, low = Digits(book, "kMid", 56, 600, 88, False), Digits(book, "kLow", 31, 600, 92, False)
     foot = DIAL_AT + RING + 10
     for page in VALUES[1:]:
-        words(book, page, VALUE_WORDS[:1] + ["Values from the car"] + VALUE_WORDS[2:] if page == "Gearbox" else INJECTION_WORDS if page == "Injection" else VALUE_WORDS)
+        words(book, page, VALUE_WORDS[:1] + ["Values from the car"] + VALUE_WORDS[2:] if page == "Gearbox" else VALUE_WORDS)
     grounds = {page: Ground(book, page, DIAL_AT, foot + 34 - DIAL_AT) for page in VALUES[1:]}
-    small = lambda text, x=0: Pic(WIDTH - x, 30).text(0, 15, text, 20, 500, SOFT, "lm")
+
+    def small(text, x=0):
+        p = Pic(WIDTH - x, 30).text(0, 15, text, 20, 500, SOFT, "lm")
+        assert p.im.getbbox()[2] < WIDTH - x, ("cut off", text)
+        return p
     note = lambda page, y, text, x=0, petrol=None: grounds[page].put(x, y, small(text, x), petrol and small(petrol, x))
     rows = lambda n: [DIAL_AT + 26 + i * (RING - 40) / (n - 1) for i in range(n)]      # their middles, spread over the height of the dial
     page = "Turbo"
-    dial(book, grounds[page], page, 0, ["0", "0.5", "1", "1.5", "2", "2.5", "3"], "bar", "Boost", mid, 2, 2)
+    dial(book, grounds[page], page, 0, ["0", "0.5", "1", "1.5", "2", "2.5", "3"], "bar", "Boost", mid, 2, 2, petrol=["0", "0.5", "1", "1.5", "2"])
     for y, (name, label, unit, whole, tenths) in zip(rows(5), (("BoostWant", "Target", "bar", 2, 2), ("TurboRpm", "Speed x1000", "rpm", 3, 1), ("AirMass", "Air mass", "kg/h", 4, 0),
                                                                ("Intake", "Intake air", "\u00b0C", 3, 0), ("Cooled", "Cooled air", "\u00b0C", 3, 0))):
-        value_row(book, grounds[page], page, name, y, label, unit, digits, whole, tenths)
-    note(page, foot, "Speed: calculated by the car. Cooled air: after the intercooler")
+        value_row(book, grounds[page], page, name, y, label, unit, digits, whole, tenths, petrol=("Boost valve", "%") if name == "TurboRpm" else None)
+    note(page, foot, "Speed: calculated by the car. Cooled air: after the intercooler", 0, "Boost valve: how far it is driven. Cooled air: after intercooler")
     page = "Injection"
     dial(book, grounds[page], page, 0, ["0", "500", "1000", "1500", "2000", "2500"], "bar", "Rail pressure", mid, 4, 0, True, ["0", "100", "200", "300", "400"])
     for i, row in enumerate((("RailWant", "Target", "bar", 4), ("Quantity", "Quantity", "mg", 3, 1), ("FuelTemp", "Fuel temp.", "\u00b0C", 3))):

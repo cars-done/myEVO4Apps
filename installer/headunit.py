@@ -41,10 +41,10 @@ APPS = (App('info', 'Car Info', 'Engine speed, speed, torque, temperatures, cons
         App('drive', 'xDrive', 'All-wheel or rear-wheel drive. Engine lengthwise, automatic gearbox', CONTROL, 'Drive'),
         App('tune', 'Engine tuning', 'Change the map of an MHD, BM3 or MGFlasher tune already in the car', CONTROL, 'Tune'),
         App('filter', 'Diesel particulate filter', 'Diesels: soot, exhaust temperature, burn-offs. Only reads', CONTROL, 'Filter'),
-        App('turbo', 'Turbo', 'Diesels: boost and its target, turbo speed, air. Only reads', CONTROL, 'Turbo'),
+        App('turbo', 'Turbo', 'Diesel and petrol: boost and its target, air. Only reads', CONTROL, 'Turbo'),
         App('injection', 'Injection', 'Diesel and petrol: rail pressure, quantity, mixture. Only reads', CONTROL, 'Injection'),
-        App('battery', 'Battery', 'Diesels: voltage, current, alternator. Only reads', CONTROL, 'Battery'),
-        App('gearbox', 'Gearbox oil', 'Diesels: temperature, converter clutch. Only reads', CONTROL, 'Gearbox'),
+        App('battery', 'Battery', 'Diesel and petrol: voltage, current, alternator. Only reads', CONTROL, 'Battery'),
+        App('gearbox', 'Gearbox oil', 'Automatic gearbox: temperature, converter clutch. Only reads', CONTROL, 'Gearbox'),
         App('snow', 'Snow and rain', "Falls over iDrive's pages. Off until you switch it on in its own page", SNOW))
 KEYS = tuple(app.key for app in APPS)
 CHANGES = ('flap', 'drive', 'tune')         # can change something in the car

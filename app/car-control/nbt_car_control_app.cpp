@@ -118,8 +118,8 @@ typedef void (*OnErrorFn)(void*, unsigned, const void*);
 typedef void (*OnFinalizeFn)(void*);
 typedef void (*DtorFn)(void*);
 enum { kEntries = 8, kFirstState = 11, kFirstTest = 21 };       // hmiStates: the entries' own pages, and the connection test of each
-const unsigned kHandlerFocus = 1, kTickMs = 200, kEvUses = 10;
-const int kPerTick = 24;              // changed pictures sent to iDrive in one tick
+const unsigned kHandlerFocus = 1, kTickMs = 100, kEvUses = 10;
+const int kPerTick = 16;              // changed pictures sent to iDrive in one tick
 const uint32_t kProofMs = 5000, kConfirmMs = 6000, kStartMs = 5000;
 
 void* g_base[kVtblSlots + 2];
@@ -347,9 +347,9 @@ void drawFilter(const int* v) {
     showNumber(kAverageNumber, some ? v[sAverageKm] : kUnknown);
     showNumber(kCountNumber, some ? v[sCount] : kUnknown);
 }
-// The other pages for diesels, and Injection for most petrol engines too. Without a connection, or with another engine, none of the values counts.
-bool petrol() { return g_page == kPageInjection && g_status.v[sIndex] && tellsInjection(g_status.v[sIndex]); }
-bool fits() { return isDiesel(g_status.v[sEngine]) || petrol(); }
+// The other pages: for diesels and most petrol engines; the gearbox tells its own values, whatever the engine. Without a connection, or with another engine, none of the values counts.
+bool petrol() { return g_status.v[sIndex] && tellsPetrol(g_status.v[sIndex]); }
+bool fits() { return isDiesel(g_status.v[sEngine]) || petrol() || (g_page == kPageGearbox && g_status.v[sEngine] != kUnknownEngine); }
 int value(int field) { return alive() && g_status.v[sIndex] && fits() ? g_status.v[field] : kUnknown; }
 void drawWord(const unsigned short* word, int first, int last) {
     const int* v = g_status.v;
@@ -358,23 +358,29 @@ void drawWord(const unsigned short* word, int first, int last) {
     for (int i = first; i <= last; ++i) some = some || value(i) != kUnknown;
     show(word[0], word[1 + (way == 2 || way == 3 || way == 7 ? 3 : alive() && v[sIndex] && !fits() ? 2 : some ? 1 : 0)]);
 }
+// All names of a page are in the picture below its numbers; the diesel's is there from the start
+void drawGround(const unsigned short* ground, bool other) {
+    if (other || g_now[ground[0]]) show(ground[0], ground[other ? 2 : 1]);
+}
 int bar100(int mbar) { return mbar == kUnknown ? kUnknown : (mbar + (mbar < 0 ? -5 : 5)) / 10; }      // mbar to hundredths of a bar
 void drawTurbo() {
+    const bool other = petrol();                           // another scale, and the boost control instead of the turbo's speed
     drawWord(kTurboWord, sBoost, sCooled);
-    showGauge(kTurboRing, value(sBoost), 0, 3000);
+    drawGround(kTurboGround, other);
+    showGauge(kTurboRing, value(sBoost), 0, other ? 2000 : 3000);
     showDecimal(kTurboDial, kTurboDialPart, bar100(value(sBoost)));
     showDecimal(kBoostWant, kBoostWantPart, bar100(value(sBoostWant)));
     const int turns = value(sTurboRpm);                    // in thousands: the last digits of the whole number only flicker
-    showDecimal(kTurboRpm, kTurboRpmPart, turns == kUnknown ? kUnknown : (turns + 50) / 100);
+    showDecimal(kTurboRpm, kTurboRpmPart, other ? value(sBoostDrive10) : turns == kUnknown ? kUnknown : (turns + 50) / 100);
     showNumber(kAirMass, value(sAirMass));
     showNumber(kIntake, value(sIntake));
     showNumber(kCooled, value(sCooled));
 }
 void drawInjection() {
-    // Petrol: another scale, and lambda and its correction instead of the cylinders. All names are in the picture below the numbers; the diesel's is there from the start
+    // Petrol: another scale, and lambda and its correction instead of the cylinders
     const bool other = petrol();
     drawWord(kInjectionWord, sRail, sMixLearned100);
-    if (other || g_now[kInjectionGround[0]]) show(kInjectionGround[0], kInjectionGround[other ? 2 : 1]);
+    drawGround(kInjectionGround, other);
     showGauge(kInjectionRing, value(sRail), 0, other ? 400 : 2500);
     showNumber(kInjectionDial, value(sRail));
     showNumber(kRailWant, value(sRailWant));

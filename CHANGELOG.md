@@ -2,7 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.4 beta | Car tested in part: fuel consumption, turbo speed, outside and fuel temperature work in one car ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). No report yet on Injection with petrol engines and on the converter clutch |
+| 0.5 beta | Tested on a PC only. No report from a car yet |
+| 0.4 beta | Car tested in part: fuel consumption, turbo speed, outside and fuel temperature work in one car ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). In a second car, with petrol engine and other software, the connection test passes and the exhaust flap works ([discussion 9](https://github.com/cars-done/myEVO4Apps/discussions/9)). No report yet on Injection with petrol engines, and on the converter clutch while driving |
 | 0.3.2 beta | Car tested: all installed apps are in the menu and work ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)). A second car probably has it too, and all that was tried works there ([discussion 5](https://github.com/cars-done/myEVO4Apps/discussions/5)) |
 | 0.3.1 beta | No report on this version itself. With six or more of the eight apps that talk with the car, they may be missing in the menu: 0.3.2 is for that |
 | 0.3 beta | Tested in a car, with the faults that 0.3.1 is for ([discussion 6](https://github.com/cars-done/myEVO4Apps/discussions/6)). In a second car the five apps for diesels were not in the menu, because together they are too large for iDrive ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
@@ -11,6 +12,14 @@
 | 0.2.1 beta | One report from a car, with the faults that 0.2.2 is for ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.2 beta | Car tested |
 | 0.1 beta | Car tested |
+
+## 0.5 beta
+
+Tested on a PC only so far, not in a car.
+
+- **Turbo** and **Battery** now also work with petrol engines: B38, B48, B58, N13, N20, N55, S55, later N63 and S63. With petrol, Turbo shows how far the boost valve is driven instead of the turbo speed, which these engines do not tell. Some values are missing on some of them, such as the air after the intercooler on the first N55, N13, S55, N63 and S63
+- **Gearbox oil** now works with every engine that the app knows, if the car has an automatic gearbox that it knows. The gearbox tells its temperature and its converter clutch itself
+- **The numbers follow the car faster.** Older diesels such as the N47, N57 and B47 in the F-series were asked three questions for each value, and only about three values arrived in a second. Now all values of a page go into one list in the engine unit, and one question reads them all: up to about ten times a second. A unit that does not take such a list is asked as before. With all other engines the pause between two questions is shorter. The pages, Car Info too, are drawn ten times a second instead of five
 
 ## 0.4 beta
 

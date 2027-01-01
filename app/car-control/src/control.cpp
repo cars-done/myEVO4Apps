@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #include "control.hpp"
+#include <algorithm>
 #include <stdarg.h>
 
 namespace control {
@@ -27,7 +28,7 @@ bool mayStay(int why) { return why == kNoAnswer || why == kNoConnection || why =
 }  // namespace
 
 Control::Control(Link& link, World& world)
-    : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
+    : link_(link), world_(world), engine_(NULL), started_(false), plainRefused_(false), grouped_(false), listPage_(kPageNone), noGroup_(0), listBad_(0), listMs_(0), retryMs_(0), lastWay_(kConnecting), publishMs_(0), rpmWay_(0), speedWay_(0), silentMs_(0), identifyMs_(0),
       driveMs_(0), tuneMs_(0), soundMs_(0), filterMs_(0), slowMs_(0), switch_(0), lastSince_(kUnknown), drops_(0), burning_(false), blocked_(false), hotMs_(0), doneMs_(0),
       valuesMs_(0), quietMs_(0), valuesPage_(kPageNone), gearbox_(0), gearboxMs_(0), six_(false) {
     memset(&flap_, 0, sizeof flap_);
@@ -102,18 +103,81 @@ bool Control::index(uint8_t unit, uint32_t& out, Reply* why) {
 // ---- engine speed and road speed ----
 // A diesel answers a plain question for a value with a refusal, but puts it into a list of the asker's: empty it, add the value, read it.
 bool Control::listed(unsigned id, size_t n, unsigned& out) {
+    if (grouped_) {                                        // this turn's list has it, or the unit does not know it
+        for (size_t i = 0; i < list_.size(); ++i) if (list_[i].id == id) { out = list_[i].raw; return true; }
+        return false;
+    }
     if (!plainRefused_) {
         const Reply r = read(kEngineUnit, id);
         if (r.ok(3 + n)) { out = be(r.d, 3, n); return true; }
         if (r.kind != Reply::kRefusal || r.code != 0x31 || !engine_ || engine_->family != kDde7) return false;
         plainRefused_ = true;
     }
-    if (ask(kEngineUnit, bytes(4, 0x2C, 3, 0xF3, 3), kReadMs).kind == Reply::kSilent) return false;      // a refusal: it was empty
-    if (ask(kEngineUnit, bytes(8, 0x2C, 1, 0xF3, 3, id >> 8, id & 0xFF, 1, (int)n), kReadMs).kind != Reply::kOk) return false;
+    if (listClear().kind == Reply::kSilent || listAdd(id, (int)n).kind != Reply::kOk) return false;
     const Reply r = read(kEngineUnit, 0xF303);
     if (!r.ok(3 + n)) return false;
     out = be(r.d, 3, n);
     return true;
+}
+// That takes three questions for each value, 0.2 s. So all values of a page go into one list, which the unit keeps, and then one question reads them all.
+// The list is made with the same questions, one value after the other. Not seen in a car yet: a unit that does not take it is asked as before, one by one.
+Reply Control::listClear() { listMs_ = 0; return ask(kEngineUnit, bytes(4, 0x2C, 3, 0xF3, 3), kReadMs); }      // a refusal: it was empty
+Reply Control::listAdd(unsigned id, int n) { return ask(kEngineUnit, bytes(8, 0x2C, 1, 0xF3, 3, id >> 8, id & 0xFF, 1, n), kReadMs); }
+bool Control::listHas(unsigned id) const {
+    for (size_t i = 0; i < list_.size(); ++i) if (list_[i].id == id) return true;
+    for (size_t i = 0; i < missing_.size(); ++i) if (missing_[i] == id) return true;
+    return false;
+}
+bool Control::group(int page, const std::vector<Listed>& want) {
+    grouped_ = false;
+    if (!plainRefused_ || noGroup_ >> page & 1 || want.empty()) return false;
+    if (page != listPage_) { listPage_ = page; listBad_ = 0; listMs_ = retryMs_ = 0; missing_.clear(); }
+    bool again = !listMs_ || world_.now() - listMs_ > 60000u;      // now and then anew: another tester may have changed it
+    for (int round = 0; round < 3; ++round) {
+        if (again) { list_.clear(); if (listClear().kind == Reply::kSilent) return false; }
+        again = false;
+        std::vector<Listed> refused;
+        for (size_t i = 0; i < want.size(); ++i) {
+            if (listHas(want[i].id)) continue;
+            const Reply r = listAdd(want[i].id, want[i].bytes);
+            if (r.kind == Reply::kSilent || r.kind == Reply::kNotSent) { listMs_ = 0; return false; }
+            if (r.kind == Reply::kOk) list_.push_back(want[i]);
+            else if (list_.empty()) missing_.push_back(want[i].id);
+            else refused.push_back(want[i]);
+        }
+        for (size_t i = 0; i < refused.size(); ++i) {      // does the unit not know this value, or does it only not want it in a longer list?
+            if (listClear().kind == Reply::kSilent) return false;
+            const Reply r = listAdd(refused[i].id, refused[i].bytes);
+            if (r.kind == Reply::kSilent || r.kind == Reply::kNotSent) return false;
+            if (r.kind == Reply::kOk) { noGroup_ |= 1 << page; world_.log("the unit does not take this page's values in one list: one by one"); return false; }
+            missing_.push_back(refused[i].id);
+            again = true;
+        }
+        if (!again) break;
+    }
+    if (list_.empty()) return false;
+    if (missing_.empty()) retryMs_ = 0;
+    else if (!retryMs_) retryMs_ = mark(world_.now());
+    else if (due(retryMs_, 30000))                         // what was refused once more, at the list's end
+        for (size_t i = 0; i < want.size(); ++i) {
+            const std::vector<unsigned>::iterator m = std::find(missing_.begin(), missing_.end(), want[i].id);
+            if (m == missing_.end()) continue;
+            const Reply r = listAdd(want[i].id, want[i].bytes);
+            if (r.kind == Reply::kSilent) { listMs_ = 0; return false; }
+            if (r.kind == Reply::kOk) { missing_.erase(m); list_.push_back(want[i]); }
+        }
+    if (!listMs_) listMs_ = mark(world_.now());
+    const Reply r = read(kEngineUnit, 0xF303);
+    size_t size = 0, at = 3;
+    for (size_t i = 0; i < list_.size(); ++i) size += list_[i].bytes;
+    if (!r.ok(3 + size)) {
+        listMs_ = 0;
+        if (r.kind != Reply::kSilent && r.kind != Reply::kNotSent && ++listBad_ >= 2) { noGroup_ |= 1 << page; world_.log("the unit's list is not as it was made: one by one"); }
+        return false;
+    }
+    listBad_ = 0;
+    for (size_t i = 0; i < list_.size(); at += list_[i++].bytes) list_[i].raw = be(r.d, at, list_[i].bytes);
+    return grouped_ = true;
 }
 int Control::general(uint8_t pid, unsigned id, unsigned per, int& way) {
     if (way != 2) {
@@ -532,11 +596,15 @@ bool Control::brief(uint32_t& told, unsigned char& times) {
 // Burning: while the engine unit says so (bit 1 of its mode), and as long as the gas is still 450 degrees or hotter. It was completed when the
 // distance since the last one starts again from the beginning (seen twice); without that, 3 min below 450 degrees is an interruption.
 void Control::filterTick() {
-    if (!due(filterMs_, 1500)) return;
+    if (!due(filterMs_, !plainRefused_ ? 1000 : noGroup_ >> kPageFilter & 1 ? 1500 : 500)) return;
     struct Brief { bool& b; Brief(bool& x, bool on) : b(x) { b = on; } ~Brief() { b = false; } } quietly(brief_, brief(toldMs_[kValues], toldTimes_[kValues]));
     unsigned v;
-    const uint32_t now = world_.now();
-    if (!listed(0x467E, 4, v)) {
+    const uint32_t now = world_.now(), before = silentMs_;
+    static const struct { unsigned id; int bytes; } kAll[] = {{0x467E, 4}, {0x44BE, 2}, {0x44EF, 2}, {0x44F8, 2}, {0x44BF, 4}, {0x44C7, 2}, {0x44B8, 2}, {0x44C2, 1}};
+    std::vector<Listed> all;
+    for (int i = 0; i < 8; ++i) all.push_back(Listed(kAll[i].id, kAll[i].bytes));
+    group(kPageFilter, all);
+    if (silentMs_ != before || !listed(0x467E, 4, v)) {
         st_.v[sFilter] = kFilterUnknown;
         for (int i = sSoot10; i <= sCount; ++i) st_.v[i] = kUnknown;
         slowMs_ = 0;
@@ -597,9 +665,11 @@ bool Control::gearboxTells(unsigned id, unsigned& out) {
     return true;
 }
 
-// ---- turbo, injection, battery, gearbox oil: only read, diesels only; injection for petrol engines too ----
-// One value at a time, the one that is the most behind its time, so that boost moves while a temperature waits. The scales are those of BMW's descriptions.
+// ---- turbo, injection, battery, gearbox oil: only read. Diesels and most petrol engines; gearbox oil with every engine, from the gearbox ----
+// A diesel that wants a list: all values of the page at once (group). Else one at a time, the one that is the most behind its time, so that boost moves
+// while a temperature waits. The scales are those of BMW's descriptions.
 void Control::valuesForget() {
+    listMs_ = 0;
     memset(askedMs_, 0, sizeof askedMs_);
     memset(refused_, 0, sizeof refused_);
     quietMs_ = 0;
@@ -607,76 +677,60 @@ void Control::valuesForget() {
     for (int i = 0; i < 6; ++i) cylinder_[i] = learned_[i] = kUnknown;
     for (int i = sBoost; i <= sClutch; ++i) st_.v[i] = kUnknown;
 }
-void Control::valuesTick(int page) {
-    enum { kOutside = -1, kNow = -2, kWanted = -3, kExcited = -4, kRawLoad = -5, kEngineOil = -6, kOwnOil = -7, kLearned = -20, kPetrol = 100 };       // fields that are not shown as they are; kLearned and the five after it. kPetrol: a page
-    static const struct { int page, field; unsigned id; int bytes; double per, plus; uint32_t every; } k[kValues] = {
-        {kPageTurbo, kOutside, 0x4CF0, 2, .03051804, 0, 60000}, {kPageTurbo, kNow, 0x4841, 2, .15259022, 0, 400}, {kPageTurbo, kWanted, 0x42C8, 2, .09155413, 0, 800},
-        {kPageTurbo, sTurboRpm, 0x4D67, 2, 3.81475547, 0, 1200}, {kPageTurbo, sAirMass, 0x47DC, 2, .1, 0, 1200}, {kPageTurbo, sIntake, 0x4846, 2, .1, -273.14, 5000},
-        {kPageTurbo, sCooled, 0x4843, 2, .01, -100, 3000},
-        {kPageInjection, sRail, 0x4748, 2, .04577707, 0, 600}, {kPageInjection, sRailWant, 0x4715, 2, .04577707, 0, 1200}, {kPageInjection, sQuantity10, 0x45D4, 2, .030518044, -1000, 1200},
-        {kPageInjection, sFuelTemp, 0x4459, 2, .01, -50, 5000},
-        {kPageInjection, sCylinder100, 0x5570, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 1, 0x5571, 2, .30518044, -10000, 2500},
-        {kPageInjection, sCylinder100 + 2, 0x5572, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 3, 0x5573, 2, .30518044, -10000, 2500},
-        {kPageInjection, sCylinder100 + 4, 0x5574, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 5, 0x5575, 2, .30518044, -10000, 2500},
-        {kPageInjection, kLearned, 0x5598, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 1, 0x5599, 2, .15259022, -5000, 4000},
-        {kPageInjection, kLearned + 2, 0x559A, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 3, 0x559B, 2, .15259022, -5000, 4000},
-        {kPageInjection, kLearned + 4, 0x559C, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 5, 0x559D, 2, .15259022, -5000, 4000},
-        {kPetrol, sRail, 0x58EF, 2, .005, 0, 600}, {kPetrol, sRailWant, 0x5837, 2, .005, 0, 1200}, {kPetrol, sQuantity10, 0x4522, 2, .2119478, 0, 1200},
-        {kPetrol, sFuelTemp, 0x4AD5, 1, .75, -48, 5000}, {kPetrol, sLambda100, 0x5889, 2, .0244140625, 0, 800}, {kPetrol, sLambdaWant100, 0x5816, 2, .0244140625, 0, 1200},
-        {kPetrol, sMix100, 0x5806, 2, .30517578, -10000, 1200}, {kPetrol, sMixLearned100, 0x4A85, 2, .30517578, -10000, 5000},
-        {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 1000}, {kPageBattery, sAmpere10, 0x4286, 2, -.8, 2000, 1000}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
-        {kPageBattery, sOutsideTemp, 0x50A6, 2, .1, -273.14, 10000},
-        {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 1500}, {kPageBattery, kExcited, 0x5356, 2, .005, 0, 1500}, {kPageBattery, kRawLoad, 0x425A, 2, .0030518, 0, 1500},
-        {kPageGearbox, kEngineOil, 0x46F0, 1, 1, -40, 2000}, {kPageGearbox, kOwnOil, 0xDA12, 2, 1, -48, 2000}, {kPageGearbox, sClutch, 0xDA22, 2, 1, 0, 400}};
-    const uint32_t now = world_.now();
-    if (page != valuesPage_ || now - valuesMs_ > (uint32_t)kFreshMs) valuesForget();      // what was shown long ago is not now
-    valuesPage_ = page;
-    valuesMs_ = mark(now);
-    if (quietMs_ && now - quietMs_ < 1500) return;
-    // The car of issue 3 kept every correction at 0: then the learned ones are asked for too, and shown if there are any. What says nothing is asked for less often
-    bool told = true, some = false;
-    for (int i = 0; i < kValues; ++i)
-        if (k[i].field >= sCylinder100 && k[i].field <= sCylinderLast) {
-            told = told && askedMs_[i];
-            some = some || (cylinder_[k[i].field - sCylinder100] != kUnknown && cylinder_[k[i].field - sCylinder100]);
-        }
-    const bool gearbox = page == kPageGearbox && gearboxThere();
-    const int rows = page == kPageInjection && !isDiesel(engine_->family) ? (int)kPetrol : page;
-    int next = -1;
-    double most = 1;
-    for (int i = 0; i < kValues && most < 1e9; ++i) {
-        if (k[i].page != rows) continue;
-        const int f = k[i].field, cylinder = f >= sCylinder100 && f <= sCylinderLast ? f - sCylinder100 : f >= kLearned && f < kLearned + 6 ? f - kLearned : -1;
-        if (cylinder >= 0 && f < 0 && (!told || some)) continue;
-        if (f == kRawLoad && excited_ != kUnknown) continue;       // the other one is the better
-        if (f == kEngineOil ? ownOil_ != kUnknown : (f == kOwnOil || f == sClutch) && !gearbox) continue;
-        const uint32_t every = refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && f >= 0 && told && !some ? 10000 : k[i].every;
-        const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / every : 1e9;
-        if (late >= most) { most = late; next = i; }
-    }
-    if (next < 0) return;
-    const int field = k[next].field;
-    askedMs_[next] = mark(now);
-    double per = k[next].per, plus = k[next].plus;
+enum { kOutside = -1, kNow = -2, kWanted = -3, kExcited = -4, kRawLoad = -5, kEngineOil = -6, kOwnOil = -7, kLearned = -20, kPetrol = 100 };       // fields that are not shown as they are; kLearned and the five after it. kPetrol: added to a page, its rows for petrol engines
+static const struct Row { int page, field; unsigned id; int bytes; double per, plus; uint32_t every; } kRow[] = {
+    {kPageTurbo, kOutside, 0x4CF0, 2, .03051804, 0, 60000}, {kPageTurbo, kNow, 0x4841, 2, .15259022, 0, 200}, {kPageTurbo, kWanted, 0x42C8, 2, .09155413, 0, 500},
+    {kPageTurbo, sTurboRpm, 0x4D67, 2, 3.81475547, 0, 600}, {kPageTurbo, sAirMass, 0x47DC, 2, .1, 0, 600}, {kPageTurbo, sIntake, 0x4846, 2, .1, -273.14, 5000},
+    {kPageTurbo, sCooled, 0x4843, 2, .01, -100, 3000},
+    {kPageInjection, sRail, 0x4748, 2, .04577707, 0, 300}, {kPageInjection, sRailWant, 0x4715, 2, .04577707, 0, 800}, {kPageInjection, sQuantity10, 0x45D4, 2, .030518044, -1000, 600},
+    {kPageInjection, sFuelTemp, 0x4459, 2, .01, -50, 5000},
+    {kPageInjection, sCylinder100, 0x5570, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 1, 0x5571, 2, .30518044, -10000, 2500},
+    {kPageInjection, sCylinder100 + 2, 0x5572, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 3, 0x5573, 2, .30518044, -10000, 2500},
+    {kPageInjection, sCylinder100 + 4, 0x5574, 2, .30518044, -10000, 2500}, {kPageInjection, sCylinder100 + 5, 0x5575, 2, .30518044, -10000, 2500},
+    {kPageInjection, kLearned, 0x5598, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 1, 0x5599, 2, .15259022, -5000, 4000},
+    {kPageInjection, kLearned + 2, 0x559A, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 3, 0x559B, 2, .15259022, -5000, 4000},
+    {kPageInjection, kLearned + 4, 0x559C, 2, .15259022, -5000, 4000}, {kPageInjection, kLearned + 5, 0x559D, 2, .15259022, -5000, 4000},
+    {kPetrol + kPageInjection, sRail, 0x58EF, 2, .005, 0, 300}, {kPetrol + kPageInjection, sRailWant, 0x5837, 2, .005, 0, 800}, {kPetrol + kPageInjection, sQuantity10, 0x4522, 2, .2119478, 0, 600},
+    {kPetrol + kPageInjection, sFuelTemp, 0x4AD5, 1, .75, -48, 5000}, {kPetrol + kPageInjection, sLambda100, 0x5889, 2, .0244140625, 0, 400}, {kPetrol + kPageInjection, sLambdaWant100, 0x5816, 2, .0244140625, 0, 1200},
+    {kPetrol + kPageInjection, sMix100, 0x5806, 2, .30517578, -10000, 800}, {kPetrol + kPageInjection, sMixLearned100, 0x4A85, 2, .30517578, -10000, 5000},
+    {kPageBattery, sVolt10, 0x428D, 2, .0025, 60, 600}, {kPageBattery, sAmpere10, 0x4286, 2, -.8, 2000, 400}, {kPageBattery, sBatteryTemp, 0x428C, 2, .00923705, -50, 10000},
+    {kPageBattery, sOutsideTemp, 0x50A6, 2, .1, -273.14, 10000},
+    {kPageBattery, sAlternator, 0x4290, 1, 1, 0, 800}, {kPageBattery, kExcited, 0x5356, 2, .005, 0, 1000}, {kPageBattery, kRawLoad, 0x425A, 2, .0030518, 0, 1500},
+    {kPageGearbox, kEngineOil, 0x46F0, 1, 1, -40, 2000}, {kPageGearbox, kOwnOil, 0xDA12, 2, 1, -48, 2000}, {kPageGearbox, sClutch, 0xDA22, 2, 1, 0, 400},
+    {kPetrol + kPageTurbo, kOutside, 0x4201, 2, .0390625, 0, 60000}, {kPetrol + kPageTurbo, kNow, 0x4205, 2, .078125, 0, 200}, {kPetrol + kPageTurbo, kWanted, 0x4AB0, 2, .0390625, 0, 500},
+    {kPetrol + kPageTurbo, sBoostDrive10, 0x4AAB, 2, .0152587890625, 0, 600}, {kPetrol + kPageTurbo, sAirMass, 0x4ABC, 2, .1, 0, 600}, {kPetrol + kPageTurbo, sIntake, 0x580F, 1, .75, -48, 5000},
+    {kPetrol + kPageTurbo, sCooled, 0x59D4, 2, .0234375, -273.15, 3000},
+    {kPetrol + kPageBattery, sVolt10, 0x5853, 2, .01, 0, 600}, {kPetrol + kPageBattery, sAmpere10, 0x5852, 2, -.2, 2000, 400}, {kPetrol + kPageBattery, sBatteryTemp, 0x5854, 1, .75, -48, 10000},
+    {kPetrol + kPageBattery, sOutsideTemp, 0x5817, 1, .75, -48, 10000}, {kPetrol + kPageBattery, sAlternator, 0x4604, 2, .125, 0, 800}, {kPetrol + kPageBattery, kExcited, 0x5887, 2, .005, 0, 1000},
+    {kPetrol + kPageGearbox, kEngineOil, 0x4650, 1, .75, -48, 2000}, {kPetrol + kPageGearbox, kOwnOil, 0xDA12, 2, 1, -48, 2000}, {kPetrol + kPageGearbox, sClutch, 0xDA22, 2, 1, 0, 400}};
+
+// Is this row one to ask for now? told: every cylinder has had its turn; some: one of them was not 0
+bool Control::valueWanted(int i, int rows, bool gearbox, bool told, bool some) const {
+    if (kRow[i].page != rows) return false;
+    const int f = kRow[i].field;
+    if (f >= kLearned && f < kLearned + 6 && (!told || some)) return false;
+    if (f == kRawLoad && excited_ != kUnknown) return false;       // the other one is the better
+    if (f == kEngineOil && rows > kPetrol && !tellsPetrol(engine_->index)) return false;      // an older engine: only the gearbox itself is asked
+    if (f == sAlternator && isFirstN55(engine_->index)) return false;      // without a unit there
+    return f == kEngineOil ? ownOil_ == kUnknown : (f != kOwnOil && f != sClutch) || gearbox;
+}
+int Control::valueSize(int i) const {
+    return kRow[i].field == sOutsideTemp && isLateDme8(engine_->index) ? 2 : kRow[i].field == kExcited && isFirstN55(engine_->index) ? 1 : kRow[i].bytes;
+}
+void Control::valueTake(int i, bool there, unsigned raw) {
+    const int field = kRow[i].field, size = valueSize(i);
+    double per = kRow[i].per, plus = kRow[i].plus;
+    if (field == sOutsideTemp && isLateDme8(engine_->index)) { per = .1; plus = -273.14; }
+    if (field == kExcited && isFirstN55(engine_->index)) per = .390625;
     if (field == kNow && isEarlyDde7(engine_->index)) per = .09155413;
     if (engine_->family == kDde8 && field == sQuantity10) { per = .1; plus = -3276.7; }
     if (engine_->family == kDde8 && ((field >= sCylinder100 && field <= sCylinderLast) || (field >= kLearned && field < kLearned + 6))) { per = 1; plus = -32767; }
-    const uint32_t before = silentMs_;
-    unsigned raw = 0;
-    brief_ = brief(toldMs_[next], toldTimes_[next]);
-    const bool fromGearbox = field == kOwnOil || field == sClutch;
-    const bool there = fromGearbox ? gearboxTells(k[next].id, raw) : listed(k[next].id, k[next].bytes, raw);
-    brief_ = false;
-    valuesMs_ = mark(world_.now());
-    if (!there && silentMs_ != before && !fromGearbox) {                   // the unit has gone: nothing of this page is true any more
-        valuesForget();
-        quietMs_ = mark(world_.now());
-        return;
-    }
-    refused_[next] = !there;
+    refused_[i] = !there;
     int value = kUnknown;                                  // all bits set, or the lowest end of a scale that begins elsewhere than at 0 (-273 degrees, 6 V): no value
-    if (there && raw != (k[next].bytes == 1 ? 0xFFu : 0xFFFFu) && (raw || !plus)) {
-        const double x = raw * per + plus;
+    const bool isSigned = field == sAlternator && kRow[i].page > kPetrol;            // its ends are no values then, and FFFF is a little below 0
+    const bool none = isSigned ? raw == 0x7FFF || raw == 0x8000 : raw == (size == 1 ? 0xFFu : 0xFFFFu);
+    if (there && !none && (raw || !(plus || field == kOutside || field == kNow || field == kWanted || field == sVolt10))) {      // no air and no voltage at all: no value either
+        const double x = (isSigned ? (double)(int16_t)raw : (double)raw) * per + plus;
         value = (int)(x < 0 ? x - .5 : x + .5);
     }
     if (field == kOutside) outside_ = value;
@@ -690,7 +744,9 @@ void Control::valuesTick(int page) {
     else if (field >= sCylinder100 && field <= sCylinderLast) cylinder_[field - sCylinder100] = value;
     else if (field >= kLearned && field < kLearned + 6) learned_[field - kLearned] = value;
     else st_.v[field] = value;
-    if (fromGearbox && gearbox_ != 1) ownOil_ = st_.v[sClutch] = kUnknown;      // it has gone
+}
+void Control::valuesSum() {
+    if (gearbox_ != 1) ownOil_ = st_.v[sClutch] = kUnknown;      // it has gone
     if (ownOil_ != kUnknown) engineOil_ = kUnknown;        // no longer asked for
     st_.v[sGearboxOil] = ownOil_ != kUnknown ? ownOil_ : engineOil_;
     st_.v[sBoost] = boostNow_ == kUnknown || outside_ == kUnknown ? kUnknown : boostNow_ - outside_;
@@ -707,6 +763,69 @@ void Control::valuesTick(int page) {
     // An alternator that gives current is not without load: 0 is no value then (issue 3)
     const int load = excited_ != kUnknown ? excited_ : load_;
     st_.v[sLoad] = !load && st_.v[sAlternator] > 5 ? (int)kUnknown : load;
+}
+void Control::valuesTick(int page) {
+    (void)sizeof(char[sizeof kRow / sizeof kRow[0] == kValues ? 1 : -1]);
+    const uint32_t now = world_.now();
+    if (page != valuesPage_ || now - valuesMs_ > (uint32_t)kFreshMs) valuesForget();      // what was shown long ago is not now
+    valuesPage_ = page;
+    valuesMs_ = mark(now);
+    if (quietMs_ && now - quietMs_ < 1500) return;
+    // The car of issue 3 kept every correction at 0: then the learned ones are asked for too, and shown if there are any. What says nothing is asked for less often
+    bool told = true, some = false;
+    for (int i = 0; i < kValues; ++i)
+        if (kRow[i].field >= sCylinder100 && kRow[i].field <= sCylinderLast) {
+            told = told && askedMs_[i];
+            some = some || (cylinder_[kRow[i].field - sCylinder100] != kUnknown && cylinder_[kRow[i].field - sCylinder100]);
+        }
+    const bool gearbox = page == kPageGearbox && gearboxThere();
+    const int rows = isDiesel(engine_->family) ? page : kPetrol + page;
+    const uint32_t before = silentMs_;
+    if (page != kPageGearbox) {
+        std::vector<Listed> all;
+        for (int i = 0; i < kValues; ++i) if (valueWanted(i, rows, gearbox, told, some)) all.push_back(Listed(kRow[i].id, valueSize(i)));
+        brief_ = brief(toldMs_[kValues + page - kPageFilter], toldTimes_[kValues + page - kPageFilter]);
+        group(page, all);
+        brief_ = false;
+        valuesMs_ = mark(world_.now());
+        if (silentMs_ != before) { valuesForget(); quietMs_ = mark(world_.now()); return; }
+        if (grouped_) {
+            for (int i = 0; i < kValues; ++i) {
+                if (!valueWanted(i, rows, gearbox, told, some)) continue;
+                unsigned raw = 0;
+                const bool there = listed(kRow[i].id, valueSize(i), raw);
+                askedMs_[i] = mark(now);
+                valueTake(i, there, raw);
+            }
+            valuesSum();
+            return;
+        }
+    }
+    int next = -1;
+    double most = 1;
+    for (int i = 0; i < kValues && most < 1e9; ++i) {
+        if (!valueWanted(i, rows, gearbox, told, some)) continue;
+        const int f = kRow[i].field, cylinder = f >= sCylinder100 && f <= sCylinderLast ? f - sCylinder100 : -1;
+        const uint32_t every = refused_[i] ? 30000 : cylinder > 3 && !six_ && askedMs_[i] ? 20000 : cylinder >= 0 && told && !some ? 10000 : kRow[i].every;
+        const double late = askedMs_[i] ? (double)(now - askedMs_[i]) / every : 1e9;
+        if (late >= most) { most = late; next = i; }
+    }
+    if (next < 0) return;
+    const int field = kRow[next].field;
+    askedMs_[next] = mark(now);
+    unsigned raw = 0;
+    brief_ = brief(toldMs_[next], toldTimes_[next]);
+    const bool fromGearbox = field == kOwnOil || field == sClutch;
+    const bool there = fromGearbox ? gearboxTells(kRow[next].id, raw) : listed(kRow[next].id, valueSize(next), raw);
+    brief_ = false;
+    valuesMs_ = mark(world_.now());
+    if (!there && silentMs_ != before && !fromGearbox) {                   // the unit has gone: nothing of this page is true any more
+        valuesForget();
+        quietMs_ = mark(world_.now());
+        return;
+    }
+    valueTake(next, there, raw);
+    valuesSum();
 }
 
 // ---- the page's wishes ----
@@ -757,6 +876,7 @@ void Control::press(const Want& w) {
     }
 }
 void Control::tick(const Want& w) {
+    grouped_ = false;
     const uint32_t now = world_.now();
     const bool shown = w.page != kPageNone && fresh(w.ms, now);
     if (shown && w.tune != want_.tune) {                   // what another tune told is not this one's
@@ -782,7 +902,7 @@ void Control::tick(const Want& w) {
         }
         if (w.page == kPageTune) tuneTick();
         if (w.page == kPageFilter && isDiesel(engine_->family)) filterTick();
-        if (w.page >= kPageTurbo && w.page <= kPageGearbox && (isDiesel(engine_->family) || (w.page == kPageInjection && tellsInjection(engine_->index)))) valuesTick(w.page);
+        if (w.page >= kPageTurbo && w.page <= kPageGearbox && (isDiesel(engine_->family) || w.page == kPageGearbox || tellsPetrol(engine_->index))) valuesTick(w.page);
     }
 }
 void Control::stop() { if (holding() || flap_.owed) flapBack(kFine); }

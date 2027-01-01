@@ -1,6 +1,6 @@
 # What to try in a car
 
-**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: Injection with petrol engines (C5) and the converter clutch (C7). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
+**It is car tested up to 0.4 beta:** [reports from owners](README.md#reports). Not seen in a car yet: what is new in 0.5 beta, Turbo, Injection and Battery with petrol engines (C3, C5, C6), and the converter clutch while driving (C7). The logs of a drive with the fuel consumption page open (A5) are also still missing. There are no reports for every step, engine and software yet, so yours is welcome, good or bad.
 
 Outdoors, standing, gear in P, parking brake on, for everything that does not need a drive. On a drive the passenger does the testing, never the driver. Go from top to bottom and **stop at the
 first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) and send them. You can stop after any step; that helps too.
@@ -22,7 +22,7 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 |---|---|---|
 | B1 | Engine running, open Exhaust flap, xDrive or Engine tuning and wait 10 seconds | The first line says that the car is connected |
 | B2 | Open each app and take a photo | The picture on the right is in its place and covers no text |
-| B3 | Press the first line, in the apps for diesels the button at the side: the connection test. Then Start. Take a photo of the result, then turn the knob to the last line | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
+| B3 | Press the first line, in the apps that only read the button at the side: the connection test. Then Start. Take a photo of the result, then turn the knob to the last line | "Result: passed" after about 10 seconds. Steps 5 to 7 only matter for xDrive. The engine is the right one |
 | B4 | Go back and open another of these apps | Its first line says that the test has passed |
 | B5 | Save the logs before the next restart | The zip has `nbt-car-control.log` |
 
@@ -30,16 +30,16 @@ first step that goes wrong**: save the logs ([how](INSTALL.md#save-the-logs)) an
 
 **C. Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil. They only read**
 
-For diesels. With petrol engines only C5.
+C1, C2 and C4 are for diesels, C5 is for petrol engines. The others are for both: Turbo and Battery with petrol engines are new in 0.5 beta, and not seen in a car yet.
 
 | | Do this | Should happen |
 |---|---|---|
 | C1 | A diesel, engine running, open Diesel particulate filter | Soot, exhaust temperature, pressure and distances make sense. Compare with another app if you have one |
 | C2 | Look at it again while the car burns off soot (the passenger, on a drive) | "Soot is being burned off now", and the filter glows |
-| C3 | Turbo, engine idling, then the passenger on a drive | Boost is near 0 at idle and close to its target under load. The air temperatures make sense. Speed is in thousands of rpm |
+| C3 | Turbo, engine idling, then the passenger on a drive | Boost is near 0 at idle and close to its target under load. The air temperatures make sense. A diesel shows its speed in thousands of rpm, a petrol engine how far its boost valve is driven. Do the numbers follow at once, or do they lag? |
 | C4 | Injection, engine warm and idling | Rail pressure is close to its target, and the fuel temperature makes sense. 5 and 6 are only there with six cylinders. **Is every correction 0.00? Then please send the logs** |
 | C5 | Injection with a petrol engine (B38, B48, B58, N13, N20, N55, S55, later N63 and S63), warm and idling, then the passenger on a drive | Rail pressure is close to its target. Lambda is near its target, mostly 1.00. Both corrections are a few percent. Quantity and temperature make sense. Tell us which values show a dash |
-| C6 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. Engine off, the current has a minus. It changes when you switch on the heated rear window. The outside temperature is about that of the instrument cluster |
+| C6 | Battery, engine off, then running | About 12 to 13 V, then about 13 to 15 V. Engine off, the current has a minus: with a petrol engine please tell us whether it does. It changes when you switch on the heated rear window. The outside temperature is about that of the instrument cluster |
 | C7 | Gearbox oil, on a drive (the passenger looks) | A sensible temperature, or a dash. The converter clutch is open when the car stands, and locked at a steady speed. Tell us which gearbox you have |
 
 **D. Exhaust flap. It changes something in the car**

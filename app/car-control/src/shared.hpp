@@ -40,8 +40,8 @@ enum Field {
     sWay, sEngine, sIndex, sPassed, sTest, sStepEngine, sStepRepeat, sStepRefusal, sStepSpeed, sStepBrakes, sStepCase, sStepGearbox,
     sFlapKind, sFlap, sFlapWhy, sDrive, sDriveWhy, sMap, sBurbles, sCooling, sSound, sTuneWhy,
     sFilter, sSoot10, sExhaust, sPressure, sSinceKm, sAverageKm, sCount,
-    // the other values, of a diesel, and for Injection of a petrol engine too; a number at the end: times ten or a hundred. Pressures in mbar above the air outside
-    sBoost, sBoostWant, sTurboRpm, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sFuelTemp, sCylinder100, sCylinderLast = sCylinder100 + 5,
+    // the other values; a number at the end: times ten or a hundred. Pressures in mbar above the air outside. Diesels tell the turbo's speed, petrol engines how far the boost control is driven, in percent
+    sBoost, sBoostWant, sTurboRpm, sBoostDrive10, sAirMass, sIntake, sCooled, sRail, sRailWant, sQuantity10, sFuelTemp, sCylinder100, sCylinderLast = sCylinder100 + 5,
     sLambda100, sLambdaWant100, sMix100, sMixLearned100,          // petrol: the mixture and what is corrected, in percent
     sVolt10, sAmpere10, sBatteryTemp, sOutsideTemp, sLoad, sAlternator, sGearboxOil, sClutch,
     sDone, sCode, kFields

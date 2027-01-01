@@ -39,15 +39,15 @@ static void programTick() {                             // main.cpp's loop
 }
 static void programEnd() { delete g_program; g_program = NULL; unlink(kStatusFile); }
 static void run(int ticks) {
-    while (ticks--) {
+    for (ticks *= 2; ticks--;) {                         // the app's turn is a tenth of a second
         programTick();
         if (bmw::Runnable* r = bmw::g_posted) {
             bmw::g_posted = 0;
             bmw::g_sent = 0;
             reinterpret_cast<void (*)(void*)>((*reinterpret_cast<void***>(r))[2])(r);
-            CHECK(bmw::g_sent <= 24);
+            CHECK(bmw::g_sent <= kPerTick);
         }
-        g_car->t += 200;
+        g_car->t += kTickMs;
     }
 }
 static void focusOn(int state, bool on) { bmw::Parcel p(on); CHECK(bmw::g_focus.count(state)); bmw::g_focus[state].stub(0, p); }
@@ -170,7 +170,7 @@ int main() {
         test(sTunePage, kOpenTestTuneAction); CHECK(text(kTestResultTuneRow) == kTTestResult + 2); go(sTuneTest, sFilterPage);
         dump("petrol", sFilterPage);
         CHECK(bmw::g_image[kFilterWord[0]] == kFilterWord[1 + 6]);
-        go(sFilterPage, sTurboPage); CHECK(bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 2] && reads(kTurboDial, &kTurboDialPart) == "-.--"); go(sTurboPage, sFilterPage);
+        go(sFilterPage, sTurboPage); CHECK(bmw::g_image[kTurboWord[0]] == kTurboWord[1] && reads(kTurboDial, &kTurboDialPart) == "-.--"); go(sTurboPage, sFilterPage);      // a unit that has them, but tells none
         CHECK(exists("proven") && !exists("showing"));
         // the program goes away: started again, and nothing waits for it
         const size_t m = c.commands.size();
@@ -231,6 +231,24 @@ int main() {
         c.silentAfter = 0; run(40); CHECK(reads(kGearboxDial) == "-" && litOf(kGearboxRing) == 0); dump("no-values", sGearboxPage);
         CHECK(c.commands.empty());
         end(sGearboxPage);
+    }
+    {   // the other pages with petrol: Turbo has another scale and the boost control in the place of the turbo's speed
+        Car c = passed(0x0F1D22); c.t = 9800000; petrolValues(c); gearboxValues(c, 77, 2);
+        begin(c, sTurboPage); run(30); dump("turbo-petrol", sTurboPage);
+        CHECK(reads(kTurboDial, &kTurboDialPart) == "0.82" && reads(kBoostWant, &kBoostWantPart) == "0.85" && reads(kTurboRpm, &kTurboRpmPart) == "45.2" && reads(kAirMass) == "318");
+        CHECK(reads(kIntake) == "24" && reads(kCooled) == "38" && litOf(kTurboRing) == 20 && bmw::g_image[kTurboGround[0]] == kTurboGround[2] && bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 1]);
+        go(sTurboPage, sBatteryPage); run(30); dump("battery-petrol", sBatteryPage);
+        CHECK(reads(kBatteryDial, &kBatteryDialPart) == "14.3" && reads(kAmpere, &kAmperePart) == "-12.5" && reads(kBatteryTemp) == "21" && reads(kAlternator) == "46" && reads(kLoad) == "50" && reads(kOutsideTemp) == "-9");
+        go(sBatteryPage, sGearboxPage); run(20); dump("gearbox-petrol", sGearboxPage);
+        CHECK(reads(kGearboxDial) == "77" && bmw::g_image[kClutch[0]] == kClutch[1 + 1 + kClutchSlips] && bmw::g_image[kGearboxWord[0]] == kGearboxWord[1 + 1]);
+        CHECK(c.commands.empty()); end(sGearboxPage);
+    }
+    {   // an older petrol engine: only its gearbox tells something
+        Car c = passed(0x0F1370); c.t = 9900000; petrolValues(c); gearboxValues(c, 77, 2);
+        begin(c, sTurboPage); run(20); dump("turbo-old", sTurboPage); CHECK(reads(kTurboDial, &kTurboDialPart) == "-.--" && bmw::g_image[kTurboWord[0]] == kTurboWord[1 + 2]);
+        go(sTurboPage, sBatteryPage); run(20); CHECK(reads(kOutsideTemp) == "-" && bmw::g_image[kBatteryWord[0]] == kBatteryWord[1 + 2]);
+        go(sBatteryPage, sGearboxPage); run(20); dump("gearbox-old", sGearboxPage); CHECK(reads(kGearboxDial) == "77" && bmw::g_image[kGearboxWord[0]] == kGearboxWord[1 + 1]);
+        CHECK(c.commands.empty()); end(sGearboxPage);
     }
     for (int n = 0; n < 2; ++n) {   // Injection with petrol: another scale, and lambda and its correction instead of the cylinders; an old unit tells nothing
         Car c = passed(n ? 0x0F1370 : 0x0F1D22); c.t = 9500000 + n * 100000; petrolValues(c);
