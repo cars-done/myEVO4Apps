@@ -103,9 +103,9 @@ The installer lets you choose which ones go into your car, and takes them out ag
 
 | Car | Software | Cluster | What was tried |
 |---|---|---|---|
-| BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not confirmed in this car yet. The correction for each cylinder stayed at 0.00, cause not known yet. After a drive of 1.5 hours, version not said: all five apps look good, but the load of the alternator stays at 0 ([report](../../issues/3)) |
-| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../issues/1)) |
-| BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../issues/4)) |
+| BMW 420d F33, 2015, B47 | `NBTevo_E16382A` | 6WA | With 0.3: Car Info, Turbo, Injection, Battery and Gearbox oil work and show their values, and the connection test passes. Not right in 0.3: small text, lower lines of the connection test out of reach, last lines of Injection missing, wrong sign for the current of the battery. Corrected in 0.3.1, not confirmed in this car yet. The correction for each cylinder stayed at 0.00, cause not known yet. After a drive of 1.5 hours, version not said: all five apps look good, but the load of the alternator stays at 0 ([report](../../discussions/6)) |
+| BMW 420d F33, B47 | `NBTevo_E16382A` | not said | With 0.3.2: Car Info and the five apps for diesels are all in the menu and work. With 0.3 the five were missing there, because together they were too large for iDrive ([report](../../discussions/7)) |
+| BMW 320d xDrive F31 LCI, 2016, B47D20A | `NBTevo_E16382A` | not said | Car Info, Diesel particulate filter, Turbo, Injection, Battery and Gearbox oil work, and the connection test passes. The report says 0.3.3, which does not exist, so probably 0.3.2 ([report](../../discussions/5)) |
 
 [![Add your car](https://img.shields.io/badge/Add%20your%20car-2ea44f?style=for-the-badge)](../../discussions/new?category=show-and-tell)
 
