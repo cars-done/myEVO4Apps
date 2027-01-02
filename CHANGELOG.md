@@ -2,8 +2,8 @@
 
 | Version | State |
 |---|---|
-| 0.5.5 beta | Tested on a PC only. No report from a car yet |
-| 0.5.4 beta | Car tested in part. In an F31 with a B47 the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and Car Info, Turbo, Injection, Battery, Gearbox oil and Snow and rain work ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). After reverse gear Snow and rain stays hidden there. In a 340xi with a B58 Turbo, Gearbox oil and Car Info work, but rail pressure and the alternator's current stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)) |
+| 0.5.5 beta | Car tested in part. In the F31 with a B47 Snow and rain comes back about 5 seconds after reverse gear ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). No report yet on the values that were missing with a B58, and on pages that stayed blank |
+| 0.5.4 beta | Car tested in part. In an F31 with a B47 the installer connects again ([issue 11](https://github.com/cars-done/myEVO4Apps/issues/11)), and Car Info, Turbo, Injection, Battery, Gearbox oil and Snow and rain work ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). After reverse gear Snow and rain stays hidden there, corrected in 0.5.5. In a 340xi with a B58 Turbo, Gearbox oil and Car Info work, but rail pressure and the alternator's current stay blank ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)) |
 | 0.5.3 beta | No report on this version itself. Its fix for the wrong xDrive works in 0.5.4 ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
 | 0.5.2 beta | Tested on a PC only. No report from a car yet |
 | 0.5.1 beta | One report from a car: the installer reads the car's type numbers there, but shows xDrive for a car without it ([discussion 7](https://github.com/cars-done/myEVO4Apps/discussions/7)) |
@@ -20,7 +20,7 @@
 
 ## 0.5.5 beta
 
-Tested on a PC only so far, not in a car. Both reports came with logs, which show the causes.
+Seen in a car since: Snow and rain comes back about 5 seconds after reverse gear, in the F31 that reported it ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). The other two points were tested on a PC only so far. Both reports came with logs, which show the causes.
 
 - **Snow and rain comes back after reverse gear** ([discussion 12](https://github.com/cars-done/myEVO4Apps/discussions/12)). That car goes on reporting its parking sensors for a while when the gear is in P again, and the app took it for the parking view. In P this no longer counts after 3 seconds. Reverse gear and the cameras hide it at once as before, and so does a parking view that is opened in P
 - **Injection and Battery with the newer petrol engine units:** the unit of a 340xi with a B58 refuses the numbers for rail pressure, its target and the alternator's current ([discussion 2](https://github.com/cars-done/myEVO4Apps/discussions/2)). BMW's description has the same values under other numbers, and these are now asked for if the first ones are refused. Whether the car answers to them is not known yet
